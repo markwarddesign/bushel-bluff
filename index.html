@@ -123,7 +123,7 @@
 // =====================================================================
 //  HARVEST VALLEY — a top-down farming community simulator
 // =====================================================================
-const TS = 32, MW = 300, MH = 220, CH = 32, CHPX = CH * TS;
+const TS = 32, K = 2, OMW = 300, OMH = 220, MW = OMW * K, MH = OMH * K, CH = 32, CHPX = CH * TS;   // the map was laid out at 300x220; farmland is now drawn at K x scale
 const NCX = Math.ceil(MW / CH), NCY = Math.ceil(MH / CH);
 const PXM = 11, KMH = PXM / 3.6;           // pixels per metre, km/h -> px/s
 const T = { GRASS: 0, ROAD: 1, YARD: 2, FIELD: 3, FENCE: 4, BUILD: 5, WATER: 6, BRIDGE: 7, TREE: 8, DIRT: 9, RAMP: 10, PAVE: 11 };
@@ -175,7 +175,7 @@ const CROPS = [
 // NOTE: field order matters for old saves — only ever append.
 // Fields are open (no fences). OLD_RECTS are the pre-2026-12 bounds, kept so older saves can be stretched onto the bigger fields.
 const OLD_RECTS = [[4,36,17,47],[26,37,45,54],[4,4,17,15],[57,6,80,22],[58,38,84,55],[95,5,115,24],[130,5,172,24],[130,38,172,60],[90,38,114,60],[4,52,17,88],[26,60,45,88],[60,62,112,88],[130,66,158,88],[4,102,17,124],[26,102,45,124],[60,102,112,124],[130,102,175,124],[4,131,17,156],[26,131,45,156],[60,131,112,156],[130,131,175,156],[4,166,17,214],[26,166,45,214],[60,166,112,214],[206,3,276,25],[286,36,297,92],[286,166,297,214],[206,100,240,128],[206,134,240,156],[246,130,276,156],[130,166,160,214],[166,190,196,214],[206,166,245,214],[250,180,276,214]];
-const FIELD_VER = 2;
+const FIELD_VER = 3;   // 2 = open fields at 1x, 3 = 2x map
 const FIELDS = [
   { x0: 2,   y0: 34,  x1: 18,  y1: 55,  price: 0, gate: ['top', 9, 12] },
   { x0: 24,  y0: 37,  x1: 46,  y1: 57,  gate: ['top', 30, 33] },
@@ -214,9 +214,12 @@ const FIELDS = [
   { x0: 250, y0: 180, x1: 278, y1: 217, gate: ['top', 260, 263],    owner: 'al' },
 ];
 FIELDS.forEach((f, i) => {
+  f.old = [f.x0, f.y0, f.x1, f.y1];
+  const [side, a, b] = f.gate; f.gate = [side, a + b - 1, a + b + 2];
+  f.x0 *= K; f.y0 *= K; f.x1 = f.x1 * K + K - 1; f.y1 = f.y1 * K + K - 1;
   f.name = 'Field ' + (i + 1); f.owned = i === 0;
   f.tiles = (f.x1 - f.x0 + 1) * (f.y1 - f.y0 + 1);
-  if (f.price === undefined) f.price = Math.round(f.tiles * 60 / 500) * 500;
+  if (f.price === undefined) f.price = Math.round(f.tiles * 20 / 500) * 500;
 });
 
 const HOUSE_ROOFS = ['#8e5a3a', '#4f6d7a', '#a3442f', '#6b8e23', '#7d5ba6', '#c27c2c'];
@@ -287,36 +290,61 @@ const PLACES = [  // big-map labels
 ];
 
 function riverOff(y) { return Math.round(Math.sin((y - 31) * 0.12) * 2); }
+// ---------- 2x layout: building groups keep their size and move with the road corner they sit on ----------
+const GROUPS = [
+  { r: [0, 0, 49, 36], a: [20, 30] },          // home: farmyard, shop, fair, lake, bins
+  { r: [76, 16, 92, 34], a: [83, 30] },        // grain elevator
+  { r: [160, 80, 180, 99], a: [170, 95] },     // mill
+  { r: [201, 31, 281, 96], a: [240, 63], town: true },
+  { r: [244, 96, 279, 127], a: [262, 96] },    // Miller farm
+  { r: [161, 161, 199, 188], a: [180, 161] },  // Delgado farm
+  { r: [247, 161, 279, 179], a: [262, 161] },  // Brennan Agri
+  { r: [282, 0, 299, 31], a: [290, 30] },      // rail terminal
+];
+const groupOf = (x, y) => GROUPS.find(G => x >= G.r[0] && x < G.r[2] + 1 && y >= G.r[1] && y < G.r[3] + 1);
+function RM(x, y) { const G = groupOf(x, y); return G ? [x + G.a[0] * (K - 1), y + G.a[1] * (K - 1)] : [x * K, y * K]; }
+const RMp = p => { const [x, y] = RM(p[0], p[1]); p[0] = x; p[1] = y; return p; };
+const HOME_SHIFT = [GROUPS[0].a[0] * (K - 1), GROUPS[0].a[1] * (K - 1)];
+const ROAD_Y = [30, 95, 160].map(v => v * K), ROAD_X = [20, 120, 200, 280].map(v => v * K);
+for (const b of BUILDINGS) { const G = groupOf(b.x, b.y); b.town = !!(G && G.town); [b.x, b.y] = RM(b.x, b.y); }
+for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 += y - z.y0; z.x0 = x; z.y0 = y; }
+[LAMPS, LOT_SPOTS, TRUCK_SPOTS, LAUNCH_SPOTS, BIN_SITES].forEach(list => list.forEach(RMp));
+PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
+{ const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
+{ const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
+const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
 let bins = 1;
 
 function buildMap() {
   tiles.fill(T.GRASS); fieldId.fill(-1);
-  for (let y = 0; y < MH; y++) { const o = riverOff(y); fillT(50 + o, y, 53 + o, y, T.WATER); }
+  for (let y = 0; y < MH; y++) { const x0 = (50 + riverOff(y / K)) * K; fillT(x0, y, x0 + 7, y, T.WATER); }
   // highways
-  for (const y of [30, 95, 160]) fillT(0, y, MW - 1, y + 2, T.ROAD);
-  for (const x of [20, 120, 200, 280]) fillT(x, 0, x + 2, MH - 1, T.ROAD);
-  for (const ya of [29, 94, 159]) for (let y = ya; y <= ya + 4; y++) for (let x = 44; x < 60; x++) if (getT(x, y) === T.WATER) setT(x, y, T.BRIDGE);
+  for (const y of ROAD_Y) fillT(0, y, MW - 1, y + 2, T.ROAD);
+  for (const x of ROAD_X) fillT(x, 0, x + 2, MH - 1, T.ROAD);
+  for (const ya of ROAD_Y) for (let y = ya - 1; y <= ya + 3; y++) for (let x = 0; x < MW; x++) if (getT(x, y) === T.WATER) setT(x, y, T.BRIDGE);
   // town
-  fillT(203, 33, 279, 94, T.PAVE);
-  fillT(203, 62, 279, 64, T.ROAD); fillT(238, 33, 240, 94, T.ROAD);
-  fillT(255, 35, 272, 42, T.DIRT);
-  fillT(206, 75, 236, 92, T.YARD);
-  fillT(266, 66, 278, 81, T.GRASS); fillT(270, 72, 273, 75, T.WATER);
+  fR(203, 33, 279, 94, T.PAVE);
+  { const [tx, ty] = RM(203, 62), [ex, ey] = RM(238, 33); fillT(ROAD_X[2] + 3, ty, ROAD_X[3] - 1, ty + 2, T.ROAD); fillT(ex, ROAD_Y[0] + 3, ex + 2, ROAD_Y[1] - 1, T.ROAD); }
+  fR(255, 35, 272, 42, T.DIRT);
+  fR(206, 75, 236, 92, T.YARD);
+  fR(266, 66, 278, 81, T.GRASS); fR(270, 72, 273, 75, T.WATER);
   // farm yards
-  fillT(3, 19, 18, 29, T.YARD);
-  fillT(23, 28, 29, 29, T.YARD);
-  fillT(30, 27, 48, 29, T.YARD);
-  fillT(78, 26, 89, 29, T.YARD);
-  fillT(163, 93, 177, 94, T.YARD);
-  fillT(30, 18, 47, 26, T.DIRT);
-  fillT(246, 98, 277, 126, T.YARD);
-  fillT(163, 163, 197, 186, T.YARD);
-  fillT(250, 163, 277, 177, T.YARD);
-  fillT(283, 22, 298, 29, T.YARD);
+  fR(3, 19, 18, 29, T.YARD);
+  fR(23, 28, 29, 29, T.YARD);
+  fR(30, 27, 48, 29, T.YARD);
+  fR(78, 26, 89, 29, T.YARD);
+  fR(163, 93, 177, 94, T.YARD);
+  fR(30, 18, 47, 26, T.DIRT);
+  fR(246, 98, 277, 126, T.YARD);
+  fR(163, 163, 197, 186, T.YARD);
+  fR(250, 163, 277, 177, T.YARD);
+  fR(283, 22, 298, 29, T.YARD);
+  // yards & aprons reach the highway they sit beside
+  { const [x0, y0] = RM(3, 29); fillT(x0, y0 + 1, x0 + 45, ROAD_Y[0] - 1, T.YARD); }
   // lake, dock, boat ramp
-  for (let y = 0; y < 18; y++) for (let x = 22; x < 48; x++) { const dx = (x + .5 - 35) / 10.3, dy = (y + .5 - 8.5) / 6.2; if (dx * dx + dy * dy < 1) setT(x, y, T.WATER); }
-  fillT(34, 11, 35, 14, T.BRIDGE);
-  fillT(40, 12, 42, 17, T.RAMP);
+  { const [lx, ly] = RM(35, 8.5); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dx = (x + .5 - lx) / 10.3, dy = (y + .5 - ly) / 6.2; if (dx * dx + dy * dy < 1) setT(x, y, T.WATER); } }
+  fR(34, 11, 35, 14, T.BRIDGE);
+  fR(40, 12, 42, 17, T.RAMP);
   // fields
   FIELDS.forEach((f, id) => {
     fillT(f.x0, f.y0, f.x1, f.y1, T.FIELD);
@@ -342,7 +370,7 @@ const DECOR = [];
 function buildDecor() {
   DECOR.length = 0;
   const free = (x, y) => getT(Math.floor(x), Math.floor(y)) === T.PAVE;
-  const add = (type, x, y, extra) => { if (free(x, y)) DECOR.push({ type, x, y, ...extra }); };
+  const add = (type, x, y, extra) => { [x, y] = RM(x, y); if (free(x, y)) DECOR.push({ type, x, y, ...extra }); };
   // Main Street sidewalks: tree, lamp, bench, tree, planter, lamp …
   const mainSeq = ['tree', 'lamp', 'bench', 'tree', 'planter', 'lamp', 'tree', 'bin'];
   let k = 0;
@@ -364,10 +392,11 @@ function buildDecor() {
   add('pump', 258, 74.4); add('pump', 261, 74.4); add('planter', 230.5, 41.6); add('planter', 236.2, 41.6);
   add('mailbox', 239.0, 47.2); add('hydrant', 237.2, 66.3); add('hydrant', 241.8, 60.6);
   // park: fountain, benches, flower beds (on grass)
-  DECOR.push({ type: 'fountain', x: 268.6, y: 69.5 }, { type: 'bench', x: 267.6, y: 77.5, face: -1 }, { type: 'bench', x: 276.3, y: 69.5, face: 1 },
+  const push = (...ds) => ds.forEach(d => { [d.x, d.y] = RM(d.x, d.y); DECOR.push(d); });
+  push({ type: 'fountain', x: 268.6, y: 69.5 }, { type: 'bench', x: 267.6, y: 77.5, face: -1 }, { type: 'bench', x: 276.3, y: 69.5, face: 1 },
     { type: 'flowers', x: 267.5, y: 73.5 }, { type: 'flowers', x: 276, y: 78 }, { type: 'flowers', x: 275.5, y: 67.2 });
   // school playground
-  DECOR.push({ type: 'slide', x: 258, y: 38 }, { type: 'swings', x: 263, y: 37 }, { type: 'sandbox', x: 268.5, y: 39.5 }, { type: 'hoop', x: 271.5, y: 36.5 });
+  push({ type: 'slide', x: 258, y: 38 }, { type: 'swings', x: 263, y: 37 }, { type: 'sandbox', x: 268.5, y: 39.5 }, { type: 'hoop', x: 271.5, y: 36.5 });
 }
 function paintDecor(g, d) {
   const x = d.x * TS, y = d.y * TS;
@@ -594,8 +623,8 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     }
   }
   // road markings
-  const isVRoad = x => [20, 120, 200, 280].some(r => x >= r && x <= r + 2);
-  for (const ry of [30, 95, 160]) {
+  const isVRoad = x => ROAD_X.some(r => x >= r && x <= r + 2);
+  for (const ry of ROAD_Y) {
     if (Y1 < ry - 1 || Y0 > ry + 3) continue;
     for (let x = X0; x <= X1; x++) {
       const t = getT(x, ry);
@@ -603,16 +632,16 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       if (!isVRoad(x)) { g.fillStyle = '#f0c63a'; g.fillRect(x * TS + 4, (ry + 1) * TS + 15, 16, 2); }
     }
   }
-  for (const rx of [20, 120, 200, 280]) {
+  for (const rx of ROAD_X) {
     if (X1 < rx - 1 || X0 > rx + 3) continue;
     for (let y = Y0; y <= Y1; y++) {
-      if ([30, 95, 160].some(r => y >= r && y <= r + 2)) continue;
+      if (ROAD_Y.some(r => y >= r && y <= r + 2)) continue;
       g.fillStyle = '#e9e4d0'; g.fillRect(rx * TS + 2, y * TS, 2, TS); g.fillRect((rx + 3) * TS - 4, y * TS, 2, TS);
       g.fillStyle = '#f0c63a'; g.fillRect((rx + 1) * TS + 15, y * TS + 4, 2, 16);
     }
   }
   // town crosswalks
-  for (const [cx, cy, horiz] of [[238, 61, true], [238, 65, true], [237, 62, false], [241, 62, false]]) {
+  for (const [cx, cy, horiz] of [[238, 61, true], [238, 65, true], [237, 62, false], [241, 62, false]].map(c => [...RM(c[0], c[1]), c[2]])) {
     if (cx < X0 - 2 || cx > X1 + 2 || cy < Y0 - 2 || cy > Y1 + 2) continue;
     g.fillStyle = 'rgba(255,255,255,.75)';
     for (let k = 0; k < 3; k++) for (let s = 2; s < TS; s += 7) horiz ? g.fillRect((cx + k) * TS + s, cy * TS + 4, 4, TS - 8) : g.fillRect(cx * TS + 4, (cy + k) * TS + s, TS - 8, 4);
@@ -674,7 +703,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       if (b.name === 'Farmhouse' || b.name.endsWith('House') || b.name.endsWith('Farmhouse') || !b.name) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px + w - 25, py + 11, 10, 14); g.fillStyle = '#7a5440'; g.fillRect(px + w - 28, py + 8, 10, 14); g.fillStyle = '#3d2b22'; g.fillRect(px + w - 26, py + 10, 6, 4); }
       if (b.name === 'Valley School') { g.fillStyle = '#ecf0f1'; g.fillRect(px + w / 2 - 2, py - 18, 3, 22); g.fillStyle = '#c0392b'; g.fillRect(px + w / 2 + 1, py - 18, 14, 9); }
     }
-    if (b.x >= 203 && b.y >= 33 && b.y < 95 && !b.silo) paintStorefront(g, b);
+    if (b.town && !b.silo) paintStorefront(g, b);
     if (b.name) {
       g.font = 'bold 12px system-ui'; const tw = g.measureText(b.name).width + 14;
       g.fillStyle = 'rgba(25,30,22,.85)'; g.fillRect(px + w / 2 - tw / 2, py + h + 2, tw, 18);
@@ -866,7 +895,7 @@ const IMPL_DEFS = {
 const SHOP_ITEMS = ['sprayer', 'trailer', 'cart', 'cultivatorXL', 'seederXL', 'headerXL', 'cultivatorXXL', 'seederXXL', 'headerXXL'];
 
 let vehicles = [], impls = [], driving = null;
-const player = { x: 9 * TS, y: 25.6 * TS, a: 0, stun: 0 };
+const player = { x: 0, y: 0, a: 0, stun: 0 };
 let money = 8000, timeScale = 1, prices = CROPS.map(c => c.base), prevPrices = prices.slice();
 let stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
 let crew = 0, binStore = [0, 0, 0], cooler = [];
@@ -1017,6 +1046,8 @@ const NPC_DEFS = [
   { id: 'sue',     name: 'Steady Sue',       title: 'Tractor puller',    x: 46, y: 21.5, area: [45, 19, 47, 23], rival: 1, shirt: '#2f78c4', hat: 'cap', hatColor: '#ecf0f1', skin: '#e0ac69', hair: '#b5651d' },
   { id: 'chet',    name: 'Champion Chet',    title: 'Pull champion',     x: 46.5, y: 24.5, rival: 2, shirt: '#8e44ad', hat: 'cowboy', hatColor: '#222222', skin: '#f0c8a0', hair: '#222222' },
 ];
+for (const d of NPC_DEFS) { const [x, y] = RM(d.x, d.y); if (d.area) { const dx = x - d.x, dy = y - d.y; d.area = [d.area[0] + dx, d.area[1] + dy, d.area[2] + dx, d.area[3] + dy]; } d.x = x; d.y = y; }
+
 let npcs = [], npcState = {}, cutscene = null;
 let contracts = { offers: [], active: [], next: 1 };
 const npcById = id => npcs.find(n => n.id === id);
@@ -1148,7 +1179,8 @@ function checkContracts(dt) {
 // =====================================================================
 //  Homestead & family
 // =====================================================================
-const HOME_AREA = [2, 23, 10, 26];
+const HOME_AREA = [2 + HOME_SHIFT[0], 23 + HOME_SHIFT[1], 10 + HOME_SHIFT[0], 26 + HOME_SHIFT[1]];
+const HP = (x, y) => { const [a, b] = RM(x, y); return [a * TS, b * TS]; };   // home-group position in px
 const HOUSE_LEVELS = [
   { name: 'Farmhouse',      price: 0,     kids: 0, desc: 'A snug two-room farmhouse. Room for you — and maybe one more.' },
   { name: 'Family Home',    price: 25000, kids: 2, desc: 'Adds bedrooms, a porch and a chimney. Room for a family with two kids.' },
@@ -1168,13 +1200,13 @@ function syncFamily() {
   npcs = npcs.filter(n => !n.family);
   if (fam.spouse) {
     const s = npcById(fam.spouse), d = NPC_DEFS.find(q => q.id === fam.spouse);
-    if (s) { s.area = HOME_AREA; s.title = `Your ${d.id === 'jess' ? 'wife' : 'husband'} · ${d.title}`; if (s.x > 60 * TS) { s.x = 6 * TS; s.y = 24 * TS; s.tx = null; } }
+    if (s) { s.area = HOME_AREA; s.title = `Your ${d.id === 'jess' ? 'wife' : 'husband'} · ${d.title}`; if (Math.abs(s.x / TS - HOME_AREA[0]) > 40 || Math.abs(s.y / TS - HOME_AREA[1]) > 40) { [s.x, s.y] = HP(6, 24); s.tx = null; } }
   }
   fam.kids.forEach((k, i) => {
     const st = kidStage(k); if (st === 'baby') return;
     npcs.push({ id: 'kid' + i, family: true, kidRef: k, name: k.name, title: `Your ${k.girl ? 'daughter' : 'son'} · ${kidAge(k)} days old${st === 'teen' ? ' · farmhand' : ''}`, kid: st === 'child',
       shirt: KID_SHIRTS[i % KID_SHIRTS.length], skin: '#e8c27a', hair: k.girl ? '#7a4a2a' : '#5a3a1a', hat: st === 'teen' ? 'cap' : null, hatColor: '#2f5d9a',
-      x: (4 + i * 1.5) * TS, y: 25.5 * TS, hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: Math.random() * 3, talking: false, alert: 0 });
+      x: HP(4 + i * 1.5, 25.5)[0], y: HP(4 + i * 1.5, 25.5)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: Math.random() * 3, talking: false, alert: 0 });
     if (!npcState['kid' + i]) npcState['kid' + i] = { pts: 8, talked: -1, beaten: false, quest: 0, challenged: -1 };
   });
 }
@@ -1226,7 +1258,7 @@ function openHome() {
 let dog = null;
 function updateDog(dt) {
   if (!fam.dog) { dog = null; return; }
-  if (!dog) dog = { x: 3 * TS, y: 28 * TS, face: 0, wag: 0, pet: 0 };
+  if (!dog) dog = { x: HP(3, 28)[0], y: HP(3, 28)[1], face: 0, wag: 0, pet: 0 };
   dog.wag += dt * 10; dog.pet = Math.max(0, dog.pet - dt);
   if (driving) return;
   const d = dist(dog, player);
@@ -1253,6 +1285,9 @@ function adoptDog() {
   return null;
 }
 function drawHomestead(g, now) {
+  g.save(); g.translate(HOME_SHIFT[0] * TS, HOME_SHIFT[1] * TS); drawHomestead0(g, now); g.restore();
+}
+function drawHomestead0(g, now) {
   // property line & sign
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([10, 8]); g.lineWidth = 2; g.strokeRect(.3 * TS, 17.3 * TS, 19.4 * TS, 12.6 * TS); g.setLineDash([]);
   const sx = 19.3 * TS, sy = 28.4 * TS;
@@ -1591,7 +1626,7 @@ function loadBoat(boat) {
   if (!tr) { toast('Bring an empty boat trailer down the ramp first', 'load', 'bad'); return false; }
   tr.hasBoat = true; tr.boatType = boat.kind; tr.boatDamage = boat.damage;
   vehicles.splice(vehicles.indexOf(boat), 1);
-  if (tr.attached && !tr.attached.wrecked) { driving = tr.attached; driving.speed = 0; } else { driving = null; player.x = 41.5 * TS; player.y = 15.5 * TS; }
+  if (tr.attached && !tr.attached.wrecked) { driving = tr.attached; driving.speed = 0; } else { driving = null; [player.x, player.y] = HP(41.5, 15.5); }
   emit(RAMP_TOP.x, RAMP_TOP.y - 10, 'rgba(235,245,255,.9)', 16, 20, .8, 40); sfxSplash(.6);
   toast(`${VEH_DEFS[tr.boatType].name} loaded onto the trailer`, null, 'good');
   return true;
@@ -1780,8 +1815,8 @@ function farmBrains(dt) {
 
 // ---------- traffic ----------
 const LOOPS = [
-  [[22.1, 32.1], [200.9, 32.1], [200.9, 95.9], [22.1, 95.9]],
-  [[120.9, 162.1], [282.1, 162.1], [282.1, 95.9], [120.9, 95.9]],
+  [[ROAD_X[0] + 2.1, ROAD_Y[0] + 2.1], [ROAD_X[2] + .9, ROAD_Y[0] + 2.1], [ROAD_X[2] + .9, ROAD_Y[1] + .9], [ROAD_X[0] + 2.1, ROAD_Y[1] + .9]],
+  [[ROAD_X[1] + .9, ROAD_Y[2] + 2.1], [ROAD_X[3] + 2.1, ROAD_Y[2] + 2.1], [ROAD_X[3] + 2.1, ROAD_Y[1] + .9], [ROAD_X[1] + .9, ROAD_Y[1] + .9]],
 ];
 const CAR_OWNERS = ['Walt', 'Bea', 'the Pastor', 'Linda', 'a tourist', 'the mail carrier'];
 let cars = [];
@@ -2930,10 +2965,10 @@ function newGame() {
     if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
   }
   FIELDS.forEach((f, i) => f.owned = i === 0);
-  vehicles = [makeVehicle('tractor', 6.5 * TS, 25.4 * TS, 0), makeVehicle('combine', 12.6 * TS, 24.6 * TS, 0), makeVehicle('atv', 17.2 * TS, 24.4 * TS, Math.PI / 2)];
-  impls = [makeImpl('cultivator', 4.5 * TS, 27.8 * TS, 0), makeImpl('seeder', 9.5 * TS, 27.8 * TS, 0), makeImpl('trailer', 14.3 * TS, 27.8 * TS, 0), makeImpl('header', 0, 0, 0)];
+  vehicles = [makeVehicle('tractor', ...HP(6.5, 25.4), 0), makeVehicle('combine', ...HP(12.6, 24.6), 0), makeVehicle('atv', ...HP(17.2, 24.4), Math.PI / 2)];
+  impls = [makeImpl('cultivator', ...HP(4.5, 27.8), 0), makeImpl('seeder', ...HP(9.5, 27.8), 0), makeImpl('trailer', ...HP(14.3, 27.8), 0), makeImpl('header', 0, 0, 0)];
   const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
-  driving = null; player.x = 9 * TS; player.y = 25.6 * TS; player.stun = 0;
+  driving = null; [player.x, player.y] = HP(9, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
   npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); dog = null;
@@ -2972,24 +3007,27 @@ function loadGame() {
   stats = Object.assign({ earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 }, d.stats); crew = d.crew || 0;
   FIELDS.forEach((f, i) => f.owned = !f.owner && !!(d.owned[i] || i === 0));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0);
-  if (d.oldWidth) {   // full-grid arrays from the smaller maps
-    const OW = d.oldWidth;
-    d.st.forEach((v, i) => { const x = i % OW, y = Math.floor(i / OW), j = idx(x, y); if (fieldId[j] >= 0) { fState[j] = v; fCrop[j] = d.cr[i]; fFert[j] = d.fe[i]; fPlant[j] = d.pl[i]; } });
-  } else if (d.fv === FIELD_VER && d.nf === fIdx.length) {
+  if (d.fv === FIELD_VER && d.nf === fIdx.length) {
     fIdx.forEach((i, k) => { fState[i] = +d.st[k]; fCrop[i] = +d.cr[k]; fFert[i] = +d.fe[k]; fPlant[i] = d.pl[k]; });
-  } else if (!d.fv) {   // saved with the old fenced fields: stretch each old field onto its bigger version
-    const oldId = new Int8Array(MW * MH).fill(-1);
-    OLD_RECTS.forEach(([x0, y0, x1, y1], id) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) oldId[idx(x, y)] = id; });
-    const oldIdx = []; for (let i = 0; i < MW * MH; i++) if (oldId[i] >= 0) oldIdx.push(i);
-    if (d.nf === oldIdx.length) {
-      const pos = new Int32Array(MW * MH).fill(-1); oldIdx.forEach((i, k) => pos[i] = k);
-      fIdx.forEach(i => {
-        const id = fieldId[i], r = OLD_RECTS[id]; if (!r) return;
-        const k = pos[idx(clamp(i % MW, r[0], r[2]), clamp(Math.floor(i / MW), r[1], r[3]))];
-        if (k >= 0) { fState[i] = +d.st[k]; fCrop[i] = +d.cr[k]; fFert[i] = +d.fe[k]; fPlant[i] = d.pl[k]; }
-      });
+  } else {   // older saves were laid out on the 1x map: rebuild that grid, then scale it up
+    const N = OMW * OMH, oS = new Uint8Array(N), oC = new Uint8Array(N), oF = new Uint8Array(N), oP = new Float64Array(N), put = (j, k) => { oS[j] = +d.st[k]; oC[j] = +d.cr[k]; oF[j] = +d.fe[k]; oP[j] = +d.pl[k]; };
+    if (d.oldWidth) d.st.forEach((v, k) => { const x = k % d.oldWidth, y = Math.floor(k / d.oldWidth); if (x < OMW && y < OMH) { const j = y * OMW + x; oS[j] = v; oC[j] = d.cr[k]; oF[j] = d.fe[k]; oP[j] = d.pl[k]; } });
+    else {
+      const rects = d.fv === 2 ? FIELDS.map(f => f.old) : OLD_RECTS, list = [];
+      const oid = new Int8Array(N).fill(-1); rects.forEach(([x0, y0, x1, y1], id) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) oid[y * OMW + x] = id; });
+      for (let j = 0; j < N; j++) if (oid[j] >= 0) list.push(j);
+      if (d.nf === list.length) list.forEach(put);
     }
+    const stretched = !d.fv && !d.oldWidth;   // fenced fields grew in v2: sample the old rect, clamped
+    fIdx.forEach(i => {
+      const F = FIELDS[fieldId[i]]; let x = Math.floor((i % MW) / K), y = Math.floor(Math.floor(i / MW) / K);
+      if (stretched) { const r = OLD_RECTS[fieldId[i]]; if (!r) return; x = clamp(x, r[0], r[2]); y = clamp(y, r[1], r[3]); }
+      const j = y * OMW + x; fState[i] = oS[j]; fCrop[i] = oC[j]; fFert[i] = oF[j]; fPlant[i] = oP[j];
+    });
   }
+  const moved = d.fv !== FIELD_VER, mp = (x, y) => { if (!moved) return [x, y]; const [a, b] = RM(x / TS, y / TS); return [a * TS, b * TS]; };
+  for (const o of [...d.veh, ...d.imp]) [o.x, o.y] = mp(o.x, o.y);
+  [d.px, d.py] = mp(d.px, d.py);
   vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
     const im = makeImpl(s.type, s.x, s.y, s.a); im.folded = s.folded; im.foldT = s.folded || !im.def.fold ? 0 : 1;
@@ -3003,7 +3041,7 @@ function loadGame() {
   npcState = d.npcState || {}; contracts = d.contracts || { offers: [], active: [], next: 1 };
   fam = Object.assign(newFamily(), d.fam || {}); dog = null;
   initNPCs(); syncFamily();
-  if (d.oldWidth || d.fv !== FIELD_VER) seedNPCFields();
+  if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
@@ -3340,7 +3378,7 @@ function drawBins(g) {
     g.fillStyle = '#6d757c'; g.beginPath(); g.arc(cx, cy, 8, 0, 7); g.fill();
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(cx + 30, cy - 46, 8, 92); g.fillStyle = CROPS[dom].ripe; g.fillRect(cx + 31, cy + 45 - 90 * f, 6, 90 * f);
   });
-  if (bins) drawLabel(g, `Bins ${Math.round(tot / (bins * BIN_CAP) * 100)}% · ${CROPS.map((c, i) => binStore[i] > 0 ? `${c.name} ${Math.round(binStore[i] / 1000)}k` : '').filter(Boolean).join(' · ') || 'empty'}`, 41.5 * TS, 36.6 * TS, '#ffe27a');
+  if (bins) drawLabel(g, `Bins ${Math.round(tot / (bins * BIN_CAP) * 100)}% · ${CROPS.map((c, i) => binStore[i] > 0 ? `${c.name} ${Math.round(binStore[i] / 1000)}k` : '').filter(Boolean).join(' · ') || 'empty'}`, ...HP(41.5, 36.6), '#ffe27a');
 }
 let vignette = null;
 function render(now) {
@@ -3375,8 +3413,8 @@ function render(now) {
     }
     g.globalAlpha = 1;
   }
-  if (onScreen(41 * TS, 34 * TS, 300)) drawBins(g);
-  if (onScreen(10 * TS, 24 * TS, 500)) drawHomestead(g, now);
+  if (onScreen(...HP(41, 34), 300)) drawBins(g);
+  if (onScreen(...HP(10, 24), 500)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
     const x = z.x0 * TS, y = z.y0 * TS, w = (z.x1 - z.x0 + 1) * TS, h = (z.y1 - z.y0 + 1) * TS;
@@ -3463,7 +3501,7 @@ function render(now) {
 
 // ---------- HUD / minimap ----------
 const hud = document.getElementById('hud'), priceEl = document.getElementById('prices'), hintEl = document.getElementById('hints');
-const mm = document.getElementById('minimap'), mmc = mm.getContext('2d'), mmImg = mmc.createImageData(MW, MH);
+const mm = document.getElementById('minimap'); mm.width = MW; mm.height = MH; const mmc = mm.getContext('2d'), mmImg = mmc.createImageData(MW, MH);
 function stateDesc(i) {
   const s = fState[i];
   let d = s === 0 ? 'Overgrown — cultivate it' : s === 1 ? 'Cultivated — ready to seed' : s === 4 ? 'Stubble — cultivate it' : isRipe(i) ? `${CROPS[fCrop[i]].name} — RIPE, harvest it!` : `${CROPS[fCrop[i]].name} growing ${Math.floor(growth(i) * 100)}%`;
