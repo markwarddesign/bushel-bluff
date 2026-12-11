@@ -10,7 +10,7 @@ A top-down farming community sim that runs in the browser. Plow, plant and harve
 - **Hauling & selling:** grain trailers, semi trucks with 40,000 L hoppers, roadside grain bins, the elevator, the mill and the rail terminal (semis only).
 - **Community:** a town with a diner, school, vet, bookshop, church and truck dealer; neighbors who farm their own land, post contracts and challenge you to tractor pulls.
 - **Life on the farm:** upgrade your house, court Jess or Sam, get married, raise kids who grow up to help, and adopt a dog.
-- **Fun on the side:** 4-wheelers and side-by-sides, boats on the lake, fishing, a clay shooting range at the fair, haggling with grain buyers, and real crashes.
+- **Fun on the side:** 4-wheelers and side-by-sides, boats on the lake, fishing, a clay shooting range at the fair, tubing down the river, haggling with grain buyers, and real crashes.
 
 ## Controls
 

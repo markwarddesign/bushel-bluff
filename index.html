@@ -266,6 +266,7 @@ const ZONES = [
   { id: 'ramp',  x0: 39,  y0: 13, x1: 43,  y1: 17, label: 'Boat Ramp' },
   { id: 'fair',  x0: 37,  y0: 23, x1: 44,  y1: 25, label: 'Tractor Pull', foot: true },
   { id: 'clay',  x0: 30,  y0: 22, x1: 34,  y1: 25, label: 'Clay Shooting', foot: true },
+  { id: 'float', x0: 52,  y0: 25, x1: 55,  y1: 28, label: 'River Float · tubes', foot: true },
   { id: 'house', x0: 4,   y0: 23, x1: 8,   y1: 24, label: 'Home · family, sleep, upgrades', foot: true },
   { id: 'trucks',   x0: 206, y0: 65, x1: 220, y1: 66, label: "Gus's · semis & trailers", foot: true },
   { id: 'townhall', x0: 242, y0: 59, x1: 252, y1: 61, label: 'Town Hall · contract board', foot: true },
@@ -1846,6 +1847,7 @@ function doZone(z) {
   else if (z.id === 'fish') startFishingOnFoot();
   else if (z.id === 'fair') openFair();
   else if (z.id === 'clay') openClay();
+  else if (z.id === 'float') openFloat();
   else if (z.id === 'house') openHome();
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') openBoard();
@@ -1971,7 +1973,7 @@ function openSleep() {
 function openHelp(first) {
   const hasSave = !!(localStorage.getItem(SAVE_KEY) || OLD_SAVES.some(([k]) => localStorage.getItem(k)));
   openModal(`<h1>🌾 Harvest Valley</h1>
-    <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, shoot clays and settle scores at the county fair. Grow into giant tractors and tracked combines from the Farm Shop.</p>
+    <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, float the river on a tube, shoot clays and settle scores at the county fair. Grow into giant tractors and tracked combines from the Farm Shop.</p>
     ${isTouch ? `<h2>Touch controls</h2>
     <div class="grid">
       <span>🕹️ Joystick</span><span>Walk where you push. In a vehicle, push the way you want to go and it steers there — pull back to reverse.</span>
@@ -2581,6 +2583,178 @@ function startClay(level) {
   return m;
 }
 
+// ---------- river float ----------
+const FLOAT_LEVELS = {
+  lazy:   { name: 'Lazy River',  fee: 10, speed: 130, len: 7000,  dens: .7, hearts: 5,  bonus: 150, desc: 'A gentle float. Rocks, logs and a few ducks.' },
+  rapids: { name: 'Rapids Run',  fee: 25, speed: 190, len: 10000, dens: 1.15, hearts: 3, bonus: 500, desc: 'Fast water, tight channels, whirlpools. Hang on!' },
+};
+function openFloat() {
+  const best = stats.floatBest || {};
+  openModal(`<h1>🛟 River Float</h1>
+    <p>Grab a tube and ride the river down to the takeout. Steer around rocks, logs, whirlpools and other floaters — run out of hearts and you're swimming. Grab coins as you go: <b>$5 each</b>, plus a bonus for making it to the end.</p>
+    <div class="grid">${isTouch ? '<span>🕹️ Joystick</span><span>Push left/right to steer, up to paddle faster, down to back-paddle</span>' : '<span><kbd>A</kbd> <kbd>D</kbd> / arrows</span><span>Steer</span><span><kbd>W</kbd> / <kbd>S</kbd></span><span>Paddle faster / back-paddle</span><span><kbd>Space</kbd></span><span>Power stroke (short burst)</span>'}</div>
+    <h2>Pick your river</h2><table>${Object.entries(FLOAT_LEVELS).map(([k, L]) => row(L.name + (best[k] ? ` <span class="muted">best ${fmt(best[k])}</span>` : ''), `${L.desc} Finish bonus ${fmt(L.bonus)}.`, `tube ${fmt(L.fee)}`, buyBtn('go', k, L.fee, 'Float'))).join('')}</table>
+    <div class="row-btns"><button class="sec" data-act="close">Maybe later</button></div>`,
+    { go: k => { const L = FLOAT_LEVELS[k]; if (!L || money < L.fee) return; money -= L.fee; closeModal(); mini = startFloat(k); }, close: closeModal });
+}
+function startFloat(level) {
+  const LV = FLOAT_LEVELS[level], W = 540, H = 470, TY = H * .74, R = 15;
+  const m = { st: 'ready', d: 0, x: 0, vx: 0, sp: 0, burst: -1, hearts: LV.hearts, inv: 0, coins: 0, spin: 0, t: 0, obs: [], fx: [], nextY: 260, msg: '', prize: 0, size: [600, 580], stick: true, float: true };
+  const cxAt = d => Math.sin(d * .0031) * 95 + Math.sin(d * .00093 + 1.7) * 70;
+  const wAt = d => { const rap = rapidAt(d); return 330 + Math.sin(d * .0017) * 50 - rap * 120 * (level === 'rapids' ? 1 : .55); };
+  const rapidAt = d => clamp((Math.sin(d * .0011 + 2) - .55) * 3, 0, 1);
+  m.x = cxAt(0);
+  const spawn = wy => {
+    const cx = cxAt(wy), w = wAt(wy), half = w / 2 - 22, r = Math.random(), prog = wy / LV.len;
+    const at = () => cx + rnd(-half, half);
+    if (r < .34) m.obs.push({ k: 'rock', x: at(), y: wy, r: rnd(13, 21) + prog * 3, a: rnd(0, 6) });
+    else if (r < .5) { const len = rnd(70, 120); m.obs.push({ k: 'log', x: at(), y: wy, len, a: rnd(-.5, .5), r: 9 }); }
+    else if (r < .6 && (level === 'rapids' || prog > .3)) m.obs.push({ k: 'whirl', x: at(), y: wy, r: 30 });
+    else if (r < .7) m.obs.push({ k: 'duck', x: at(), y: wy, r: 10, vx: rnd(-40, 40), n: 1 + Math.floor(Math.random() * 3) });
+    else if (r < .77) m.obs.push({ k: 'tuber', x: at(), y: wy, r: 15, vx: rnd(-20, 20), col: pickOne(['#e74c3c', '#3498db', '#9b59b6', '#2ecc71']) });
+    else if (r < .81 && m.hearts < LV.hearts) m.obs.push({ k: 'heart', x: at(), y: wy, r: 11 });
+    // a little line of coins most of the time
+    if (Math.random() < .7) { const x0 = at(), dx = rnd(-18, 18); for (let k = 0; k < 4; k++) m.obs.push({ k: 'coin', x: clamp(x0 + dx * k, cx - half, cx + half), y: wy + 70 + k * 34, r: 9 }); }
+  };
+  const splash = (x, y, n, col) => { for (let k = 0; k < n; k++) m.fx.push({ x, y, vx: rnd(-120, 120), vy: rnd(-140, 40), l: 1, c: col || 'rgba(230,245,255,.9)' }); };
+  const hurt = msg => {
+    if (m.inv > 0) return; m.hearts--; m.inv = 1.8; m.msg = msg; sfxCrash(25); splash(m.x, m.d, 16);
+    if (m.hearts <= 0) finish(false);
+  };
+  const finish = ok => {
+    m.st = 'done'; m.ok = ok;
+    m.prize = m.coins * 5 + (ok ? LV.bonus : 0); money += m.prize; stats.earned += m.prize;
+    stats.floatBest = stats.floatBest || {}; stats.floatBest[level] = Math.max(stats.floatBest[level] || 0, m.prize); saveGame();
+    m.msg = ok ? `You made it to the takeout! ${m.coins} coins + ${fmt(LV.bonus)} bonus = ${fmt(m.prize)}` : `Wiped out after ${Math.round(m.d / 10)} m. ${m.coins} coins = ${fmt(m.prize)}`;
+    if (ok) sfxAlert(); else sfxSplash(1.5);
+  };
+  m.key = c => { if (c === 'Space' || c === 'Enter') { if (m.st === 'ready') m.st = 'run'; else if (m.st === 'run' && m.burst <= -1) { m.burst = .6; splash(m.x, m.d + 10, 6); } else if (m.st === 'done') mini = null; } };
+  m.click = () => m.key('Space');
+  m.exit = () => { if (m.st === 'run') return; mini = null; };
+  m.label = () => m.st === 'ready' ? 'Push off!' : m.st === 'done' ? 'Done' : 'Paddle';
+  m.update = dt => {
+    m.t += dt; m.inv = Math.max(0, m.inv - dt); m.burst = Math.max(-1, m.burst - dt);
+    for (const f of m.fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; f.l -= dt * 1.6; }
+    m.fx = m.fx.filter(f => f.l > 0);
+    if (m.st !== 'run') return;
+    const L = keys.KeyA || keys.ArrowLeft, Rt = keys.KeyD || keys.ArrowRight, up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown;
+    const rap = rapidAt(m.d), want = LV.speed * (1 + rap * .5 + Math.min(.35, m.d / LV.len * .35)) * (up ? 1.3 : dn ? .65 : 1) * (m.burst > 0 ? 1.4 : 1);
+    m.sp += (want - m.sp) * Math.min(1, dt * 1.5);
+    m.vx += ((Rt ? 1 : 0) - (L ? 1 : 0)) * 620 * dt; m.vx *= 1 - Math.min(1, dt * 2.2);
+    const cx = cxAt(m.d), half = wAt(m.d) / 2 - R;
+    m.vx += (cx - m.x) * .35 * dt;   // the current nudges you along the channel
+    m.x += m.vx * dt; m.d += m.sp * dt; m.spin += (m.vx * .004 + .4) * dt;
+    if (m.x < cx - half) { m.x = cx - half; m.vx = Math.abs(m.vx) * .5 + 30; m.sp *= .9; splash(m.x - R, m.d, 4); }
+    if (m.x > cx + half) { m.x = cx + half; m.vx = -Math.abs(m.vx) * .5 - 30; m.sp *= .9; splash(m.x + R, m.d, 4); }
+    while (m.nextY < m.d + H) { spawn(m.nextY + 200); m.nextY += rnd(120, 200) / LV.dens; }
+    for (const o of m.obs) {
+      if (o.vx) { o.x += o.vx * dt; const c2 = cxAt(o.y), h2 = wAt(o.y) / 2 - o.r; if (Math.abs(o.x - c2) > h2) { o.vx = -o.vx; o.x = clamp(o.x, c2 - h2, c2 + h2); } }
+      if (o.gone) continue;
+      let hit;
+      if (o.k === 'log') { const ca = Math.cos(o.a), sa = Math.sin(o.a), px = m.x - o.x, py = m.d - o.y, t = clamp(px * ca + py * sa, -o.len / 2, o.len / 2); hit = Math.hypot(px - ca * t, py - sa * t) < R + o.r; }
+      else hit = Math.hypot(m.x - o.x, m.d - o.y) < R + o.r * (o.k === 'whirl' ? .8 : 1);
+      if (o.k === 'whirl') { const dd = Math.hypot(m.x - o.x, m.d - o.y); if (dd < 70) { m.vx += (o.x - m.x) * 2.2 * dt; m.spin += 6 * dt; m.sp *= 1 - dt * 1.2; } if (hit) { o.gone = true; hurt('Sucked into a whirlpool!'); } continue; }
+      if (!hit) continue;
+      if (o.k === 'coin') { o.gone = true; m.coins++; blip(1200 + (m.coins % 5) * 120, .06, .04); continue; }
+      if (o.k === 'heart') { o.gone = true; m.hearts = Math.min(LV.hearts, m.hearts + 1); m.msg = '+1 heart!'; sfxAlert(); continue; }
+      if (o.k === 'duck') { o.gone = true; m.msg = 'QUACK! Sorry, ducks!'; blip(300, .12, .08); splash(o.x, o.y, 8, 'rgba(255,255,255,.9)'); m.sp *= .85; continue; }
+      if (o.k === 'tuber') { o.gone = true; m.vx += (m.x < o.x ? -1 : 1) * 160; m.msg = pickOne(['"Hey, watch it!"', '"Whoa, buddy!"', '"Nice tube!"']); splash(o.x, o.y, 8); continue; }
+      o.gone = o.k !== 'rock'; m.vx += (m.x < o.x ? -1 : 1) * 200; m.sp *= .6;
+      hurt(o.k === 'rock' ? 'Bonk! Hit a rock' : 'Ouch — tangled in a log');
+    }
+    m.obs = m.obs.filter(o => o.y > m.d - TY - 60 && !(o.gone && o.k !== 'rock'));
+    if (m.d >= LV.len) finish(true);
+  };
+  m.draw = g => {
+    const p = panel(g, 580, 560, `🛟 ${LV.name}`), ox = p.x + (p.w - W) / 2, oy = p.y + 50;
+    const camC = cxAt(m.d + 120) * .75 + m.x * .25, toS = (x, y) => [ox + W / 2 + (x - camC), oy + TY - (y - m.d)];   // camera tracks the channel, leaning toward the tube
+    g.save(); g.beginPath(); g.rect(ox, oy, W, H); g.clip();
+    g.fillStyle = '#5c9840'; g.fillRect(ox, oy, W, H);
+    // banks + water, row by row
+    const step = 6;
+    for (let sy = 0; sy <= H; sy += step) {
+      const wy = m.d + TY - sy, c = cxAt(wy), w = wAt(wy), [lx] = toS(c - w / 2, wy), [rx] = toS(c + w / 2, wy);
+      const Y = Math.floor(oy + sy), L = Math.round(lx), Rr = Math.round(rx), rap = rapidAt(wy);
+      g.fillStyle = '#c9b77f'; g.fillRect(L - 7, Y, Rr - L + 14, step + 1);
+      g.fillStyle = rap > .3 ? mix('#3a86b8', '#5aa7d1', rap) : '#3477aa'; g.fillRect(L, Y, Rr - L, step + 1);
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(L, Y, 2, step + 1); g.fillRect(Rr - 2, Y, 2, step + 1);
+    }
+    // flow streaks + rapids foam
+    for (let k = 0; k < 40; k++) {
+      const wy = Math.floor((m.d - TY + H) / 60) * 60 - k * 60 + (hash(k, 3) * 60), c = cxAt(wy), w = wAt(wy);
+      const x = c + (hash(Math.floor(wy / 60), 7) - .5) * (w - 30), [sx, sy] = toS(x, wy), rap = rapidAt(wy);
+      g.fillStyle = `rgba(255,255,255,${.18 + rap * .5})`; g.fillRect(sx, sy, 2, 12 + rap * 14);
+      if (rap > .4) { g.beginPath(); g.ellipse(sx + 20, sy + 6, 9, 4, 0, 0, 7); g.fill(); }
+    }
+    // trees along the banks
+    for (let k = -1; k < 14; k++) {
+      const row = Math.floor((m.d - TY) / 40) + k, wy = row * 40;
+      for (const side of [-1, 1]) {
+        if (hash(row, side + 5) < .35) continue;
+        const c = cxAt(wy), w = wAt(wy), x = c + side * (w / 2 + 30 + hash(row, side) * 90), [sx, sy] = toS(x, wy), r = 13 + hash(side, row) * 10;
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(sx + 6, sy + 7, r, 0, 7); g.fill();
+        g.fillStyle = hash(row * 3, side) > .3 ? '#3b7a2e' : '#2c5f3a'; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
+        g.fillStyle = 'rgba(200,240,150,.25)'; g.beginPath(); g.arc(sx - r * .3, sy - r * .3, r * .45, 0, 7); g.fill();
+      }
+    }
+    // finish line
+    { const [, fy] = toS(0, LV.len); if (fy > oy - 20 && fy < oy + H + 20) { for (let k = 0; k < W; k += 16) { g.fillStyle = (k / 16) % 2 ? '#fff' : '#222'; g.fillRect(ox + k, fy - 4, 16, 8); } txt(g, 'TAKEOUT', ox + W / 2, fy - 12, 16, '#fff'); } }
+    // objects
+    for (const o of m.obs) {
+      const [sx, sy] = toS(o.x, o.y); if (sy < oy - 80 || sy > oy + H + 80) continue;
+      switch (o.k) {
+        case 'rock':
+          g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(sx, sy - o.r * .6, o.r * 1.1, o.r * .5, 0, Math.PI, 0); g.fill();
+          g.fillStyle = '#6f716b'; g.beginPath(); g.ellipse(sx, sy, o.r, o.r * .8, o.a, 0, 7); g.fill();
+          g.fillStyle = '#a3a59d'; g.beginPath(); g.ellipse(sx - o.r * .3, sy - o.r * .25, o.r * .45, o.r * .3, 0, 0, 7); g.fill(); break;
+        case 'log':
+          g.save(); g.translate(sx, sy); g.rotate(-o.a);
+          g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(-o.len / 2, -o.r - 3, o.len, 3);
+          g.fillStyle = '#6b4a2a'; g.beginPath(); g.roundRect(-o.len / 2, -o.r, o.len, o.r * 2, o.r); g.fill();
+          g.fillStyle = '#8b6640'; g.fillRect(-o.len / 2 + 6, -o.r + 3, o.len - 12, 3);
+          g.fillStyle = '#c9a26b'; g.beginPath(); g.ellipse(o.len / 2 - 3, 0, 4, o.r - 1, 0, 0, 7); g.fill(); g.restore(); break;
+        case 'whirl':
+          for (let k = 0; k < 4; k++) { g.strokeStyle = `rgba(230,245,255,${.55 - k * .1})`; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 8 + k * 9, m.t * 4 + k, m.t * 4 + k + 4.2); g.stroke(); }
+          g.fillStyle = 'rgba(10,40,70,.5)'; g.beginPath(); g.arc(sx, sy, 8, 0, 7); g.fill(); break;
+        case 'duck':
+          for (let k = 0; k < o.n; k++) { const dx = sx - k * 16 * Math.sign(o.vx || 1), dy = sy + k * 6; g.fillStyle = '#7a5a3a'; g.beginPath(); g.ellipse(dx, dy, 9, 6, 0, 0, 7); g.fill(); g.fillStyle = '#1e7a3a'; g.beginPath(); g.arc(dx + 6 * Math.sign(o.vx || 1), dy - 3, 4, 0, 7); g.fill(); g.fillStyle = '#f1c40f'; g.fillRect(dx + 9 * Math.sign(o.vx || 1) - 1, dy - 4, 3, 2); }
+          break;
+        case 'tuber': drawTube(g, sx, sy, o.col, m.t * 1.3 + o.x, '#f1c27d'); break;
+        case 'coin': { const sq = Math.abs(Math.cos(m.t * 4 + o.y)); g.fillStyle = '#b8860b'; g.beginPath(); g.ellipse(sx, sy, 9 * sq + 1, 9, 0, 0, 7); g.fill(); g.fillStyle = '#ffd34d'; g.beginPath(); g.ellipse(sx, sy, 7 * sq + .5, 7, 0, 0, 7); g.fill(); break; }
+        case 'heart': txt(g, '❤️', sx, sy + 7, 20); break;
+      }
+    }
+    // you
+    { const [sx, sy] = toS(m.x, m.d); if (!(m.inv > 0 && Math.floor(m.t * 12) % 2)) { g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(sx, sy + 14, 16, 5, 0, 0, Math.PI); g.fill(); drawTube(g, sx, sy, '#ff8c1a', m.spin, '#e8c27a', true); } }
+    for (const f of m.fx) { const [sx, sy] = toS(f.x, f.y); g.globalAlpha = Math.max(0, f.l); g.fillStyle = f.c; g.beginPath(); g.arc(sx, sy, 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    if (m.st === 'ready' || m.st === 'done') { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(ox, oy, W, H); }
+    g.restore();
+    // HUD
+    const pct = clamp(m.d / LV.len, 0, 1);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(ox, oy + H + 8, W, 8); g.fillStyle = '#7ee07e'; g.fillRect(ox, oy + H + 8, W * pct, 8);
+    txt(g, `${'❤️'.repeat(Math.max(0, m.hearts))}${'🤍'.repeat(Math.max(0, LV.hearts - m.hearts))}`, ox + 6, oy + 26, 18, '#fff', 'left');
+    txt(g, `🪙 ${m.coins}`, ox + W - 8, oy + 26, 18, '#ffd34d', 'right');
+    txt(g, `${Math.round(m.d / 10)} / ${LV.len / 10} m${rapidAt(m.d) > .3 ? ' · RAPIDS!' : ''}`, ox + W / 2, oy + 24, 14, '#fff');
+    let line = m.msg && m.st === 'run' && m.inv > 0 ? m.msg : '';
+    if (m.st === 'ready') { txt(g, isTouch ? 'Tap or press the big button to push off' : 'Press SPACE to push off', VW / 2, oy + H / 2, 20, '#fff'); line = isTouch ? 'Joystick: steer · up to paddle · down to slow · big button: power stroke' : 'A/D steer · W paddle · S back-paddle · SPACE power stroke'; }
+    if (m.st === 'done') { txt(g, m.ok ? '🏁 Made it!' : '💦 Wiped out!', VW / 2, oy + H / 2 - 16, 28, m.ok ? '#9df09d' : '#ffb4a8'); txt(g, m.msg, VW / 2, oy + H / 2 + 16, 15, '#fff'); line = 'SPACE to leave'; }
+    txt(g, line, VW / 2, p.y + p.h - 12, 15, '#f4ecd0');
+  };
+  return m;
+}
+function drawTube(g, x, y, col, spin, skin, you) {
+  g.save(); g.translate(x, y); g.rotate(spin);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(3, 4, 16, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(-4, -5, 9, Math.PI, Math.PI * 1.7); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.45)'; g.stroke();
+  g.fillStyle = you ? '#2f5d9a' : '#555'; g.beginPath(); g.ellipse(0, 0, 8, 6, 0, 0, 7); g.fill();
+  g.fillStyle = skin; g.beginPath(); g.arc(0, -7, 5, 0, 7); g.fill();
+  if (you) { g.fillStyle = '#e3c16f'; g.beginPath(); g.arc(0, -7, 6.5, 0, 7); g.fill(); g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(0, -7, 3.5, 0, 7); g.fill(); }
+  g.fillStyle = skin; g.fillRect(-14, -2, 5, 3); g.fillRect(9, -2, 5, 3); g.fillRect(-5, 8, 3, 6); g.fillRect(2, 8, 3, 6);
+  g.restore();
+}
+
 // ---------- big map ----------
 let bigMap = false;
 function drawBigMap(g) {
@@ -2691,7 +2865,7 @@ function updateTouchUI() {
   const playing = !mini && !bigMap && !modalOpen;
   document.getElementById('btns').style.display = playing ? 'flex' : 'none';
   document.getElementById('mbtns').style.display = mini && !(mini.n && !mini.aimable) ? 'flex' : 'none';   // dialogue is tap-to-continue
-  document.getElementById('stick').style.display = (playing || (mini && mini.aimable && mini.st === 'aim')) ? '' : 'none';
+  document.getElementById('stick').style.display = (playing || (mini && ((mini.aimable && mini.st === 'aim') || (mini.stick && mini.st === 'run')))) ? '' : 'none';
   if (mini) {
     const isPull = !!mini.you, isDlg = !!mini.n && !mini.aimable;
     show('bAct', true, mini.label ? mini.label() : isDlg ? 'Next' : isPull ? (mini.st === 'run' ? 'Shift ▲' : mini.st === 'done' ? 'Done' : 'Start') : mini.aimable ? (mini.st === 'aim' ? 'Cast' : mini.st === 'reel' ? 'Reel' : mini.st === 'bite' ? 'Hook!' : mini.st === 'res' ? 'Again' : '…') : 'Action');
@@ -2704,7 +2878,7 @@ function updateTouchUI() {
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
   else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
-  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
+  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
@@ -3370,7 +3544,7 @@ function updateHUD() {
     document.getElementById('topbtns').style.display = mini ? 'none' : 'flex';
     updateTouchUI();
   } else {
-    const big = !!(mini && (mini.clay || mini.you));   // full-panel minis: clear the minimap and hints off the panel
+    const big = !!(mini && (mini.clay || mini.you || mini.float));   // full-panel minis: clear the minimap and hints off the panel
     document.getElementById('mmwrap').style.display = big || bigMap ? 'none' : ''; hintEl.style.display = big ? 'none' : '';
     hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
   }
@@ -3399,7 +3573,7 @@ function updateMinimap() {
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (mini && mini.aimable) { keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
+  if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); }
