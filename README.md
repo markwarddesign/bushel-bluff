@@ -14,6 +14,8 @@ A top-down farming community sim that runs in the browser. Plow, plant and harve
 
 ## Controls
 
+On a phone or tablet you get an on-screen joystick (push the way you want to go — vehicles steer there), a big context button (talk, drive, sell…), small buttons that appear when they apply, and pinch to zoom. Sideways works best.
+
 | | Keys |
 |---|---|
 | Drive / walk | WASD or arrow keys (Shift to jog) |

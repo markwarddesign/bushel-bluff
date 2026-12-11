@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Harvest Valley — Farming Simulator</title>
 <style>
   * { box-sizing: border-box; }
@@ -42,6 +44,44 @@
   button.sec { background: transparent; color: #f4ecd0; border: 1px solid #e8d48a; }
   .row-btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
   .muted { color: #a9a389; font-size: 13px; }
+  /* ---------- touch / phone ---------- */
+  html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #modal { touch-action: pan-y; } .card { touch-action: pan-y; -webkit-user-select: text; user-select: text; }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  #stick { position: fixed; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 150px; height: 150px; border-radius: 50%; background: rgba(22,30,20,.45); border: 2px solid rgba(232,212,138,.45); touch-action: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(232,197,71,.85); border: 3px solid #1e2a22; box-shadow: 0 4px 10px rgba(0,0,0,.4); pointer-events: none; }
+  .tb { position: fixed; display: flex; gap: 10px; flex-wrap: wrap-reverse; justify-content: flex-end; touch-action: none; }
+  #mbtns { display: none; }
+  #btns, #mbtns { right: calc(14px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 220px; }
+  #topbtns { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; flex-wrap: nowrap; }
+  .tb button { min-width: 64px; height: 52px; border-radius: 16px; font-size: 14px; padding: 0 10px; background: rgba(232,197,71,.92); border: 3px solid #1e2a22; box-shadow: 0 3px 8px rgba(0,0,0,.35); touch-action: none; }
+  .tb button.big { min-width: 96px; height: 96px; border-radius: 50%; font-size: 17px; }
+  .tb button.alt { background: rgba(244,236,208,.9); }
+  .tb button.hide { display: none; }
+  #topbtns button { min-width: 44px; height: 40px; border-radius: 12px; font-size: 14px; padding: 0 8px; background: rgba(22,30,20,.85); color: #f4ecd0; border: 1px solid rgba(232,212,138,.6); }
+  body.touch #prices { display: none; }
+  body.touch #hud { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); min-width: 0; max-width: min(52vw, 300px); padding: 7px 10px; font-size: 11px; line-height: 1.4; }
+  body.touch #hud .big { font-size: 17px; }
+  body.touch #mmwrap { top: calc(58px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); bottom: auto; padding: 4px; }
+  body.touch #minimap { width: 120px; height: 88px; }
+  body.touch #hints { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); max-width: calc(100vw - 420px); min-width: 120px; text-align: center; font-size: 12px; padding: 6px 10px; }
+  body.touch #hints:empty { display: none; }
+  body.touch #toasts { top: calc(150px + env(safe-area-inset-top)); width: 92vw; }
+  body.touch .toast { font-size: 12px; padding: 5px 10px; text-align: center; }
+  body.touch .card { padding: 16px 16px; width: 96vw; max-height: 92vh; }
+  body.touch .card h1 { font-size: 22px; }
+  @media (max-width: 560px) {
+    body.touch #hints { display: none; }
+    body.touch #topbtns { flex-direction: column; }
+    body.touch #hud { max-width: calc(100vw - 84px); }
+    body.touch #mmwrap { display: none !important; }
+    body.touch #toasts { top: auto; bottom: 230px; }
+    body.touch #stick { width: 128px; height: 128px; }
+    body.touch #btns, body.touch #mbtns { width: 170px; }
+    body.touch .tb button { min-width: 56px; height: 46px; font-size: 13px; }
+    body.touch .tb button.big { min-width: 82px; height: 82px; }
+  }
 </style>
 </head>
 <body>
@@ -52,6 +92,28 @@
 <div id="mmwrap" class="panel"><canvas id="minimap" width="300" height="220"></canvas></div>
 <div id="toasts"></div>
 <div id="modal" class="hidden"></div>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns" class="tb">
+    <button data-k="KeyE" class="big" id="bUse">Use</button>
+    <button data-k="KeyF" id="bFold" class="hide">Fold</button>
+    <button data-k="KeyQ" id="bHitch" class="alt hide">Hitch</button>
+    <button data-k="KeyU" id="bUnload" class="alt hide">Unload</button>
+    <button data-k="KeyR" id="bSeed" class="alt hide">Seed</button>
+    <button data-k="KeyJ" id="bWorker" class="alt hide">Worker</button>
+  </div>
+  <div id="mbtns" class="tb">
+    <button data-k="Space" class="big" id="bAct">Action</button>
+    <button data-k="ArrowDown" id="bDown">▼ Gear</button>
+    <button data-k="Escape" id="bExit" class="alt">Exit</button>
+  </div>
+  <div id="topbtns" class="tb">
+    <button data-k="BracketLeft" aria-label="Slower time">⏪</button>
+    <button data-k="BracketRight" aria-label="Faster time">⏩</button>
+    <button data-k="KeyM">Map</button>
+    <button data-k="KeyH" aria-label="Menu">☰</button>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -1709,8 +1771,16 @@ function openHelp(first) {
   const hasSave = !!(localStorage.getItem(SAVE_KEY) || OLD_SAVES.some(([k]) => localStorage.getItem(k)));
   openModal(`<h1>🌾 Harvest Valley</h1>
     <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, and settle scores at the county fair.</p>
-    <h2>Controls</h2>
+    ${isTouch ? `<h2>Touch controls</h2>
     <div class="grid">
+      <span>🕹️ Joystick</span><span>Walk where you push. In a vehicle, push the way you want to go and it steers there — pull back to reverse.</span>
+      <span>Big button</span><span>Talk, drive, get out, shop, sell — it changes to whatever you can do right here.</span>
+      <span>Small buttons</span><span>Fold / Fish, Hitch, Unload, Seed and Worker appear when they apply.</span>
+      <span>Mini-games</span><span>Use the big button to cast, reel, shift or advance chat. Tap chat choices directly.</span>
+      <span>Top bar</span><span>⏪ ⏩ time speed · Map · ☰ this menu. Pinch to zoom.</span>
+    </div><p class="muted">Tip: it plays best with your phone turned sideways.</p>` : ''}
+    <h2 ${isTouch ? 'style="display:none"' : ''}>Controls</h2>
+    <div class="grid" ${isTouch ? 'style="display:none"' : ''}>
       <span><kbd>W A S D</kbd> / arrows</span><span>Drive / walk (Shift to jog)</span>
       <span><kbd>E</kbd></span><span>Talk · enter / exit · shop, sell, bins, deliveries · launch / load a boat</span>
       <span><kbd>Q</kbd></span><span>Attach / detach implement or trailer (back a semi under a hopper)</span>
@@ -1844,7 +1914,7 @@ function drawFace(g, n, x, y, s) {
   g.restore();
 }
 function startDialogue(n, node) {
-  const m = { n, node, li: 0, shown: 0, ci: 0, t: 0, rects: [] };
+  const m = { n, node, li: 0, shown: 0, ci: 0, t: 0, rects: [], size: [540, 340] };
   const full = () => m.node.lines[m.li] || '';
   const atEnd = () => m.li >= m.node.lines.length - 1 && m.shown >= full().length;
   const choices = () => atEnd() && m.node.choices && m.node.choices.length ? m.node.choices : null;
@@ -1897,7 +1967,8 @@ function startDialogue(n, node) {
         g.fillStyle = k === m.ci ? '#ffe27a' : '#f4ecd0'; g.textAlign = 'left'; g.fillText(c.t, cx + 34, ry + 21);
       });
     }
-    txt(g, 'Space / E to continue · W/S to choose · Esc to leave', x + w - 16, y + h - 10, 11, '#8a8670', 'right');
+    if (isTouch) { g.font = '11px system-ui'; g.fillStyle = '#8a8670'; g.textAlign = 'right'; g.fillText('Tap to continue · tap a choice', x + w - 16, y + h - 10); }
+    else txt(g, 'Space / E to continue · W/S to choose · Esc to leave', x + w - 16, y + h - 10, 11, '#8a8670', 'right');
   };
   return m;
 }
@@ -1914,7 +1985,9 @@ function panel(g, w, h, title) {
   g.fillStyle = '#ffe27a'; g.font = 'bold 22px system-ui'; g.textAlign = 'center'; g.fillText(title, VW / 2, y + 36);
   return { x, y, w, h };
 }
-function txt(g, s, x, y, size, color, align) { g.font = `${size >= 18 ? 'bold ' : ''}${size}px system-ui`; g.fillStyle = color || '#f4ecd0'; g.textAlign = align || 'center'; g.fillText(s, x, y); }
+function txt(g, s, x, y, size, color, align) {
+  if (isTouch && typeof s === 'string') s = s.replace(/Press SPACE/g, 'Tap the big button').replace(/HOLD SPACE/g, 'HOLD the big button').replace(/SPACE/g, 'the big button').replace(/↓/g, '▼ Gear').replace(/ESC to/g, 'Exit to');
+  g.font = `${size >= 18 ? 'bold ' : ''}${size}px system-ui`; g.fillStyle = color || '#f4ecd0'; g.textAlign = align || 'center'; g.fillText(s, x, y); }
 
 // ---- fishing ----
 const FISH = [
@@ -1948,7 +2021,7 @@ function startFishingOnFoot() { const a = nearestWaterDir(player.x, player.y, 3)
 function startFishingFromBoat() { const b = driving; if (Math.abs(b.speed) > 15) { toast('Slow down to fish', 'fish'); return; } b.speed = 0; mini = startFishing(b, b.angle - Math.PI / 2); }
 function startFishing(boat, aim) {
   const src = () => boat ? { x: boat.x, y: boat.y } : { x: player.x, y: player.y };
-  const m = { st: 'aim', t: 0, aim, power: 0, pdir: 1, charging: false, bob: null, H: 240, zy: 0, zv: 0, fy: 0, ft: 0, ftm: 0, prog: .3, zh: 80, msg: '', caught: 0, depth: 0, win: false, jump: 0, fish: null };
+  const m = { aimable: true, size: [560, 400], st: 'aim', t: 0, aim, power: 0, pdir: 1, charging: false, bob: null, H: 240, zy: 0, zv: 0, fy: 0, ft: 0, ftm: 0, prog: .3, zh: 80, msg: '', caught: 0, depth: 0, win: false, jump: 0, fish: null };
   if (!boat) player.a = aim;
   const pick = () => { const ws = FISH.map(f => Math.max(0, f.w(m.depth, !!boat))); let r = Math.random() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < FISH.length; i++) if ((r -= ws[i]) < 0) return FISH[i]; return FISH[1]; };
   const reach = () => 50 + m.power * (boat ? 260 : 220);
@@ -2016,18 +2089,20 @@ function startFishing(boat, aim) {
   };
   m.draw = g => {
     let line = '';
-    if (m.st === 'aim') line = m.charging ? 'Release SPACE to cast' : 'A / D to aim · hold SPACE to wind up, release to cast';
+    if (m.st === 'aim') line = isTouch ? (m.charging ? 'Let go to cast' : 'Joystick left/right to aim · hold Cast, let go to throw') : m.charging ? 'Release SPACE to cast' : 'A / D to aim · hold SPACE to wind up, release to cast';
+    else if (isTouch && m.st === 'reel') line = `HOLD Reel to lift the green zone — keep the ${m.fish.n.toLowerCase()} inside`;
+    else if (isTouch && m.st === 'bite') line = 'BITE! Tap Hook!';
     else if (m.st === 'fly') line = 'Casting…';
     else if (m.st === 'wait') line = `Waiting for a bite… ${m.depth > .5 ? '(deep water — bigger fish)' : m.depth > 0 ? '' : '(shallow water)'}`;
     else if (m.st === 'bite') line = 'BITE! Press SPACE!';
     else if (m.st === 'reel') line = `HOLD SPACE to lift the green zone — keep the ${m.fish.n.toLowerCase()} inside`;
     else line = m.msg + '  ·  SPACE to cast again';
-    const w = Math.min(680, VW - 40), x = (VW - w) / 2, y = VH - 150;
+    const w = Math.min(680, VW - 40), x = (VW - w) / 2, y = isTouch ? 12 : VH - 150;
     g.fillStyle = 'rgba(22,30,20,.88)'; g.beginPath(); g.roundRect(x, y, w, 58, 10); g.fill(); g.strokeStyle = 'rgba(232,212,138,.5)'; g.lineWidth = 1; g.stroke();
     txt(g, line, VW / 2, y + 25, 15, m.st === 'res' ? (m.win ? '#9df09d' : '#ffb4a8') : m.st === 'bite' ? '#ffd34d' : '#f4ecd0');
     txt(g, `🎣 ${boat ? 'Fishing from the ' + boat.name : 'Fishing'} · cooler ${cooler.length}/${COOLER_CAP} · ESC to stop`, VW / 2, y + 46, 12, '#a9a389');
     if (m.st === 'reel') {
-      const rx = VW - 150, ry = VH / 2 - m.H / 2;
+      const rx = isTouch ? 40 : VW - 150, ry = VH / 2 - m.H / 2 + (isTouch ? 30 : 0);
       g.fillStyle = 'rgba(22,30,20,.9)'; g.beginPath(); g.roundRect(rx - 14, ry - 34, 120, m.H + 50, 12); g.fill();
       txt(g, m.fish.n, rx + 44, ry - 14, 13, '#ffe27a');
       g.fillStyle = '#123147'; g.beginPath(); g.roundRect(rx, ry, 46, m.H, 8); g.fill();
@@ -2042,7 +2117,7 @@ function startFishing(boat, aim) {
 
 function startHaggle(src, buyer, done) {
   const c = CROPS[src.crop], base = src.fill / 1000 * buyerPrice(buyer, src.crop);
-  const m = { pos: 0, dir: 1, spd: 1.1, st: 'go', t: 0, mult: 1, msg: '' };
+  const m = { pos: 0, dir: 1, spd: 1.1, st: 'go', t: 0, mult: 1, msg: '', size: [660, 380] };
   const finish = () => { mini = null; done(m.mult); };
   m.key = k => {
     if (k !== 'Space') return;
@@ -2101,7 +2176,7 @@ function startPull(rival, onDone) {
   stats.pulls++;
   const you = makePuller(), them = makePuller();
   const brain = { think: 0, target: .855 };
-  const m = { st: 'ready', cd: 3, t: 0, result: '', prize: 0, you, them };
+  const m = { st: 'ready', cd: 3, t: 0, result: '', prize: 0, you, them, size: [790, 590] };
   const settle = () => {
     m.st = 'done'; let won = false;
     if (you.dist >= 100 && them.dist >= 100) {
@@ -2230,9 +2305,89 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; if (mini && mini.keyUp) mini.keyUp(e.code); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .4, 1.8); }, { passive: false });
-cv.addEventListener('click', e => { if (mini && mini.click) mini.click(e.clientX, e.clientY); });
+cv.addEventListener('click', e => {
+  if (bigMap && isTouch) { bigMap = false; return; }
+  if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
+  else if (mini && isTouch && mini.n) mini.key('Space');
+});
 addEventListener('resize', resize);
 addEventListener('beforeunload', saveGame);
+
+// ---------- touch controls ----------
+const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+if (isTouch) { document.body.classList.add('touch'); zoom = .72; }
+let touchVec = null, uiScale = 1;
+const sendKey = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+// on-screen buttons act like held keys
+document.querySelectorAll('#touch button[data-k]').forEach(b => {
+  const code = b.dataset.k; let held = false;
+  const up = e => { if (!held) return; held = false; sendKey(code, false); b.style.transform = ''; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); held = true; b.setPointerCapture(e.pointerId); b.style.transform = 'scale(.93)'; audio(); sendKey(code, true); });
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+// virtual joystick
+(() => {
+  const stick = document.getElementById('stick'), knob = document.getElementById('knob'); let id = null;
+  const move = e => {
+    const r = stick.getBoundingClientRect(), R = r.width / 2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const m = Math.min(1, d / R); touchVec = m < .18 ? null : { x: dx / R, y: dy / R, m };
+  };
+  stick.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; stick.setPointerCapture(id); audio(); move(e); });
+  stick.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  const end = e => { if (e.pointerId !== id) return; id = null; touchVec = null; knob.style.transform = ''; };
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+})();
+// pinch to zoom on the map
+(() => {
+  const pts = new Map(); let start = null;
+  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()]; start = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom }; } });
+  cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && start) { const [a, b] = [...pts.values()]; zoom = clamp(start.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / start.d, .4, 1.8); } });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) start = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
+// joystick → controls. On foot you walk where you push; in a vehicle you point where you want to go and it steers there.
+function touchInput() {
+  const t = touchVec, th = .38;
+  if (!driving) return { up: t.y < -th, down: t.y > th, left: t.x < -th, right: t.x > th };
+  const want = Math.atan2(t.y, t.x), diff = wrapA(want - driving.angle);
+  if (Math.abs(diff) < 2.2) return { up: t.m > .25, down: false, left: diff < -.12, right: diff > .12 };
+  const back = wrapA(want - driving.angle - Math.PI);   // pushing behind you backs up
+  return { up: false, down: true, left: back > .15, right: back < -.15 };
+}
+function updateTouchUI() {
+  if (!isTouch) return;
+  const show = (id, on, label) => { const el = document.getElementById(id); el.classList.toggle('hide', !on); if (label) el.textContent = label; };
+  const playing = !mini && !bigMap && !modalOpen;
+  document.getElementById('btns').style.display = playing ? 'flex' : 'none';
+  document.getElementById('mbtns').style.display = mini && !(mini.n && !mini.aimable) ? 'flex' : 'none';   // dialogue is tap-to-continue
+  document.getElementById('stick').style.display = (playing || (mini && mini.aimable && mini.st === 'aim')) ? '' : 'none';
+  if (mini) {
+    const isPull = !!mini.you, isDlg = !!mini.n && !mini.aimable;
+    show('bAct', true, isDlg ? 'Next' : isPull ? (mini.st === 'run' ? 'Shift ▲' : mini.st === 'done' ? 'Done' : 'Start') : mini.aimable ? (mini.st === 'aim' ? 'Cast' : mini.st === 'reel' ? 'Reel' : mini.st === 'bite' ? 'Hook!' : mini.st === 'res' ? 'Again' : '…') : 'Action');
+    show('bDown', isPull && mini.st === 'run');
+    show('bExit', true, 'Exit');
+  }
+  if (!playing) return;
+  const z = zoneAt((driving || player).x, (driving || player).y), nn = !driving && nearestNPC(), nv = !driving && !nn && nearestVehicle();
+  let use = 'Use';
+  if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
+  else if (nn) use = 'Talk';
+  else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
+  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
+  show('bUse', true, use);
+  const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
+  const fishable = driving ? driving.cat === 'boat' : nearWater(player);
+  show('bFold', (driving && im && im.def.fold) || fishable, fishable ? 'Fish' : im && im.folded ? 'Unfold' : 'Fold');
+  show('bHitch', !!driving && (driving.def.hitch || driving.def.front) && driving.cat !== 'boat', im ? 'Unhitch' : 'Hitch');
+  show('bUnload', !!driving && driving.cat === 'combine', driving && driving.unloading ? 'Pipe in' : 'Unload');
+  show('bSeed', !!im && im.def.work === 'seed', `Seed: ${im && im.def.work === 'seed' ? CROPS[im.seed].name : ''}`);
+  show('bWorker', !!farmV && !!im && !!im.def.work && fieldAt(driving.x, driving.y) >= 0, 'Worker');
+}
+if (isTouch) addEventListener('load', () => { if (innerHeight > innerWidth) setTimeout(() => toast('Tip: turn your phone sideways for a bigger view', null), 1500); });
 
 // ---------- time ----------
 const TIME_SPEEDS = [0, 0.25, 0.5, 1, 4, 12];
@@ -2352,7 +2507,7 @@ function update(dt) {
   gameTime += dt * 6 * timeScale;
   const day = today();
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
-  const inp = cutscene ? {} : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
+  const inp = cutscene ? {} : touchVec ? touchInput() : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
   if (driving) updateVehicle(driving, dt, inp); else updatePlayer(dt, inp);
   for (const v of vehicles) {
     if (v.ai) updateAI(v, dt);
@@ -2741,7 +2896,12 @@ function render(now) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lightCv, 0, 0);
   }
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (mini) mini.draw(g);
+  if (mini) {   // shrink mini-game screens to fit small phones
+    const [mw, mh] = mini.size || [0, 0];
+    uiScale = Math.min(1, mw ? VW / mw : 1, mh ? VH / mh : 1);
+    const ow = VW, oh = VH; g.setTransform(DPR * uiScale, 0, 0, DPR * uiScale, 0, 0); VW = ow / uiScale; VH = oh / uiScale;
+    try { mini.draw(g); } finally { VW = ow; VH = oh; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  }
   if (bigMap) drawBigMap(g);
 }
 
@@ -2780,6 +2940,7 @@ function updateHUD() {
     if (f >= 0) h += `<div class="dim">${FIELDS[f].name}: ${stateDesc(idx(Math.floor(player.x / TS), Math.floor(player.y / TS)))}</div>`;
   }
   if (fam.spouse || fam.kids.length || fam.dog || fam.baby !== null) h += `<div class="dim">🏡 ${[fam.spouse && '💍 ' + npcName(fam.spouse).split(' ')[0], ...fam.kids.map(k => (kidStage(k) === 'baby' ? '👶 ' : k.girl ? '👧 ' : '👦 ') + k.name), fam.baby !== null && '🍼 on the way', fam.dog && '🐕 ' + fam.dog.name].filter(Boolean).join(' · ')}</div>`;
+  if (isTouch) h += `<div class="dim">${CROPS.map((c, i) => `${c.name} ${fmt(prices[i])}${prices[i] >= prevPrices[i] ? '▲' : '▼'}`).join(' · ')}</div>`;
   if (cooler.length) h += `<div class="dim">🧊 Cooler: ${cooler.length}/${COOLER_CAP} fish (~${fmt(cooler.reduce((a, f) => a + f.v, 0))}) — sell to Dot</div>`;
   if (contracts.active.length) { h += `<div class="sep"></div><div><b>Contracts</b> <span class="dim">· M for map</span></div>`; for (const c of contracts.active) h += `<div class="dim">★ ${contractProgress(c)}${c.type === 'deliver' ? '' : ''} · ${fmt(c.pay)}</div>`; }
   const workers = vehicles.filter(o => o.ai && !o.ai.npc);
@@ -2815,7 +2976,14 @@ function updateHUD() {
     const im = attachedOf(driving); if (im && im.def.work === 'seed') base += ' · <kbd>R</kbd> seed';
   } else base = '<kbd>WASD</kbd> walk · <kbd>E</kbd> talk / enter / use · <kbd>F</kbd> fish';
   base += ' · <kbd>M</kbd> map · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
-  hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
+  if (isTouch) {
+    hintEl.innerHTML = ctxHint ? `<div class="ctx">${ctxHint.replace(/^[A-Z] · /, '')}</div>` : '';
+    document.getElementById('touch').style.display = modalOpen ? 'none' : '';
+    const covered = !!mini;   // mini-games and dialogue get the whole screen on a phone
+    hud.style.display = covered ? 'none' : ''; document.getElementById('mmwrap').style.display = covered || bigMap ? 'none' : '';
+    document.getElementById('topbtns').style.display = mini ? 'none' : 'flex';
+    updateTouchUI();
+  } else hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
 }
 const MMC = { [T.GRASS]: [106, 160, 70], [T.ROAD]: [90, 94, 99], [T.YARD]: [160, 158, 150], [T.FENCE]: [120, 92, 60], [T.BUILD]: [200, 80, 60], [T.WATER]: [58, 120, 173], [T.BRIDGE]: [141, 107, 69], [T.TREE]: [47, 107, 42], [T.DIRT]: [160, 122, 80], [T.RAMP]: [175, 174, 166], [T.PAVE]: [190, 187, 178] };
 function updateMinimap() {
@@ -2841,6 +3009,7 @@ function updateMinimap() {
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (mini && mini.aimable) { keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); }
