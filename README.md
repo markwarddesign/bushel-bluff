@@ -6,11 +6,11 @@ A top-down farming community sim that runs in the browser. Plow, plant and harve
 
 ## What's in the valley
 
-- **Farming:** cultivate, seed (wheat, corn, canola), fertilize and harvest. Hitch and fold real implements; unfolded gear won't fit through gates or over bridges.
+- **Farming:** cultivate, seed (wheat, corn, canola), fertilize and harvest. Big open fields with no fences. Start with a small tractor and combine, then buy a 300 hp tractor, an 8-wheel articulated 4WD, an X8 combine or a tracked X12 with 13-tile tools. Fold your gear for roads and bridges.
 - **Hauling & selling:** grain trailers, semi trucks with 40,000 L hoppers, roadside grain bins, the elevator, the mill and the rail terminal (semis only).
 - **Community:** a town with a diner, school, vet, bookshop, church and truck dealer; neighbors who farm their own land, post contracts and challenge you to tractor pulls.
 - **Life on the farm:** upgrade your house, court Jess or Sam, get married, raise kids who grow up to help, and adopt a dog.
-- **Fun on the side:** 4-wheelers and side-by-sides, boats on the lake, fishing, haggling with grain buyers, and real crashes.
+- **Fun on the side:** 4-wheelers and side-by-sides, boats on the lake, fishing, a clay shooting range at the fair, haggling with grain buyers, and real crashes.
 
 ## Controls
 

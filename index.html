@@ -170,47 +170,50 @@ const CROPS = [
 ];
 
 // NOTE: field order matters for old saves — only ever append.
+// Fields are open (no fences). OLD_RECTS are the pre-2026-12 bounds, kept so older saves can be stretched onto the bigger fields.
+const OLD_RECTS = [[4,36,17,47],[26,37,45,54],[4,4,17,15],[57,6,80,22],[58,38,84,55],[95,5,115,24],[130,5,172,24],[130,38,172,60],[90,38,114,60],[4,52,17,88],[26,60,45,88],[60,62,112,88],[130,66,158,88],[4,102,17,124],[26,102,45,124],[60,102,112,124],[130,102,175,124],[4,131,17,156],[26,131,45,156],[60,131,112,156],[130,131,175,156],[4,166,17,214],[26,166,45,214],[60,166,112,214],[206,3,276,25],[286,36,297,92],[286,166,297,214],[206,100,240,128],[206,134,240,156],[246,130,276,156],[130,166,160,214],[166,190,196,214],[206,166,245,214],[250,180,276,214]];
+const FIELD_VER = 2;
 const FIELDS = [
-  { x0: 4,   y0: 36,  x1: 17,  y1: 47,  price: 0,     gate: ['top', 9, 12] },
-  { x0: 26,  y0: 37,  x1: 45,  y1: 54,  price: 28000, gate: ['top', 30, 33] },
-  { x0: 4,   y0: 4,   x1: 17,  y1: 15,  price: 15000, gate: ['bottom', 9, 12] },
-  { x0: 57,  y0: 6,   x1: 80,  y1: 22,  price: 38000, gate: ['bottom', 62, 65] },
-  { x0: 58,  y0: 38,  x1: 84,  y1: 55,  price: 45000, gate: ['top', 70, 73] },
-  { x0: 95,  y0: 5,   x1: 115, y1: 24,  gate: ['bottom', 103, 106] },
-  { x0: 130, y0: 5,   x1: 172, y1: 24,  gate: ['bottom', 148, 151] },
-  { x0: 130, y0: 38,  x1: 172, y1: 60,  gate: ['top', 148, 151] },
-  { x0: 90,  y0: 38,  x1: 114, y1: 60,  gate: ['top', 100, 103] },
-  { x0: 4,   y0: 52,  x1: 17,  y1: 88,  gate: ['bottom', 9, 12] },
-  { x0: 26,  y0: 60,  x1: 45,  y1: 88,  gate: ['bottom', 33, 36] },
-  { x0: 60,  y0: 62,  x1: 112, y1: 88,  gate: ['bottom', 84, 87] },
-  { x0: 130, y0: 66,  x1: 158, y1: 88,  gate: ['bottom', 143, 146] },
-  { x0: 4,   y0: 102, x1: 17,  y1: 124, gate: ['top', 9, 12] },
-  { x0: 26,  y0: 102, x1: 45,  y1: 124, gate: ['top', 33, 36] },
-  { x0: 60,  y0: 102, x1: 112, y1: 124, gate: ['top', 84, 87] },
-  { x0: 130, y0: 102, x1: 175, y1: 124, gate: ['top', 148, 151] },
-  { x0: 4,   y0: 131, x1: 17,  y1: 156, gate: ['bottom', 9, 12] },
-  { x0: 26,  y0: 131, x1: 45,  y1: 156, gate: ['bottom', 33, 36] },
-  { x0: 60,  y0: 131, x1: 112, y1: 156, gate: ['bottom', 84, 87] },
-  { x0: 130, y0: 131, x1: 175, y1: 156, gate: ['bottom', 148, 151] },
-  { x0: 4,   y0: 166, x1: 17,  y1: 214, gate: ['top', 9, 12] },
-  { x0: 26,  y0: 166, x1: 45,  y1: 214, gate: ['top', 33, 36] },
-  { x0: 60,  y0: 166, x1: 112, y1: 214, gate: ['top', 84, 87] },
-  { x0: 206, y0: 3,   x1: 276, y1: 25,  gate: ['bottom', 236, 239] },
-  { x0: 286, y0: 36,  x1: 297, y1: 92,  gate: ['top', 290, 293] },
-  { x0: 286, y0: 166, x1: 297, y1: 214, gate: ['top', 290, 293] },
+  { x0: 2,   y0: 34,  x1: 18,  y1: 55,  price: 0, gate: ['top', 9, 12] },
+  { x0: 24,  y0: 37,  x1: 46,  y1: 57,  gate: ['top', 30, 33] },
+  { x0: 2,   y0: 2,   x1: 18,  y1: 16,  gate: ['bottom', 9, 12] },
+  { x0: 57,  y0: 2,   x1: 79,  y1: 24,  gate: ['bottom', 62, 65] },
+  { x0: 57,  y0: 34,  x1: 85,  y1: 58,  gate: ['top', 70, 73] },
+  { x0: 92,  y0: 2,   x1: 117, y1: 26,  gate: ['bottom', 103, 106] },
+  { x0: 125, y0: 2,   x1: 197, y1: 26,  gate: ['bottom', 148, 151] },
+  { x0: 125, y0: 34,  x1: 197, y1: 60,  gate: ['top', 148, 151] },
+  { x0: 89,  y0: 34,  x1: 117, y1: 58,  gate: ['top', 100, 103] },
+  { x0: 2,   y0: 59,  x1: 18,  y1: 93,  gate: ['bottom', 9, 12] },
+  { x0: 24,  y0: 61,  x1: 46,  y1: 93,  gate: ['bottom', 33, 36] },
+  { x0: 57,  y0: 62,  x1: 117, y1: 93,  gate: ['bottom', 84, 87] },
+  { x0: 125, y0: 64,  x1: 160, y1: 93,  gate: ['bottom', 143, 146] },
+  { x0: 2,   y0: 99,  x1: 18,  y1: 126, gate: ['top', 9, 12] },
+  { x0: 24,  y0: 99,  x1: 46,  y1: 126, gate: ['top', 33, 36] },
+  { x0: 57,  y0: 99,  x1: 117, y1: 126, gate: ['top', 84, 87] },
+  { x0: 125, y0: 99,  x1: 197, y1: 126, gate: ['top', 148, 151] },
+  { x0: 2,   y0: 130, x1: 18,  y1: 158, gate: ['bottom', 9, 12] },
+  { x0: 24,  y0: 130, x1: 46,  y1: 158, gate: ['bottom', 33, 36] },
+  { x0: 57,  y0: 130, x1: 117, y1: 158, gate: ['bottom', 84, 87] },
+  { x0: 125, y0: 130, x1: 197, y1: 158, gate: ['bottom', 148, 151] },
+  { x0: 2,   y0: 164, x1: 18,  y1: 217, gate: ['top', 9, 12] },
+  { x0: 24,  y0: 164, x1: 46,  y1: 217, gate: ['top', 33, 36] },
+  { x0: 57,  y0: 164, x1: 117, y1: 217, gate: ['top', 84, 87] },
+  { x0: 204, y0: 2,   x1: 278, y1: 27,  gate: ['bottom', 236, 239] },
+  { x0: 284, y0: 34,  x1: 298, y1: 93,  gate: ['top', 290, 293] },
+  { x0: 284, y0: 164, x1: 298, y1: 217, gate: ['top', 290, 293] },
   // neighbours' farmland
-  { x0: 206, y0: 100, x1: 240, y1: 128, gate: ['top', 220, 223],    owner: 'hank' },
-  { x0: 206, y0: 134, x1: 240, y1: 156, gate: ['bottom', 220, 223], owner: 'hank' },
-  { x0: 246, y0: 130, x1: 276, y1: 156, gate: ['bottom', 258, 261], owner: 'hank' },
-  { x0: 130, y0: 166, x1: 160, y1: 214, gate: ['top', 143, 146],    owner: 'rosa' },
-  { x0: 166, y0: 190, x1: 196, y1: 214, gate: ['top', 178, 181],    owner: 'rosa' },
-  { x0: 206, y0: 166, x1: 245, y1: 214, gate: ['top', 222, 225],    owner: 'al' },
-  { x0: 250, y0: 180, x1: 276, y1: 214, gate: ['top', 260, 263],    owner: 'al' },
+  { x0: 204, y0: 99,  x1: 242, y1: 128, gate: ['top', 220, 223],    owner: 'hank' },
+  { x0: 204, y0: 132, x1: 242, y1: 158, gate: ['bottom', 220, 223], owner: 'hank' },
+  { x0: 246, y0: 130, x1: 278, y1: 158, gate: ['bottom', 258, 261], owner: 'hank' },
+  { x0: 125, y0: 164, x1: 160, y1: 217, gate: ['top', 143, 146],    owner: 'rosa' },
+  { x0: 164, y0: 189, x1: 197, y1: 217, gate: ['top', 178, 181],    owner: 'rosa' },
+  { x0: 204, y0: 164, x1: 246, y1: 217, gate: ['top', 222, 225],    owner: 'al' },
+  { x0: 250, y0: 180, x1: 278, y1: 217, gate: ['top', 260, 263],    owner: 'al' },
 ];
 FIELDS.forEach((f, i) => {
   f.name = 'Field ' + (i + 1); f.owned = i === 0;
   f.tiles = (f.x1 - f.x0 + 1) * (f.y1 - f.y0 + 1);
-  if (f.price === undefined) f.price = Math.round(f.tiles * 75 / 500) * 500;
+  if (f.price === undefined) f.price = Math.round(f.tiles * 60 / 500) * 500;
 });
 
 const HOUSE_ROOFS = ['#8e5a3a', '#4f6d7a', '#a3442f', '#6b8e23', '#7d5ba6', '#c27c2c'];
@@ -259,6 +262,7 @@ const ZONES = [
   { id: 'fish',  x0: 33,  y0: 11, x1: 36,  y1: 15, label: 'Fishing Dock', foot: true },
   { id: 'ramp',  x0: 39,  y0: 13, x1: 43,  y1: 17, label: 'Boat Ramp' },
   { id: 'fair',  x0: 37,  y0: 23, x1: 44,  y1: 25, label: 'Tractor Pull', foot: true },
+  { id: 'clay',  x0: 30,  y0: 22, x1: 34,  y1: 25, label: 'Clay Shooting', foot: true },
   { id: 'house', x0: 4,   y0: 23, x1: 8,   y1: 24, label: 'Home · family, sleep, upgrades', foot: true },
   { id: 'trucks',   x0: 206, y0: 65, x1: 220, y1: 66, label: "Gus's · semis & trailers", foot: true },
   { id: 'townhall', x0: 242, y0: 59, x1: 252, y1: 61, label: 'Town Hall · contract board', foot: true },
@@ -311,11 +315,10 @@ function buildMap() {
   fillT(40, 12, 42, 17, T.RAMP);
   // fields
   FIELDS.forEach((f, id) => {
-    fillT(f.x0 - 1, f.y0 - 1, f.x1 + 1, f.y1 + 1, T.FENCE);
     fillT(f.x0, f.y0, f.x1, f.y1, T.FIELD);
     for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) fieldId[idx(x, y)] = id;
     const [side, a, b] = f.gate, gy = side === 'top' ? f.y0 - 1 : f.y1 + 1, dir = side === 'top' ? -1 : 1;
-    fillT(a, gy, b, gy, T.DIRT);
+    if (getT(a, gy) === T.GRASS) fillT(a, gy, b, gy, T.DIRT);
     for (let y = gy + dir; y >= 0 && y < MH && getT(a, y) === T.GRASS; y += dir) fillT(a, y, b, y, T.DIRT);
   });
   for (const b of BUILDINGS) fillT(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1, T.BUILD);
@@ -648,8 +651,12 @@ function refreshFieldTiles(x0, y0, x1, y1) {
 
 // ---------- vehicles & equipment ----------
 const VEH_DEFS = {
-  tractor:   { name: 'Tractor',        cat: 'tractor', L: 46, W: 26, wb: 30, road: 40, work: 15, acc: 62,  hitch: true, tow: 'all',   color: '#3a8f4f', armor: 1.1, repair: 30 },
-  combine:   { name: 'Combine',        cat: 'combine', L: 66, W: 38, wb: 40, road: 25, work: 12, acc: 42,  front: true, cap: 6000,    color: '#d39a22', armor: 1.2, repair: 45 },
+  tractor:   { name: 'Tractor',        cat: 'tractor', L: 46, W: 26, wb: 30, road: 40, work: 15, acc: 62,  hitch: true, tow: 'all',   color: '#3a8f4f', armor: 1.1, repair: 30, power: 1, price: 22000, desc: 'Trusty 120 hp tractor. Pulls the normal and XL tools.' },
+  tractorBig:{ name: 'Big Tractor 300', cat: 'tractor', L: 58, W: 32, wb: 38, road: 42, work: 17, acc: 70, hitch: true, tow: 'all', color: '#1e6b35', armor: 1.4, repair: 40, power: 2, price: 48000, desc: '300 hp with dual rear wheels. Pulls the giant XXL tools.' },
+  tractor4wd:{ name: '4WD Titan 620',  cat: 'tractor', L: 74, W: 42, wb: 46, road: 38, work: 18, acc: 66, hitch: true, tow: 'all', color: '#c0392b', armor: 1.8, repair: 60, power: 3, price: 125000, articulated: true, desc: 'Massive articulated monster with 8 wheels. Pulls anything.' },
+  combine:   { name: 'Combine',        cat: 'combine', L: 66, W: 38, wb: 40, road: 25, work: 12, acc: 42,  front: true, cap: 6000,    color: '#d39a22', armor: 1.2, repair: 45, power: 1, price: 60000, hdr: 'header', desc: '6,000 L tank. Comes with a 6-tile header.' },
+  combineBig:{ name: 'Combine X8',     cat: 'combine', L: 82, W: 46, wb: 50, road: 27, work: 14, acc: 46, front: true, cap: 14000, color: '#2f8a3f', armor: 1.5, repair: 60, power: 2, price: 110000, hdr: 'headerXL', desc: '14,000 L tank. Comes with a 9-tile header. Runs XXL headers.' },
+  combineMega:{ name: 'Combine X12 Tracks', cat: 'combine', L: 96, W: 52, wb: 56, road: 25, work: 15, acc: 44, front: true, cap: 24000, color: '#c0392b', armor: 1.9, repair: 80, power: 3, price: 190000, hdr: 'headerXXL', tracks: true, desc: 'The biggest combine around: rubber tracks, 24,000 L tank, 13-tile header included.' },
   atv:       { name: 'Trail ATV 450',  cat: 'atv', L: 26, W: 17, wb: 17, road: 55, acc: 120, hitch: true, tow: 'light', color: '#c0392b', rider: true, armor: .7, repair: 10, price: 4500,  desc: 'Nimble 4-wheeler. Can tow a boat trailer.' },
   atvSport:  { name: 'Sport ATV 850',  cat: 'atv', L: 28, W: 18, wb: 18, road: 80, acc: 170, hitch: true, tow: 'light', color: '#1f6fd1', rider: true, armor: .6, repair: 14, price: 9000,  desc: 'Fast and twitchy. Hold on tight.' },
   utv:       { name: 'Farm UTV',       cat: 'utv', L: 36, W: 22, wb: 24, road: 55, acc: 95,  hitch: true, tow: 'light', color: '#2e7d32', armor: .9, repair: 16, price: 11000, desc: 'Side-by-side with roll cage and cargo bed. Tows boats.' },
@@ -660,6 +667,7 @@ const VEH_DEFS = {
   boatBass:  { name: 'Bass Boat',      cat: 'boat', water: true, L: 44, W: 17, wb: 26, road: 45, acc: 60, color: '#b8262f', armor: .8, repair: 14, price: 9500, desc: 'Fast fiberglass boat + trailer. Reach the deep water where big fish live.' },
 };
 const SHOP_VEHICLES = ['atv', 'atvSport', 'utv', 'utvSport'];
+const SHOP_FARM = ['tractor', 'tractorBig', 'tractor4wd', 'combine', 'combineBig', 'combineMega'];
 const SHOP_BOATS = ['boatJon', 'boatBass'];
 const TRUCK_ITEMS = ['semi', 'semiHeavy'];
 
@@ -672,10 +680,14 @@ const IMPL_DEFS = {
   cultivatorXL: { name: 'Cultivator XL',       work: 'cultivate', len: 40, depth: 28, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#e0a526', price: 6500, desc: '9-tile working width. Same fold-up wings.' },
   seederXL:     { name: 'Seed Drill XL',       work: 'seed',      len: 46, depth: 36, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#2f78c4', price: 8000, desc: '9-tile working width seed drill.' },
   headerXL:     { name: 'Grain Header XL',     work: 'harvest', rigid: true, depth: 26, wU: 9 * TS, wF: 2.6 * TS, fold: true, color: '#d8a12a', price: 9500, desc: '9-tile header for the combine.' },
+  cultivatorXXL:{ name: 'Cultivator XXL',     work: 'cultivate', len: 46, depth: 32, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#e0a526', price: 14000, desc: '13-tile monster cultivator. Needs a Big Tractor or Titan.' },
+  seederXXL:    { name: 'Seed Drill XXL',      work: 'seed',      len: 52, depth: 40, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#2f78c4', price: 17000, desc: '13-tile planter. Needs a Big Tractor or Titan.' },
+  headerXXL:    { name: 'Grain Header XXL',    work: 'harvest', rigid: true, depth: 30, wU: 13 * TS, wF: 2.9 * TS, fold: true, need: 2, color: '#d8a12a', price: 21000, desc: '13-tile header. Needs a Combine X8 or X12.' },
+  cart:         { name: 'Big Grain Cart',      len: 80, depth: 84, wU: 66, wF: 66, fold: false, cap: 32000, grain: true, need: 2, color: '#1f6fd1', price: 11000, desc: '32,000 L grain cart. Needs a Big Tractor or Titan.' },
   boatTrailer:  { name: 'Boat Trailer',        len: 46, depth: 50, wU: 28, wF: 28, fold: false, light: true, color: '#8b8f96' },
   hopper:       { name: 'Hopper Trailer',      len: 56, depth: 128, wU: 30, wF: 30, fold: false, semi: true, grain: true, cap: 40000, color: '#c9ced3', price: 16000, desc: '40,000 L grain hopper for semis. Combines can unload straight into it.' },
 };
-const SHOP_ITEMS = ['sprayer', 'trailer', 'cultivatorXL', 'seederXL', 'headerXL'];
+const SHOP_ITEMS = ['sprayer', 'trailer', 'cart', 'cultivatorXL', 'seederXL', 'headerXL', 'cultivatorXXL', 'seederXXL', 'headerXXL'];
 
 let vehicles = [], impls = [], driving = null;
 const player = { x: 9 * TS, y: 25.6 * TS, a: 0, stun: 0 };
@@ -712,7 +724,8 @@ function placeAttached(im) {
   let rel = wrapA(a - v.angle); rel = clamp(rel, -1.35, 1.35); a = v.angle + rel;
   im.angle = a; im.x = h.x - Math.cos(a) * im.def.len; im.y = h.y - Math.sin(a) * im.def.len;
 }
-const canTow = (v, im) => !im.def.rigid && (im.def.semi ? v.def.tow === 'semi' : v.def.tow === 'all' || (v.def.tow === 'light' && im.def.light));
+const strongEnough = (v, im) => (im.def.need || 1) <= (v.def.power || 1);
+const canTow = (v, im) => !im.def.rigid && strongEnough(v, im) && (im.def.semi ? v.def.tow === 'semi' : v.def.tow === 'all' || (v.def.tow === 'light' && im.def.light));
 const grainSource = v => !v ? null : v.cat === 'combine' ? v : (v.hitch && v.hitch.def.grain ? v.hitch : null);
 
 // ---------- collision ----------
@@ -1338,7 +1351,9 @@ function tryAttach() {
   const cand = findAttachable(v);
   if (!cand) {
     const near = impls.find(im => !im.attached && !im.def.rigid && dist(implHitch(im), hitchPoint(v)) < 30);
-    toast(near ? `The ${v.name} can't tow a ${near.def.name}${near.def.semi ? ' — that needs a semi' : ' — use the tractor'}` : v.def.front ? 'Drive the combine\'s nose up to a header' : 'Back the rear hitch up to a drawbar', 'att'); return;
+    const nearH = v.def.front && impls.find(im => !im.attached && im.def.rigid && dist(implHitch(im), frontPoint(v)) < 30);
+    if (nearH && !strongEnough(v, nearH)) { toast(`The ${nearH.def.name} is too big for this combine — get a Combine X8 or X12`, 'att', 'bad'); return; }
+    toast(near ? `The ${v.name} can't tow a ${near.def.name}${near.def.semi ? ' — that needs a semi' : near.def.need > (v.def.power || 1) && v.cat === 'tractor' ? ' — it needs a bigger tractor' : ' — use the tractor'}` : v.def.front ? 'Drive the combine\'s nose up to a header' : 'Back the rear hitch up to a drawbar', 'att'); return;
   }
   const saved = { x: cand.x, y: cand.y, a: cand.angle };
   cand.attached = v; setAttached(v, cand); placeAttached(cand);
@@ -1353,7 +1368,7 @@ function findAttachable(v) {
   for (const im of impls) {
     if (im.attached || im.npc) continue;
     if (v.def.hitch && canTow(v, im) && dist(implHitch(im), hitchPoint(v)) < (im.def.semi ? 34 : 26)) return im;
-    if (v.def.front && im.def.rigid && dist(implHitch(im), frontPoint(v)) < 30 && Math.abs(wrapA(im.angle - v.angle)) < .6) return im;
+    if (v.def.front && im.def.rigid && strongEnough(v, im) && dist(implHitch(im), frontPoint(v)) < 30 && Math.abs(wrapA(im.angle - v.angle)) < .6) return im;
   }
   return null;
 }
@@ -1535,20 +1550,22 @@ const aiProgress = v => Math.min(99, Math.round(v.ai.i / v.ai.segs.length * 100)
 
 // neighbours run their own farms
 const NPC_FARMS = [
-  { npc: 'hank', color: '#2c6fbb', fields: [27, 28, 29] },
-  { npc: 'rosa', color: '#9b59b6', fields: [30, 31] },
-  { npc: 'al',   color: '#b03a2e', fields: [32, 33] },
+  { npc: 'hank', color: '#2c6fbb', fields: [27, 28, 29], fleet: ['tractor', 'combine', 'tractorBig', 'combineBig'] },
+  { npc: 'rosa', color: '#9b59b6', fields: [30, 31], fleet: ['tractor', 'combine', 'tractor'] },
+  { npc: 'al',   color: '#b03a2e', fields: [32, 33], fleet: ['tractorBig', 'combineBig', 'tractor4wd', 'combineMega'] },
 ];
 let farmBrainT = 0;
 function initNPCFarms() {
   for (const farm of NPC_FARMS) {
-    const F = FIELDS[farm.fields[0]];
-    const t = makeVehicle('tractor', (F.x0 + 3) * TS, (F.y0 + 3) * TS, 0); t.npc = farm.npc; t.color = farm.color; t.name = 'Tractor';
-    const cu = makeImpl('cultivator', t.x - 80, t.y, 0); cu.npc = farm.npc; cu.attached = t; t.hitch = cu; placeAttached(cu);
-    const F2 = FIELDS[farm.fields[farm.fields.length - 1]];
-    const c = makeVehicle('combine', (F2.x0 + 4) * TS, (F2.y0 + 4) * TS, 0); c.npc = farm.npc; c.color = shade(farm.color, 40).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(n => (+n).toString(16).padStart(2, '0')).join('')); c.name = 'Combine';
-    const h = makeImpl('header', 0, 0, 0); h.npc = farm.npc; h.attached = c; c.front = h; placeAttached(h);
-    vehicles.push(t, c); impls.push(cu, h);
+    const hex = col => col.replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(n => (+n).toString(16).padStart(2, '0')).join(''));
+    farm.fleet.forEach((kind, k) => {
+      const F = FIELDS[farm.fields[k % farm.fields.length]], d = VEH_DEFS[kind];
+      const v = makeVehicle(kind, (F.x0 + 6) * TS, (F.y0 + 6 + (k >> 1) * 8) * TS, 0); v.npc = farm.npc; v.name = d.name;
+      v.color = d.cat === 'combine' ? hex(shade(farm.color, 40)) : farm.color;
+      const im = makeImpl(d.cat === 'combine' ? d.hdr : 'cultivator' + (d.power >= 3 ? 'XXL' : d.power >= 2 ? 'XL' : ''), v.x - 80, v.y, 0);
+      im.npc = farm.npc; im.attached = v; setAttached(v, im); placeAttached(im);
+      vehicles.push(v); impls.push(im);
+    });
   }
 }
 function seedNPCFields() {
@@ -1577,7 +1594,7 @@ function farmBrains(dt) {
       }
       if (!best) continue;
       const F = FIELDS[best.f], im = attachedOf(v);
-      if (v.cat === 'tractor') { const type = best.op === 'cultivate' ? 'cultivator' : 'seeder'; if (im.type !== type) { im.type = type; im.def = IMPL_DEFS[type]; } im.seed = Math.floor(Math.random() * 3); }
+      if (v.cat === 'tractor') { const type = (best.op === 'cultivate' ? 'cultivator' : 'seeder') + (v.def.power >= 3 ? 'XXL' : v.def.power >= 2 ? 'XL' : ''); if (im.type !== type) { im.type = type; im.def = IMPL_DEFS[type]; } im.seed = Math.floor(Math.random() * 3); }
       if (fieldAt(v.x, v.y) !== best.f) { v.x = (F.x0 + 4) * TS; v.y = (F.y0 + 4) * TS; v.angle = 0; }
       im.folded = false; im.foldT = 1; placeAttached(im);
       v.ai = { npc: true, f: best.f, crew: true, segs: buildPlan(v, im, F), i: 0, paid: 0, left: null, acc: 0, waiting: false };
@@ -1649,6 +1666,7 @@ function doZone(z) {
   else if (z.id === 'sell') openSell(z.buyer);
   else if (z.id === 'fish') startFishingOnFoot();
   else if (z.id === 'fair') openFair();
+  else if (z.id === 'clay') openClay();
   else if (z.id === 'house') openHome();
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') openBoard();
@@ -1694,6 +1712,7 @@ function row(name, desc, price, btn) { return `<tr><td><b>${name}</b>${desc ? `<
 function buyBtn(act, arg, price, label) { return `<button data-act="${act}" data-arg="${arg}" ${money < price ? 'disabled' : ''}>${label || 'Buy'}</button>`; }
 function openShop() {
   const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${d.road} km/h.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
+  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${d.road} km/h.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(d.price), buyBtn('boat', t, d.price)); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(d.price), buyBtn('buy', t, d.price)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
@@ -1701,6 +1720,7 @@ function openShop() {
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   openModal(`<h1>Farm Shop</h1><p>Cash: <b>${fmt(money)}</b>. Purchases are delivered to the dealer lot east of the shop. Semi trucks are sold at Gus's in town.</p>
     <h2>Grain storage</h2><table>${row('Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the shop · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
+    <h2>Tractors & combines</h2><table>${fm}</table>
     <h2>4-wheelers & side-by-sides</h2><table>${vh}</table>
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
     <h2>Equipment</h2><table>${eq}</table>
@@ -1710,7 +1730,9 @@ function openShop() {
     <h2>Farmland</h2><table>${fl}</table>
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
     bin: () => { if (money < BIN_PRICE || bins >= BIN_SITES.length) return; money -= BIN_PRICE; const [x, y] = BIN_SITES[bins]; bins++; fillT(x, y, x + 2, y + 2, T.BUILD); invalidateTerrain(x, y); toast('New grain bin built by the road!', null, 'good'); saveGame(); openShop(); },
-    veh: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); vehicles.push(makeVehicle(t, p.x, p.y, 0)); toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
+    veh: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); const nv = makeVehicle(t, p.x, p.y, 0); vehicles.push(nv);
+      if (d.hdr) { const h = makeImpl(d.hdr, 0, 0, 0); h.attached = nv; nv.front = h; placeAttached(h); impls.push(h); }
+      toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
     boat: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); const tr = makeImpl('boatTrailer', p.x, p.y, 0); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`${d.name} on its trailer at the dealer lot`, null, 'good'); saveGame(); openShop(); },
     buy: t => { const d = IMPL_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); impls.push(makeImpl(t, p.x, p.y, 0)); toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
@@ -1770,7 +1792,7 @@ function openSleep() {
 function openHelp(first) {
   const hasSave = !!(localStorage.getItem(SAVE_KEY) || OLD_SAVES.some(([k]) => localStorage.getItem(k)));
   openModal(`<h1>🌾 Harvest Valley</h1>
-    <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, and settle scores at the county fair.</p>
+    <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, shoot clays and settle scores at the county fair. Grow into giant tractors and tracked combines from the Farm Shop.</p>
     ${isTouch ? `<h2>Touch controls</h2>
     <div class="grid">
       <span>🕹️ Joystick</span><span>Walk where you push. In a vehicle, push the way you want to go and it steers there — pull back to reverse.</span>
@@ -1798,7 +1820,7 @@ function openHelp(first) {
     🚜 <b>Neighbours</b>: Hank Miller and Rosa Delgado post work; Big Al Brennan wants to beat you at a tractor pull — he'll flag you down if he sees you.<br>
     🏡 <b>Home</b>: upgrade your house at the farmhouse door, court Jess (the vet) or Sam (Bloom &amp; Book), get married, raise kids who grow up to help on the farm — and adopt a dog.<br>
     🌾 <b>Grain</b>: store it in your roadside bins, sell at the Elevator or Mill, or haul a semi load to the Rail Terminal for +15%.<br>
-    ⚠️ Crashes damage vehicles, unfolded gear can't pass gates or bridges, and watch out for traffic.</p>
+    ⚠️ Crashes damage vehicles, unfolded gear is too wide for bridges and gets you fined on roads, and watch out for traffic.</p>
     <div class="row-btns">${first && hasSave ? '<button data-act="cont">Continue saved farm</button><button class="sec" data-act="new">New farm</button>' : first ? '<button data-act="new">Start farming</button>' : '<button data-act="close">Back to the farm</button><button class="sec" data-act="reset">Reset farm</button>'}</div>`, {
     cont: () => { if (!loadGame()) newGame(); closeModal(); },
     new: () => { newGame(); saveGame(); closeModal(); },
@@ -2255,6 +2277,131 @@ function startPull(rival, onDone) {
   return m;
 }
 
+// ---------- clay shooting ----------
+const CLAY_LEVELS = {
+  easy:   { name: 'Easy',   fee: 20, speed: .9,  spread: 32, shells: 3, pay: 1 },
+  medium: { name: 'Medium', fee: 40, speed: 1.2, spread: 22, shells: 2, pay: 2 },
+  hard:   { name: 'Hard',   fee: 80, speed: 1.5, spread: 14, shells: 2, pay: 4 },
+};
+const CLAY_PULLS = ['L', 'R', 'L', 'R', 'LR', 'H', 'LR', 'R', 'LR', 'LR'];   // 15 clays
+const CLAY_PRIZES = [[15, 800], [12, 300], [9, 150], [6, 60]];
+function openClay() {
+  const best = stats.clayBests || {};
+  const lvRow = k => { const L = CLAY_LEVELS[k]; return row(L.name + (best[k] ? ` <span class="muted">best ${best[k]}/15</span>` : ''),
+    `${L.shells} shells per pull · ${k === 'easy' ? 'slow clays, wide shot' : k === 'medium' ? 'faster clays' : 'fast clays, tight shot'} · prizes up to ${fmt(800 * L.pay)}`, `entry ${fmt(L.fee)}`, buyBtn('go', k, L.fee, 'Shoot')); };
+  openModal(`<h1>🎯 Clay Shooting Range</h1>
+    <p>10 pulls, 15 clays. Clays fly from the left house, the right house or the high tower — some pulls send two at once.</p>
+    <div class="grid">${isTouch ? '<span>Tap</span><span>Shoot right where you tap</span><span>Big button</span><span>Call "Pull!"</span>'
+      : '<span>Mouse</span><span>Aim — click to shoot (or arrows/WASD to aim, <kbd>Space</kbd> to shoot)</span><span><kbd>Space</kbd></span><span>Call "Pull!"</span>'}</div>
+    <h2>Pick a level</h2><table>${Object.keys(CLAY_LEVELS).map(lvRow).join('')}</table>
+    <p class="muted">Prizes: ${CLAY_PRIZES.map(([n, p]) => `${n === 15 ? 'perfect 15' : n + '+'} → ${fmt(p)}`).join(' · ')} (×2 on Medium, ×4 on Hard)</p>
+    <div class="row-btns"><button class="sec" data-act="close">Maybe later</button></div>`,
+    { go: k => { const L = CLAY_LEVELS[k]; if (!L || money < L.fee) return; money -= L.fee; closeModal(); mini = startClay(k); }, close: closeModal });
+}
+function startClay(level) {
+  const LV = CLAY_LEVELS[level] || CLAY_LEVELS.easy;
+  const m = { lv: LV, st: 'ready', pull: 0, hits: 0, shells: 2, clays: [], bits: [], flash: 0, wait: 0, t: 0, msg: '', prize: 0, ax: 0, ay: -60, p: null, size: [760, 520], clay: true };
+  const W = 720, H = 440;   // scene size (scene coords: x -360..360, y 0 at horizon, negative up)
+  const launch = () => {
+    const kind = CLAY_PULLS[m.pull], speed = LV.speed * (1 + m.pull * .02);
+    const mk = (side, high) => {
+      const dir = side === 'L' ? 1 : -1;
+      return { x: high ? -40 : dir * -300, y: high ? -230 : 10, vx: (high ? rnd(-90, 90) : dir * rnd(150, 200)) * speed, vy: (high ? rnd(-50, 0) : -rnd(270, 310)) * speed, g: 150 * speed * speed, t: 0, alive: true };
+    };
+    m.clays = kind === 'LR' ? [mk('L'), mk('R')] : kind === 'H' ? [mk('L', true)] : [mk(kind)];
+    m.shells = LV.shells; m.st = 'fly'; m.pull++; m.msg = '';
+    blip(520, .08, .05); setTimeout(() => noiseBurst(.12, .18, 'lowpass', 600), 60);
+  };
+  const finish = () => {
+    m.st = 'done'; stats.clayBests = stats.clayBests || {}; stats.clayBests[level] = Math.max(stats.clayBests[level] || 0, m.hits);
+    const pr = CLAY_PRIZES.find(([n]) => m.hits >= n); m.prize = pr ? pr[1] * LV.pay : 0;
+    money += m.prize; stats.earned += m.prize; saveGame();
+    m.msg = m.prize ? `${m.hits} / 15 — you win ${fmt(m.prize)}!${m.hits === 15 ? ' PERFECT ROUND!' : ''}` : `${m.hits} / 15 — hit 6 or more to win a prize.`;
+    if (m.prize) sfxAlert();
+  };
+  const shoot = (sx, sy) => {
+    if (m.st !== 'fly' || m.shells <= 0) return;
+    m.shells--; m.flash = .12; m.ax = sx; m.ay = sy;
+    noiseBurst(.22, .55, 'lowpass', 2200);
+    for (const c of m.clays) {
+      if (!c.alive) continue;
+      const r = clayR(c);
+      if (Math.hypot(c.x - sx, c.y - sy) < r + LV.spread) {
+        c.alive = false; m.hits++; m.msg = pickOne(['Dusted!', 'Smoked it!', 'Nice shot!', 'Powder!', 'Got it!']);
+        setTimeout(() => noiseBurst(.12, .3, 'highpass', 2600), 40);
+        for (let k = 0; k < 14; k++) m.bits.push({ x: c.x, y: c.y, vx: c.vx * .4 + rnd(-160, 160), vy: c.vy * .4 + rnd(-160, 80), l: 1, dust: k < 5 });
+      }
+    }
+  };
+  const clayR = c => Math.max(9, 14 - c.t * 1.5);
+  const toScene = (x, y) => m.p ? { x: x - (m.p.x + m.p.w / 2), y: y - (m.p.y + 60 + H * .72) } : { x: 0, y: 0 };
+  m.move = (x, y) => { const q = toScene(x, y); m.ax = clamp(q.x, -W / 2, W / 2); m.ay = clamp(q.y, -H * .72, H * .28); };
+  m.click = (x, y) => {
+    if (m.st === 'ready') { launch(); return; }
+    if (m.st === 'done') { mini = null; return; }
+    m.move(x, y); shoot(m.ax, m.ay);
+  };
+  m.key = c => {
+    if (c === 'Space' || c === 'Enter') { if (m.st === 'ready') launch(); else if (m.st === 'fly') shoot(m.ax, m.ay); else if (m.st === 'done') mini = null; }
+  };
+  m.update = dt => {
+    m.t += dt; m.flash = Math.max(0, m.flash - dt);
+    const sp = 520 * dt;
+    if (keys.ArrowLeft || keys.KeyA) m.ax = Math.max(-W / 2, m.ax - sp); if (keys.ArrowRight || keys.KeyD) m.ax = Math.min(W / 2, m.ax + sp);
+    if (keys.ArrowUp || keys.KeyW) m.ay = Math.max(-H * .72, m.ay - sp); if (keys.ArrowDown || keys.KeyS) m.ay = Math.min(H * .28, m.ay + sp);
+    for (const c of m.clays) { c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += c.g * dt; c.vx *= 1 - .2 * dt; if (c.y > 20 || Math.abs(c.x) > W / 2 + 30) c.alive = false; }
+    for (const b of m.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 300 * dt; b.l -= dt * (b.dust ? 1.2 : .8); }
+    m.bits = m.bits.filter(b => b.l > 0);
+    if (m.st === 'fly' && !m.clays.some(c => c.alive)) { m.st = 'wait'; m.wait = .9; }
+    if (m.st === 'wait') { m.wait -= dt; if (m.wait <= 0) { if (m.pull >= CLAY_PULLS.length) finish(); else m.st = 'ready'; } }
+  };
+  m.exit = () => { if (m.st === 'fly' || m.st === 'wait') return; mini = null; };
+  m.label = () => m.st === 'ready' ? 'Pull!' : m.st === 'fly' ? 'Fire' : m.st === 'done' ? 'Done' : '…';
+  m.draw = g => {
+    const p = m.p = panel(g, 740, 510, `🎯 Clay Shooting (${LV.name}) — ${m.hits} hit${m.hits === 1 ? '' : 's'}`);
+    const ox = p.x + p.w / 2, oy = p.y + 60 + H * .72, sx = p.x + 10, sy = p.y + 60;
+    g.save(); g.beginPath(); g.rect(sx, sy, W, H); g.clip();
+    const sky = g.createLinearGradient(0, sy, 0, oy); sky.addColorStop(0, '#5aa5e6'); sky.addColorStop(1, '#cfe8f7'); g.fillStyle = sky; g.fillRect(sx, sy, W, oy - sy);
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 4; k++) { const cx = sx + ((k * 210 + m.t * 8) % (W + 160)) - 80, cy = sy + 40 + k * 23; g.beginPath(); g.ellipse(cx, cy, 46, 13, 0, 0, 7); g.ellipse(cx + 26, cy - 7, 28, 11, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#3d7a35'; for (let k = 0; k < 24; k++) { g.beginPath(); g.arc(sx + k * 32, oy - 6, 22 + hash(k, 3) * 14, Math.PI, 0); g.fill(); }
+    g.fillStyle = '#6fa83f'; g.fillRect(sx, oy - 4, W, sy + H - oy + 4);
+    g.fillStyle = '#5f9636'; for (let k = 0; k < 30; k++) g.fillRect(sx + hash(k, 7) * W, oy + 8 + hash(9, k) * 90, 18, 3);
+    // trap houses + high tower
+    g.fillStyle = '#8d6b45'; g.fillRect(ox - 330, oy - 6, 50, 24); g.fillRect(ox + 280, oy - 6, 50, 24);
+    g.fillStyle = '#5a4630'; g.fillRect(ox - 334, oy - 12, 58, 8); g.fillRect(ox + 276, oy - 12, 58, 8);
+    g.fillStyle = '#7d6b55'; g.fillRect(ox - 52, oy - 240, 6, 240); g.fillRect(ox - 26, oy - 240, 6, 240);
+    g.fillStyle = '#8d6b45'; g.fillRect(ox - 62, oy - 252, 52, 22); g.fillStyle = '#5a4630'; g.fillRect(ox - 66, oy - 258, 60, 7);
+    // clays & shards
+    for (const c of m.clays) if (c.alive) {
+      const r = clayR(c), x = ox + c.x, y = oy + c.y;
+      g.fillStyle = '#e8661e'; g.beginPath(); g.ellipse(x, y, r, r * .45, Math.atan2(c.vy, c.vx) * .3, 0, 7); g.fill();
+      g.fillStyle = '#ffb36b'; g.beginPath(); g.ellipse(x - r * .2, y - r * .12, r * .5, r * .2, 0, 0, 7); g.fill();
+    }
+    for (const b of m.bits) { g.globalAlpha = Math.max(0, b.l); g.fillStyle = b.dust ? '#f0b080' : '#d9531a'; if (b.dust) { g.beginPath(); g.arc(ox + b.x, oy + b.y, 6 + (1 - b.l) * 14, 0, 7); g.fill(); } else g.fillRect(ox + b.x, oy + b.y, 4, 2.5); }
+    g.globalAlpha = 1;
+    // crosshair (hidden on touch — you shoot where you tap)
+    if (!isTouch || m.flash > 0) {
+      const cx = ox + m.ax, cy = oy + m.ay;
+      g.strokeStyle = m.flash > 0 ? '#fff6c2' : 'rgba(20,20,20,.85)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, LV.spread - 4, 0, 7); g.moveTo(cx - 34, cy); g.lineTo(cx - 8, cy); g.moveTo(cx + 8, cy); g.lineTo(cx + 34, cy); g.moveTo(cx, cy - 34); g.lineTo(cx, cy - 8); g.moveTo(cx, cy + 8); g.lineTo(cx, cy + 34); g.stroke();
+      if (m.flash > 0) { g.fillStyle = `rgba(255,240,180,${m.flash * 3})`; g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.fill(); }
+    }
+    // shotgun barrel at the bottom
+    const ga = Math.atan2(m.ay - (H * .28 + 10), m.ax);
+    g.save(); g.translate(ox, oy + H * .28 + 10); g.rotate(ga); g.fillStyle = '#2d3436'; g.fillRect(0, -6, 120, 12); g.fillStyle = '#6d4c41'; g.fillRect(-30, -9, 40, 18); g.restore();
+    if (m.flash > 0) { g.fillStyle = `rgba(255,220,120,${m.flash * 6})`; g.beginPath(); g.arc(ox + Math.cos(ga) * 125, oy + H * .28 + 10 + Math.sin(ga) * 125, 14, 0, 7); g.fill(); }
+    g.restore();
+    // HUD
+    txt(g, `Pull ${Math.min(m.pull + (m.st === 'ready' ? 1 : 0), CLAY_PULLS.length)} / ${CLAY_PULLS.length}`, p.x + 24, p.y + 84, 14, '#1e2a22', 'left');
+    for (let k = 0; k < LV.shells; k++) { g.fillStyle = k < m.shells && m.st === 'fly' ? '#c0392b' : 'rgba(0,0,0,.25)'; g.fillRect(p.x + p.w - 78 + k * 18, p.y + 72, 10, 22); g.fillStyle = k < m.shells && m.st === 'fly' ? '#d4a017' : 'rgba(0,0,0,.15)'; g.fillRect(p.x + p.w - 78 + k * 18, p.y + 88, 10, 6); }
+    let line = m.msg;
+    if (m.st === 'ready') line = (m.msg ? m.msg + ' · ' : '') + (CLAY_PULLS[m.pull] === 'LR' ? 'Doubles! ' : CLAY_PULLS[m.pull] === 'H' ? 'High tower! ' : '') + (isTouch ? 'Tap or press the big button to call PULL!' : 'Press SPACE or click to call PULL!');
+    else if (m.st === 'done') line = m.msg + ' · SPACE to leave';
+    txt(g, line, VW / 2, p.y + p.h - 14, 16, m.st === 'done' ? (m.prize ? '#9df09d' : '#ffb4a8') : '#f4ecd0');
+  };
+  return m;
+}
+
 // ---------- big map ----------
 let bigMap = false;
 function drawBigMap(g) {
@@ -2310,6 +2457,7 @@ cv.addEventListener('click', e => {
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
 });
+cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', saveGame);
 
@@ -2367,7 +2515,7 @@ function updateTouchUI() {
   document.getElementById('stick').style.display = (playing || (mini && mini.aimable && mini.st === 'aim')) ? '' : 'none';
   if (mini) {
     const isPull = !!mini.you, isDlg = !!mini.n && !mini.aimable;
-    show('bAct', true, isDlg ? 'Next' : isPull ? (mini.st === 'run' ? 'Shift ▲' : mini.st === 'done' ? 'Done' : 'Start') : mini.aimable ? (mini.st === 'aim' ? 'Cast' : mini.st === 'reel' ? 'Reel' : mini.st === 'bite' ? 'Hook!' : mini.st === 'res' ? 'Again' : '…') : 'Action');
+    show('bAct', true, mini.label ? mini.label() : isDlg ? 'Next' : isPull ? (mini.st === 'run' ? 'Shift ▲' : mini.st === 'done' ? 'Done' : 'Start') : mini.aimable ? (mini.st === 'aim' ? 'Cast' : mini.st === 'reel' ? 'Reel' : mini.st === 'bite' ? 'Hook!' : mini.st === 'res' ? 'Again' : '…') : 'Action');
     show('bDown', isPull && mini.st === 'run');
     show('bExit', true, 'Exit');
   }
@@ -2377,7 +2525,7 @@ function updateTouchUI() {
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
   else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
-  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
+  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
@@ -2430,7 +2578,7 @@ function newGame() {
   const f = FIELDS[0];
   for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
     const i = idx(x, y);
-    if (y <= 41) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
+    if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
   }
   FIELDS.forEach((f, i) => f.owned = i === 0);
   vehicles = [makeVehicle('tractor', 6.5 * TS, 25.4 * TS, 0), makeVehicle('combine', 12.6 * TS, 24.6 * TS, 0), makeVehicle('atv', 17.2 * TS, 24.4 * TS, Math.PI / 2)];
@@ -2447,7 +2595,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -2478,8 +2626,20 @@ function loadGame() {
   if (d.oldWidth) {   // full-grid arrays from the smaller maps
     const OW = d.oldWidth;
     d.st.forEach((v, i) => { const x = i % OW, y = Math.floor(i / OW), j = idx(x, y); if (fieldId[j] >= 0) { fState[j] = v; fCrop[j] = d.cr[i]; fFert[j] = d.fe[i]; fPlant[j] = d.pl[i]; } });
-  } else if (d.nf === fIdx.length) {
+  } else if (d.fv === FIELD_VER && d.nf === fIdx.length) {
     fIdx.forEach((i, k) => { fState[i] = +d.st[k]; fCrop[i] = +d.cr[k]; fFert[i] = +d.fe[k]; fPlant[i] = d.pl[k]; });
+  } else if (!d.fv) {   // saved with the old fenced fields: stretch each old field onto its bigger version
+    const oldId = new Int8Array(MW * MH).fill(-1);
+    OLD_RECTS.forEach(([x0, y0, x1, y1], id) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) oldId[idx(x, y)] = id; });
+    const oldIdx = []; for (let i = 0; i < MW * MH; i++) if (oldId[i] >= 0) oldIdx.push(i);
+    if (d.nf === oldIdx.length) {
+      const pos = new Int32Array(MW * MH).fill(-1); oldIdx.forEach((i, k) => pos[i] = k);
+      fIdx.forEach(i => {
+        const id = fieldId[i], r = OLD_RECTS[id]; if (!r) return;
+        const k = pos[idx(clamp(i % MW, r[0], r[2]), clamp(Math.floor(i / MW), r[1], r[3]))];
+        if (k >= 0) { fState[i] = +d.st[k]; fCrop[i] = +d.cr[k]; fFert[i] = +d.fe[k]; fPlant[i] = d.pl[k]; }
+      });
+    }
   }
   vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
@@ -2494,7 +2654,7 @@ function loadGame() {
   npcState = d.npcState || {}; contracts = d.contracts || { offers: [], active: [], next: 1 };
   fam = Object.assign(newFamily(), d.fam || {}); dog = null;
   initNPCs(); syncFamily();
-  if (d.oldWidth || d.nf !== fIdx.length) seedNPCFields();
+  if (d.oldWidth || d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
@@ -2571,38 +2731,56 @@ function rider(g, x, y) {
 const beacon = () => `rgba(255,170,0,${Math.sin(performance.now() / 120) > 0 ? .95 : .3})`;
 const BODY = {
   tractor(g, v) {
-    const L = v.L, W = v.W;
-    drawShadow(g, L, W + 6);
+    const L = v.L, W = v.W, d = v.def || {}, k = L / 46, m = W / 26, beaconOn = v === driving || v.ai;
+    drawShadow(g, L, W + 6 * m);
+    if (d.articulated) {   // 4WD: two frames, eight duals
+      g.fillStyle = '#1b1b1b';
+      for (const x of [-L / 2 + 2, L / 2 - 20 * k]) for (const s of [-1, 1]) { g.fillRect(x, s > 0 ? W / 2 - 6 : -W / 2 - 6, 18 * k, 12); g.fillRect(x, s > 0 ? W / 2 + 7 : -W / 2 - 19, 18 * k, 10); }
+      g.fillStyle = shade(v.color, -25); roundRect(g, -L / 2 + 4, -W / 2 + 4, L / 2 - 2, W - 8, 5);
+      g.fillStyle = v.color; roundRect(g, 0, -W / 2 + 6, L / 2 - 2, W - 12, 6);
+      g.fillStyle = '#333'; g.fillRect(-4, -5, 8, 10);
+      g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 8; x < L / 2 - 8; x += 5) g.fillRect(x, -W / 2 + 9, 2, W - 18);
+      g.fillStyle = shade(v.color, -35); roundRect(g, -L / 2 + 8, -W / 2 + 5, 26, W - 10, 4);
+      g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 10, -W / 2 + 7, 22, W - 14, 3);
+      g.fillStyle = '#eee'; roundRect(g, -L / 2 + 13, -W / 2 + 10, 16, W - 20, 2);
+      g.fillStyle = '#ffe9a8'; g.fillRect(L / 2 - 3, -W / 2 + 8, 3, 5); g.fillRect(L / 2 - 3, W / 2 - 13, 3, 5);
+      g.fillStyle = '#333'; g.fillRect(-L / 2 - 6, -3, 8, 6);
+      if (beaconOn) { g.fillStyle = beacon(); g.beginPath(); g.arc(-L / 2 + 21, -W / 2 + 6, 3, 0, 7); g.fill(); }
+      return;
+    }
     g.fillStyle = '#1b1b1b';
-    g.fillRect(-L / 2 + 1, -W / 2 - 5, 19, 9); g.fillRect(-L / 2 + 1, W / 2 - 4, 19, 9);
-    for (const s of [-1, 1]) { g.save(); g.translate(L / 2 - 10, s * (W / 2 - 2)); g.rotate(v.steer * .55); g.fillRect(-6, -3, 12, 6); g.restore(); }
-    g.fillStyle = shade(v.color, -10); roundRect(g, -L / 2 + 6, -8, L - 8, 16, 4);
-    g.fillStyle = v.color; roundRect(g, -2, -7, L / 2 + 1, 14, 4);
-    g.fillStyle = '#d9d9d9'; g.fillRect(L / 2 - 3, -6, 2, 12);
-    g.fillStyle = '#222'; g.beginPath(); g.arc(8, -4, 2, 0, 7); g.fill();
-    g.fillStyle = shade(v.color, -30); roundRect(g, -L / 2 + 3, -W / 2 + 1, 21, W - 2, 3);
-    g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 5, -W / 2 + 3, 17, W - 6, 2);
-    g.fillStyle = '#eee'; roundRect(g, -L / 2 + 7, -W / 2 + 5, 13, W - 10, 2);
+    g.fillRect(-L / 2 + 1, -W / 2 - 5 * m, 19 * k, 9 * m); g.fillRect(-L / 2 + 1, W / 2 - 4 * m, 19 * k, 9 * m);
+    if (d.power >= 2) { g.fillRect(-L / 2 + 1, -W / 2 - 15 * m, 19 * k, 9 * m); g.fillRect(-L / 2 + 1, W / 2 + 6 * m, 19 * k, 9 * m); }   // duals
+    for (const s of [-1, 1]) { g.save(); g.translate(L / 2 - 10 * k, s * (W / 2 - 2 * m)); g.rotate(v.steer * .55); g.fillRect(-6 * k, -3 * m, 12 * k, 6 * m); g.restore(); }
+    g.fillStyle = shade(v.color, -10); roundRect(g, -L / 2 + 6 * k, -8 * m, L - 8 * k, 16 * m, 4);
+    g.fillStyle = v.color; roundRect(g, -2, -7 * m, L / 2 + 1, 14 * m, 4);
+    g.fillStyle = '#d9d9d9'; g.fillRect(L / 2 - 3, -6 * m, 2, 12 * m);
+    g.fillStyle = '#222'; g.beginPath(); g.arc(8 * k, -4 * m, 2 * k, 0, 7); g.fill();
+    g.fillStyle = shade(v.color, -30); roundRect(g, -L / 2 + 3 * k, -W / 2 + 1, 21 * k, W - 2, 3);
+    g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 5 * k, -W / 2 + 3 * m, 17 * k, W - 6 * m, 2);
+    g.fillStyle = '#eee'; roundRect(g, -L / 2 + 7 * k, -W / 2 + 5 * m, 13 * k, W - 10 * m, 2);
     g.fillStyle = '#333'; g.fillRect(-L / 2 - 5, -2, 7, 4);
-    if (v === driving || v.ai) { g.fillStyle = beacon(); g.beginPath(); g.arc(-L / 2 + 13, -W / 2 + 4, 2.5, 0, 7); g.fill(); }
+    if (beaconOn) { g.fillStyle = beacon(); g.beginPath(); g.arc(-L / 2 + 13 * k, -W / 2 + 4 * m, 2.5, 0, 7); g.fill(); }
   },
   combine(g, v) {
-    const L = v.L, W = v.W;
-    drawShadow(g, L, W + 8);
-    g.fillStyle = '#1b1b1b'; g.fillRect(L / 2 - 26, -W / 2 - 6, 22, 10); g.fillRect(L / 2 - 26, W / 2 - 4, 22, 10);
-    for (const s of [-1, 1]) { g.save(); g.translate(-L / 2 + 10, s * (W / 2 - 3)); g.rotate(-v.steer * .55); g.fillRect(-7, -3.5, 14, 7); g.restore(); }
+    const L = v.L, W = v.W, d = v.def || {}, k = L / 66, m = W / 38;
+    drawShadow(g, L, W + 8 * m);
+    g.fillStyle = '#1b1b1b';
+    if (d.tracks) { for (const s of [-1, 1]) { g.fillRect(-4, s > 0 ? W / 2 - 6 : -W / 2 - 8, L / 2 - 2, 14); g.fillStyle = '#3a3a3a'; for (let x = 0; x < L / 2 - 6; x += 6) g.fillRect(x - 2, s > 0 ? W / 2 - 6 : -W / 2 - 8, 2, 14); g.fillStyle = '#1b1b1b'; } }
+    else { g.fillRect(L / 2 - 26 * k, -W / 2 - 6 * m, 22 * k, 10 * m); g.fillRect(L / 2 - 26 * k, W / 2 - 4 * m, 22 * k, 10 * m); }
+    for (const s of [-1, 1]) { g.save(); g.translate(-L / 2 + 10 * k, s * (W / 2 - 3 * m)); g.rotate(-v.steer * .55); g.fillRect(-7 * k, -3.5 * m, 14 * k, 7 * m); g.restore(); }
     g.fillStyle = v.color; roundRect(g, -L / 2, -W / 2 + 2, L - 4, W - 4, 5);
-    g.fillStyle = shade(v.color.startsWith('#') ? v.color : '#d39a22', -35); g.fillRect(-L / 2 + 2, -W / 2 + 4, 10, W - 8);
-    g.fillStyle = 'rgba(255,255,255,.18)'; roundRect(g, -L / 2 + 14, -W / 2 + 5, 30, W - 10, 3);
-    g.fillStyle = '#3a3a2a'; g.fillRect(-L / 2 + 17, -W / 2 + 8, 24, W - 16);
-    if (v.fill > 0 && v.crop >= 0) { const f = v.fill / v.cap; g.fillStyle = CROPS[v.crop].ripe; g.globalAlpha = .4 + .6 * f; g.fillRect(-L / 2 + 17, -W / 2 + 8, 24, W - 16); g.globalAlpha = 1; }
-    g.fillStyle = 'rgba(170,215,250,.95)'; roundRect(g, L / 2 - 22, -11, 16, 22, 3);
-    g.fillStyle = '#eee'; roundRect(g, L / 2 - 20, -9, 11, 18, 2);
+    g.fillStyle = shade(v.color.startsWith('#') ? v.color : '#d39a22', -35); g.fillRect(-L / 2 + 2, -W / 2 + 4, 10 * k, W - 8);
+    g.fillStyle = 'rgba(255,255,255,.18)'; roundRect(g, -L / 2 + 14 * k, -W / 2 + 5 * m, 30 * k, W - 10 * m, 3);
+    g.fillStyle = '#3a3a2a'; g.fillRect(-L / 2 + 17 * k, -W / 2 + 8 * m, 24 * k, W - 16 * m);
+    if (v.fill > 0 && v.crop >= 0) { const f = v.fill / v.cap; g.fillStyle = CROPS[v.crop].ripe; g.globalAlpha = .4 + .6 * f; g.fillRect(-L / 2 + 17 * k, -W / 2 + 8 * m, 24 * k, W - 16 * m); g.globalAlpha = 1; }
+    g.fillStyle = 'rgba(170,215,250,.95)'; roundRect(g, L / 2 - 22 * k, -11 * m, 16 * k, 22 * m, 3);
+    g.fillStyle = '#eee'; roundRect(g, L / 2 - 20 * k, -9 * m, 11 * k, 18 * m, 2);
     g.save(); g.translate(-6, -W / 2 + 3); g.rotate(Math.PI + (Math.PI / 2) * v.pipe);
     const pl = v.def ? pipeLen(v) : 50;
-    g.fillStyle = '#5b5b5b'; g.fillRect(0, -3, pl, 6); g.fillStyle = '#333'; g.fillRect(pl - 4, -4, 6, 8);
+    g.fillStyle = '#5b5b5b'; g.fillRect(0, -3 * m, pl, 6 * m); g.fillStyle = '#333'; g.fillRect(pl - 4, -4 * m, 6, 8 * m);
     g.restore();
-    if (v === driving || v.ai) { g.fillStyle = beacon(); g.beginPath(); g.arc(L / 2 - 14, 0, 2.5, 0, 7); g.fill(); }
+    if (v === driving || v.ai) { g.fillStyle = beacon(); g.beginPath(); g.arc(L / 2 - 14 * k, 0, 2.5, 0, 7); g.fill(); }
   },
   atv(g, v) {
     const L = v.L, W = v.W;
@@ -2701,7 +2879,7 @@ function drawImpl(g, im) {
   drawShadow(g, dp, w);
   const col = d.color;
   switch (im.type) {
-    case 'cultivator': case 'cultivatorXL': {
+    case 'cultivator': case 'cultivatorXL': case 'cultivatorXXL': {
       g.fillStyle = shade(col, -30); g.fillRect(-dp / 2, -w / 2, 5, w); g.fillRect(dp / 2 - 6, -w / 2, 5, w);
       g.fillStyle = col; g.fillRect(-dp / 2 + 2, -w / 2, dp - 4, 4); g.fillRect(-dp / 2 + 2, w / 2 - 4, dp - 4, 4); g.fillRect(-4, -w / 2, 8, w);
       g.fillStyle = '#333';
@@ -2709,7 +2887,7 @@ function drawImpl(g, im) {
       if (im.foldT < .95) { g.fillStyle = shade(col, -15); const ww = (d.wU - w) / 2 * .25 + 4; g.fillRect(-dp / 2 + 3, -w / 2, dp - 6, ww); g.fillRect(-dp / 2 + 3, w / 2 - ww, dp - 6, ww); }
       break;
     }
-    case 'seeder': case 'seederXL': {
+    case 'seeder': case 'seederXL': case 'seederXXL': {
       g.fillStyle = '#333'; g.fillRect(-dp / 2, -w / 2, 6, w);
       for (let y = -w / 2 + 4; y < w / 2 - 2; y += 7) { g.fillStyle = '#777'; g.fillRect(-dp / 2 - 1, y, 8, 3); }
       g.fillStyle = col; roundRect(g, -dp / 2 + 7, -d.wF / 2 + 4, dp - 9, d.wF - 8, 4);
@@ -2726,7 +2904,7 @@ function drawImpl(g, im) {
       g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(4, 3, dp / 2 - 6, d.wF / 2 - 14, 0, 0, 7); g.fill();
       break;
     }
-    case 'trailer': {
+    case 'trailer': case 'cart': {
       g.fillStyle = '#1d1d1d'; g.fillRect(-14, -w / 2 - 4, 28, 6); g.fillRect(-14, w / 2 - 2, 28, 6);
       g.fillStyle = col; roundRect(g, -dp / 2, -w / 2, dp, w, 3);
       g.fillStyle = shade(col, -40); g.fillRect(-dp / 2 + 4, -w / 2 + 4, dp - 8, w - 8);
@@ -2748,7 +2926,7 @@ function drawImpl(g, im) {
       if (im.hasBoat) { const bd = VEH_DEFS[im.boatType]; BODY.boat(g, { kind: im.boatType, L: bd.L, W: bd.W, color: bd.color }, true); }
       break;
     }
-    case 'header': case 'headerXL': {
+    case 'header': case 'headerXL': case 'headerXXL': {
       g.fillStyle = '#444'; g.fillRect(-dp / 2, -w / 2, dp, w);
       g.fillStyle = col; g.fillRect(-dp / 2 + 2, -w / 2 + 2, dp - 8, w - 4);
       g.fillStyle = shade(col, -40); for (let y = -w / 2 + 6; y < w / 2 - 4; y += 10) g.fillRect(-dp / 2 + 4, y, dp - 12, 3);
@@ -2983,7 +3161,11 @@ function updateHUD() {
     hud.style.display = covered ? 'none' : ''; document.getElementById('mmwrap').style.display = covered || bigMap ? 'none' : '';
     document.getElementById('topbtns').style.display = mini ? 'none' : 'flex';
     updateTouchUI();
-  } else hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
+  } else {
+    const big = !!(mini && (mini.clay || mini.you));   // full-panel minis: clear the minimap and hints off the panel
+    document.getElementById('mmwrap').style.display = big || bigMap ? 'none' : ''; hintEl.style.display = big ? 'none' : '';
+    hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
+  }
 }
 const MMC = { [T.GRASS]: [106, 160, 70], [T.ROAD]: [90, 94, 99], [T.YARD]: [160, 158, 150], [T.FENCE]: [120, 92, 60], [T.BUILD]: [200, 80, 60], [T.WATER]: [58, 120, 173], [T.BRIDGE]: [141, 107, 69], [T.TREE]: [47, 107, 42], [T.DIRT]: [160, 122, 80], [T.RAMP]: [175, 174, 166], [T.PAVE]: [190, 187, 178] };
 function updateMinimap() {
