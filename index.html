@@ -26,6 +26,7 @@
   .prow.todo.done > div { text-decoration: line-through; opacity: .55; } .prow .tick { background: none; border: none; font-size: 20px; padding: 0 4px; cursor: pointer; } .prow .del { padding: 2px 9px; font-size: 12px; }
   .pweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; } .pday { background: rgba(255,255,255,.05); border-radius: 8px; padding: 6px 2px; text-align: center; min-height: 64px; display: flex; flex-direction: column; gap: 1px; } .pday small { font-size: 10px; opacity: .6; } .pday span { font-size: 15px; } .pday.now { background: rgba(157,240,157,.18); outline: 2px solid #9df09d; } .pday.past { opacity: .45; }
   .padd { display: flex; gap: 8px; margin: 10px 0; } .padd input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(232,212,138,.4); background: rgba(0,0,0,.3); color: #f4ecd0; font-size: 15px; }
+  .job.news { border-color: rgba(255,226,122,.45); background: rgba(255,226,122,.08); } .job.news div { margin-top: 4px; }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
   body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
@@ -1429,6 +1430,7 @@ const hearts = id => Math.floor((npcState[id]?.pts || 0) / 2);
 const heartStr = id => '♥'.repeat(hearts(id)) + '♡'.repeat(5 - hearts(id));
 function friend(id, d, quiet) {
   const s = npcState[id]; const before = hearts(id);
+  if (d > 0 && typeof dayEv === 'function' && dayEv('friend')) d *= 2;
   s.pts = clamp(s.pts + d, 0, 10);
   if (!quiet && hearts(id) > before) toast(`♥ ${npcName(id)} likes you more (${heartStr(id)})`, null, 'good');
   if (!quiet && hearts(id) < before) toast(`${npcName(id)} is disappointed in you`, null, 'bad');
@@ -1519,7 +1521,7 @@ function genOffers() {
 }
 function offerText(o) {
   if (o.type === 'work') { const n = countNeeds(o.f, o.op); return `${OP_VERB[o.op]} ${n} tiles of ${FIELDS[o.f].name}${o.crop >= 0 ? ' with ' + CROPS[o.crop].name : ''} — ${fmt(n * OP_RATE[o.op])}${o.op !== 'cultivate' ? ' (supplies provided)' : ''}`; }
-  return `Deliver ${fmtL(o.amount)} ${CROPS[o.crop].name} to ${npcName(o.npc).split(' ')[0]}'s farm — ${fmt(o.pay)}`;
+  return `${o.rush ? '🔥 RUSH (today only): ' : ''}Deliver ${fmtL(o.amount)} ${CROPS[o.crop].name} to ${npcName(o.npc).split(' ')[0]}'s farm — ${fmt(o.pay)}`;
 }
 function acceptOffer(o) {
   if (contracts.active.length >= 3) { toast('You can only juggle 3 contracts at once', null, 'bad'); return false; }
@@ -1531,7 +1533,7 @@ function acceptOffer(o) {
 }
 function completeContract(c) {
   contracts.active = contracts.active.filter(x => x !== c);
-  money += c.pay; stats.earned += c.pay; friend(c.npc, 1);
+  money += c.pay; stats.earned += c.pay; friend(c.npc, 1); stats.contracts = (stats.contracts || 0) + 1;
   toast(`✅ Contract done for ${npcName(c.npc)} — paid ${fmt(c.pay)}`, null, 'good'); saveGame();
 }
 function cancelContract(c) { contracts.active = contracts.active.filter(x => x !== c); friend(c.npc, -1); toast(`Contract cancelled`, null, 'bad'); }
@@ -2916,7 +2918,7 @@ function baseScript(n) {
       return { lines: [greet(n), 'The kids named the Pike "Captain Chomp". They check on him every morning.'], choices: [tip, bye] };
     case 'dot': {
       const special = FISH[(day * 3 + 1) % FISH.length].n, mult = 1 + hearts('dot') * .05;
-      const val = cooler.reduce((a, f) => a + f.v * (f.n === special ? 2 : 1), 0) * mult;
+      const val = cooler.reduce((a, f) => a + f.v * (f.n === special ? 2 : 1), 0) * mult * (dayEv('fishfry') ? 1.5 : 1);
       return { lines: [greet(n), `I'm Dot — I run the diner. Today's special is ${special}, and I pay double for 'em.`, cooler.length ? `Ooh, you've got ${cooler.length} fish in that cooler. I'll give you ${fmt(val)} for the lot.` : 'Bring me fresh fish from the lake and I\'ll make it worth your while.'],
         choices: (cooler.length ? [{ t: `Sell all fish (${fmt(val)})`, f: () => { money += val; stats.earned += val; const n2 = cooler.length; cooler = []; friend('dot', 1); saveGame(); return { lines: [`${n2} fish! The fry is saved. Pleasure doing business, hon.`] }; } }] : []).concat([{ t: 'What\'s good here?', f: () => ({ lines: ['Pie. Always the pie.'] }) }, bye]) };
     }
@@ -3797,7 +3799,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3821,7 +3823,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3889,7 +3891,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null;
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -4363,7 +4365,7 @@ function render(now) {
     g.fillStyle = vignette.gr; g.fillRect(0, 0, VW, VH);
     drawRain(g, now);
   }
-  if (!mini && started && !bigMap) drawFavourArrow(g, left, top);
+  if (!mini && started && !bigMap) { drawSky(g, now); drawFavourArrow(g, left, top); }
   if (mini) {   // shrink mini-game screens to fit small phones
     const [mw, mh] = mini.size || [0, 0];
     uiScale = Math.min(1, mw ? VW / mw : 1, mh ? VH / mh : 1);
@@ -5412,8 +5414,9 @@ function openPlanner() {
   const list = tdy.length ? tdy.map(([e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('') : '<p class="muted">Nothing urgent — explore, fish, or visit town!</p>';
   const coming = soon.map(([, e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('');
   const mine = todos.map((x, i) => `<div class="prow todo ${x.done ? 'done' : ''}"><button class="tick" data-act="tick" data-arg="${i}">${x.done ? '✅' : '⬜'}</button><div>${x.t.replace(/</g, '&lt;')}</div><button class="sec del" data-act="del" data-arg="${i}">✕</button></div>`).join('');
+  const bh = brainHTML();
   openModal(`<div class="phone"><div class="phead"><span>📱 Planner</span><span>${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()}</span></div>
-    <h2>Today</h2>${list}
+    ${bh.news}<h2>Today</h2>${list}${bh.goals}
     <h2>This ${SEASONS[season].name.toLowerCase()}</h2>${plannerWeek()}
     <h2>Coming up</h2>${coming}
     <h2>My to-do list</h2>${mine || '<p class="muted">Add your own goals — like “buy Field 5” or “win the rodeo”.</p>'}
@@ -5727,6 +5730,129 @@ function openChorePicker(h) {
   });
 }
 
+// =====================================================================
+//  🧠 The valley "brain" — picks a fresh event every morning (sometimes a noon surprise too), and
+//  sets 3 goals each season tuned to what you haven't been doing. Never the same day twice.
+// =====================================================================
+let brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 };
+const dayEv = id => brain.day === today() && ((brain.ev && brain.ev.id === id) || (brain.ev2 && brain.ev2.id === id));
+const growingTiles = () => fIdx.filter(i => fState[i] === 2 && growth(i) < 1);
+const ownedVeh = () => vehicles.filter(v => !v.npc && !v.wrecked && (v.cat === 'tractor' || v.cat === 'combine'));
+const grainOnHand = () => binTotal() + vehicles.reduce((a, v) => a + (!v.npc && v.cat === 'combine' ? v.fill : 0), 0) + impls.reduce((a, i) => a + (!i.npc && i.def.grain ? i.fill : 0), 0);
+const EVENTS = [
+  { id: 'shortage', w: 3, start: e => { const c = Math.floor(Math.random() * 3); prices[c] = Math.round(prices[c] * 1.35); return `📈 ${CROPS[c].name} shortage in the city — ${CROPS[c].name.toLowerCase()} prices jumped 35% today!`; } },
+  { id: 'glut', w: 2, day0: false, start: e => { const c = Math.floor(Math.random() * 3); prices[c] = Math.round(prices[c] * .8); return `📉 Too much ${CROPS[c].name.toLowerCase()} at the Elevator — prices are down today. Store it in your bins and wait?`; } },
+  { id: 'grow', w: 3, when: () => season !== 3 && growingTiles().length > 50, boost: () => 2, start: () => { for (const i of growingTiles()) fPlant[i] -= 360; return '🌤️ Perfect growing weather overnight — your crops shot up!'; } },
+  { id: 'rain', w: 2, when: () => season !== 3 && !weather.today, start: () => { weather.today = true; return '🌧️ Surprise rain! Crops grow faster while it pours.'; } },
+  { id: 'rush', w: 2, small: true, when: () => stats.harvested > 0, boost: () => grainOnHand() > 5000 ? 3 : 1, start: () => {
+      const npc = pickOne(contractNPCs()), crop = Math.floor(Math.random() * 3), amount = 1000 * Math.floor(rnd(5, 13));
+      contracts.offers.push({ id: contracts.next++, type: 'deliver', npc, crop, amount, delivered: 0, rush: true, pay: Math.round(amount / 1000 * CROPS[crop].base * 1.8 / 10) * 10, due: today() });
+      return `🔥 Rush order! ${npcName(npc)} needs ${fmtL(amount)} of ${CROPS[crop].name.toLowerCase()} by tonight — pays almost double. It's on the board.`; } },
+  { id: 'fishfry', w: 2, start: () => "🐟 Dot's Fish Fry today — she pays 50% extra for every fish!" },
+  { id: 'animals', w: 2, small: true, when: () => !favour || favour.state === 'offer', start: () => {
+      for (let k = 0; k < 40 && (!favour || favour.kind !== 'calf' || favour.state !== 'offer'); k++) { favour = null; genFavour(); }
+      return favour && favour.kind === 'calf' ? `🐄 Uh-oh — ${favour.name} the calf got loose at ${favWho(favour.npc)}'s farm! Look for the pink ❗` : '🐄 A neighbour needs a hand today — look for the pink ❗'; } },
+  { id: 'coin', w: 2, small: true, boost: () => money < 3000 ? 3 : 1, start: () => { const v = 10 * Math.round(rnd(10, 45)); money += v; stats.earned += v; return `🪙 Lucky! You found an old silver coin in the yard — worth ${fmt(v)}.`; } },
+  { id: 'flat', w: 1, small: true, day0: false, when: () => !kidMode && ownedVeh().length > 0, boost: () => money < 3000 ? 0 : 1, start: () => { const v = pickOne(ownedVeh()); v.damage = Math.min(60, v.damage + 15); return `🛞 Flat tire! Your ${v.name} picked up a nail (+15% damage). The Farm Shop can fix it.`; } },
+  { id: 'balloons', w: 2, when: () => season !== 3, sky: 'balloons', start: () => '🎈 Hot-air balloon festival! Look up — balloons are drifting over the valley all day.' },
+  { id: 'friend', w: 2, start: () => '🤗 Friendship Day — neighbours like you twice as much when you chat today.' },
+  { id: 'market', w: 2, start: () => { prices = prices.map(p => Math.round(p * 1.1)); return "🧺 Farmers' market weekend — every grain price is up 10%."; } },
+  { id: 'snowday', w: 3, when: () => season === 3, start: () => { weather.today = true; return "❄️ Snow day! School's closed — the kids want to go sledding."; } },
+  { id: 'geese', w: 2, when: () => season === 2, sky: 'geese', start: () => '🦆 Geese are flying south — watch for the V in the sky!' },
+  { id: 'blossom', w: 2, when: () => season === 0, start: () => { for (const i of growingTiles()) fPlant[i] -= 120; return '🌸 Spring blossoms everywhere — the bees are busy and crops grow a little faster.'; } },
+  { id: 'tour', w: 1, small: true, start: () => { money += 200; stats.earned += 200; friend('teacher', 1, true); return '🚌 A school trip toured your farm — Ms. Okafor paid $200 for the visit!'; } },
+  { id: 'walt', w: 1, start: () => `👴 Old Walt stopped by: "${pickOne(TIPS)}"` },
+  { id: 'heat', w: 2, when: () => season === 1, start: () => '🥵 Heat wave! Perfect day for a river float — the tube hut is by the bridge.' },
+  { id: 'leaves', w: 2, when: () => season === 2, sky: 'leaves', start: () => '🍂 A windy fall day — leaves are blowing all over the valley.' },
+  { id: 'deals', w: 2, small: true, start: () => { const c = Math.floor(Math.random() * 3); prices[c] = Math.round(prices[c] * 1.2); return `📞 The Mill called: they're short on ${CROPS[c].name.toLowerCase()} — prices up 20% this afternoon.`; } },
+];
+function pickEvent(small, avoid) {
+  const pool = EVENTS.filter(e => (!small || e.small) && (!e.when || e.when()) && !(today() === 0 && e.day0 === false) && !brain.recent.includes(e.id) && e.id !== avoid);
+  const W = pool.map(e => e.w * (e.boost ? e.boost() : 1)), tot = W.reduce((a, b) => a + b, 0);
+  if (!tot) return null;
+  let r = Math.random() * tot; for (let k = 0; k < pool.length; k++) { r -= W[k]; if (r <= 0) return pool[k]; }
+  return pool[pool.length - 1];
+}
+function runEvent(e, quiet) {
+  const txt = e.start(); brain.recent = [e.id, ...brain.recent].slice(0, 7);
+  prices = prices.map((p, i) => Math.round(clamp(p, CROPS[i].base * .6, CROPS[i].base * 1.9)));   // events can't run prices away
+  if (!quiet) toast(txt, null, 'good');
+  return { id: e.id, txt, sky: e.sky || null };
+}
+function brainNewDay(day) {
+  brain.day = day; brain.mid = false; brain.ev2 = null;
+  const e = pickEvent(false); brain.ev = e ? runEvent(e, true) : null;
+  if (brain.ev) setTimeout(() => toast(`📰 ${brain.ev.txt}`, 'news', 'good'), 1800);
+  checkGoalPeriod();
+}
+// ---- goals ----
+const gVal = k => k === 'fields' ? FIELDS.filter(f => f.owned).length : k === 'rodeo' ? (stats.barrelWins || 0) + (stats.bullWins || 0) + (stats.wins || 0) : (stats[k] || 0);
+const GOALS = [
+  { key: 'harvested', size: () => Math.max(20000, Math.round((stats.harvested || 0) * .08 / 5000) * 5000), t: n => `Harvest ${fmtL(n)} of grain`, pay: n => Math.round(n / 1000 * 40 / 50) * 50, when: () => season !== 3 },
+  { key: 'earned', size: () => Math.max(5000, Math.round((stats.earned || 0) * .1 / 1000) * 1000), t: n => `Earn ${fmt(n)}`, pay: n => Math.round(n * .1 / 50) * 50 },
+  { key: 'fish', size: () => (stats.fish || 0) > 10 ? 5 : 3, t: n => `Catch ${n} fish`, pay: n => n * 120 },
+  { key: 'favours', size: () => 2, t: n => `Do ${n} favours for neighbours`, pay: n => n * 250 },
+  { key: 'contracts', size: () => 1 + ((stats.contracts || 0) > 3 ? 1 : 0), t: n => `Finish ${n} contract${n > 1 ? 's' : ''} from the board`, pay: n => n * 600, when: () => season !== 3 },
+  { key: 'hauls', size: () => 2, t: n => `Send the hauler truck ${n} times (C in the combine)`, pay: n => n * 150, when: () => season !== 3 },
+  { key: 'chores', size: () => 3, t: n => `Give your kids ${n} chores`, pay: n => n * 100, when: () => fam.kids.some(k => kidStage(k) === 'child') },
+  { key: 'fields', size: () => 1, t: () => 'Buy another field', pay: () => 1500, when: () => money > 15000 && FIELDS.some(f => !f.owned && !f.owner) },
+  { key: 'rodeo', size: () => 1, t: () => 'Win at the Rodeo or the tractor pull', pay: () => 500, when: () => season === 1 },
+  { key: 'mazeWins', size: () => 1, t: () => 'Escape the Corn Maze', pay: () => 400, when: () => season === 2 },
+  { key: 'iceFish', size: () => 3, t: n => `Catch ${n} fish through the ice`, pay: n => n * 150, when: () => season === 3 },
+  { key: 'snowWins', size: () => 1, t: () => 'Win a snowmobile race', pay: () => 500, when: () => season === 3 },
+  { key: 'travels', size: () => 2, t: n => `Travel by map ${n} times (open the map and click a spot)`, pay: n => n * 80, when: () => !(stats.travels > 3) },
+];
+function checkGoalPeriod() {
+  const gp = Math.floor((today() - seasonStart) / SEASON_DAYS);
+  if (brain.gp === gp && brain.goals.length) return;
+  brain.gp = gp;
+  const pool = GOALS.filter(g => !g.when || g.when()), out = [];
+  while (out.length < 3 && pool.length) {
+    const W = pool.map(g => gVal(g.key) === 0 ? 3 : 1), tot = W.reduce((a, b) => a + b, 0);   // nudge toward things you haven't tried
+    let r = Math.random() * tot, k = 0; for (; k < pool.length - 1; k++) { r -= W[k]; if (r <= 0) break; }
+    const g = pool.splice(k, 1)[0], n = g.size();
+    out.push({ key: g.key, need: n, base: gVal(g.key), pay: g.pay(n), txt: g.t(n), done: false });
+  }
+  brain.goals = out;
+  setTimeout(() => toast(`🎯 New ${SEASONS[season].name.toLowerCase()} goals! See them in your Planner (${isTouch ? '📱' : 'P'})`, 'goals', 'good'), 3600);
+}
+let brainT = 0;
+function updateBrain(dt) {
+  if (!started || mini) return;
+  brainT += dt; if (brainT < 1) return; brainT = 0;
+  if (brain.day !== today()) { brainNewDay(today()); return; }
+  if (!brain.mid && (gameTime % 1440) >= 12 * 60) {
+    brain.mid = true;
+    if (Math.random() < .35) { const e = pickEvent(true, brain.ev && brain.ev.id); if (e) { brain.ev2 = runEvent(e, true); toast(`📰 Noon news: ${brain.ev2.txt}`, 'news2', 'good'); } }
+  }
+  let all = brain.goals.length > 0;
+  for (const g of brain.goals) {
+    if (!g.done && gVal(g.key) - g.base >= g.need) { g.done = true; money += g.pay; stats.earned += g.pay; sfxDing(); toast(`🎯 Goal complete: ${g.txt} — +${fmt(g.pay)}!`, null, 'good'); saveGame(); }
+    all = all && g.done;
+  }
+  if (all && !brain.allDone) { brain.allDone = brain.gp; }
+}
+function brainHTML() {
+  const evs = [brain.ev, brain.ev2].filter(Boolean).filter(() => brain.day === today());
+  const news = evs.length ? `<div class="job news">📰 <b>Today in the valley</b>${evs.map(e => `<div>${e.txt}</div>`).join('')}</div>` : '';
+  const goals = brain.goals.map(g => { const p = Math.min(g.need, Math.max(0, gVal(g.key) - g.base)); return `<div class="prow ${g.done ? 'todo done' : ''}"><span class="pe">${g.done ? '✅' : '🎯'}</span><div><b>${g.txt}</b> <span class="up">${fmt(g.pay)}</span><div class="jbar"><i style="width:${Math.round(p / g.need * 100)}%"></i></div><div class="muted">${g.key === 'harvested' || g.key === 'earned' ? (g.key === 'earned' ? fmt(p) : fmtL(p)) : p} / ${g.key === 'harvested' ? fmtL(g.need) : g.key === 'earned' ? fmt(g.need) : g.need}</div></div></div>`; }).join('');
+  return { news, goals: goals ? `<h2>🎯 Goals this ${SEASONS[season].name.toLowerCase()}</h2>${goals}` : '' };
+}
+function drawSky(g, now) {
+  const ev = [brain.ev, brain.ev2].find(e => e && e.sky && brain.day === today()); if (!ev) return;
+  const t = now / 1000;
+  if (ev.sky === 'balloons') for (let k = 0; k < 4; k++) {
+    const x = ((t * (14 + k * 4) + k * 420) % (VW + 240)) - 120, y = 70 + k * 85 + Math.sin(t * .6 + k) * 12, r = 22 + (k % 2) * 6;
+    const cols = [['#e74c3c', '#f1c40f'], ['#3498db', '#ecf0f1'], ['#9b59b6', '#f39c12'], ['#2ecc71', '#e67e22']][k];
+    g.globalAlpha = .92; g.save(); g.beginPath(); g.ellipse(x, y, r, r * 1.15, 0, 0, 7); g.clip();
+    for (let s = -3; s <= 3; s++) { g.fillStyle = cols[(s + 3) % 2]; g.fillRect(x + s * r / 3.5 - r / 7, y - r * 1.2, r / 3.5, r * 2.4); }
+    g.restore(); g.strokeStyle = 'rgba(60,40,20,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - r * .5, y + r * .9); g.lineTo(x - 5, y + r * 1.6); g.moveTo(x + r * .5, y + r * .9); g.lineTo(x + 5, y + r * 1.6); g.stroke();
+    g.fillStyle = '#8b5a2b'; g.fillRect(x - 6, y + r * 1.6, 12, 9); g.globalAlpha = 1;
+  }
+  if (ev.sky === 'geese') { const x0 = ((t * 40) % (VW + 400)) - 200, y0 = 120 + Math.sin(t * .3) * 20; g.strokeStyle = 'rgba(30,30,30,.75)'; g.lineWidth = 2; for (let k = -4; k <= 4; k++) { const x = x0 - Math.abs(k) * 22, y = y0 + k * 16, f = Math.sin(t * 8 + k) * 3; g.beginPath(); g.moveTo(x - 6, y - 3 + f); g.lineTo(x, y); g.lineTo(x - 6, y + 3 - f); g.stroke(); } }
+  if (ev.sky === 'leaves') for (let k = 0; k < 26; k++) { const x = ((t * (60 + k * 7) + k * 97) % (VW + 60)) - 30, y = ((t * (25 + k * 3) + k * 61) % (VH + 40)) - 20; g.fillStyle = ['#d35400', '#e67e22', '#c0392b', '#f1c40f'][k % 4]; g.save(); g.translate(x, y); g.rotate(t * 3 + k); g.fillRect(-4, -2, 8, 4); g.restore(); }
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -5734,7 +5860,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(timeScale, .25, 4)); if (started && !mini) updateChores();
+  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(timeScale, .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
