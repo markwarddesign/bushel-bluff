@@ -1,11 +1,14 @@
-# Harvest Valley
+# Bushel Bluff
 
 A top-down farming community sim that runs in the browser. Plow, plant and harvest your fields, haul grain by tractor, semi or boat-towing 4-wheeler, meet the neighbors, take on contracts, settle scores at the county fair tractor pull, and raise a family on your own homestead.
 
-**Play:** https://markwarddesign.github.io/harvest-valley/
+**Play:** https://markwarddesign.github.io/bushel-bluff/
 
-## What's in the valley
+## What's in Bushel Bluff
 
+- **Profiles & avatars:** make a Clubhouse profile (a name + 4-digit PIN, no email) to design your farmer and keep your farm saved in the cloud on any device. Guests can still play offline.
+- **Fairground fun:** the Corn Maze (find 5 golden cobs and the exit), the Hay Bale Stack-Off, clay shooting, tractor pulls and tubing the river.
+- **Learning to farm:** a step-by-step lesson for new players, 15 badges to earn, and rainy days that make crops grow faster.
 - **Farming:** cultivate, seed (wheat, corn, canola), fertilize and harvest. Big open fields with no fences. Start with a small tractor and combine, then buy a 300 hp tractor, an 8-wheel articulated 4WD, an X8 combine or a tracked X12 with 13-tile tools. Fold your gear for roads and bridges.
 - **Hauling & selling:** grain trailers, semi trucks with 40,000 L hoppers, roadside grain bins, the elevator, the mill and the rail terminal (semis only).
 - **Community:** a town with a diner, school, vet, bookshop, church and truck dealer; neighbors who farm their own land, post contracts and challenge you to tractor pulls.

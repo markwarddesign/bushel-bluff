@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Harvest Valley — Farming Simulator</title>
+<title>Bushel Bluff — Farming Game</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2418; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4ecd0; }
@@ -55,6 +55,72 @@
   button.sec { background: transparent; color: #f4ecd0; border: 1px solid #e8d48a; }
   .row-btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
   .muted { color: #a9a389; font-size: 13px; }
+  /* ---------- modal v2: header / scroll body / sticky footer; bottom sheet on phones ---------- */
+  #modal { z-index: 20; padding: 20px; background: rgba(10,16,11,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .card { display: flex; flex-direction: column; padding: 0; width: min(680px, 100%); max-height: min(86vh, 860px); overflow: hidden; background: #1d281f; border: 1px solid rgba(232,212,138,.35); border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .card .mh { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 24px; border-bottom: 1px solid rgba(232,212,138,.14); background: linear-gradient(180deg, #27372b, #1f2b21); flex: none; }
+  .card .mh h1 { flex: 1; margin: 0; font-size: 22px; line-height: 1.25; text-shadow: none; }
+  .card .x { flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; background: rgba(255,255,255,.08); color: #f4ecd0; box-shadow: none; font-size: 24px; line-height: 1; font-weight: 400; }
+  .card .x:hover { background: rgba(255,255,255,.16); }
+  .card .mb { overflow: auto; padding: 10px 24px 20px; flex: 1; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .card .mb > :first-child { margin-top: 6px; }
+  .card .mf { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(232,212,138,.14); background: #192219; margin: 0; flex: none; }
+  .card .mf button { flex: 1 1 140px; min-height: 46px; font-size: 15px; }
+  .card h2 { font-size: 12px; letter-spacing: .09em; color: #e8c95a; border-bottom: 0; margin: 20px 0 8px; padding: 0; }
+  .card table { border-collapse: separate; border-spacing: 0 6px; margin: -6px 0; }
+  .card td { background: rgba(255,255,255,.045); border-bottom: 0; padding: 10px 12px; }
+  .card td:first-child { border-radius: 12px 0 0 12px; } .card td:last-child { border-radius: 0 12px 12px 0; }
+  .card tr:hover td { background: rgba(255,255,255,.075); }
+  .card td button { min-height: 38px; }
+  .card .grid { gap: 6px 16px; }
+  button.link { background: none; box-shadow: none; color: #e8c95a; text-decoration: underline; font-weight: 600; padding: 8px; }
+  button.link:hover { background: none; color: #ffe27a; }
+  .card.start { width: min(520px, 100%); }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .badge { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(232,212,138,.25); }
+  .badge .e { font-size: 26px; line-height: 1; }
+  .badge b { display: block; font-size: 13px; color: #ffe27a; } .badge span { display: block; font-size: 11.5px; color: #cfc7a8; line-height: 1.3; }
+  .badge.off { opacity: .45; filter: grayscale(1); border-style: dashed; }
+  .card.start .mb { padding: 18px 20px 20px; text-align: center; }
+  .hero { position: relative; border-radius: 18px; padding: 26px 12px 30px; overflow: hidden; background: linear-gradient(180deg, #8fd0ef 0%, #d4eef5 52%, transparent 52%), repeating-linear-gradient(170deg, #e2bd55 0 10px, #d3a843 10px 20px); }
+  .hero::after { content: ''; position: absolute; left: 0; right: 0; top: 52%; height: 10px; background: linear-gradient(180deg, #6f9a3a, transparent); }
+  .hero .logo { font-size: 48px; line-height: 1; filter: drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
+  .hero h1 { margin: 6px 0 2px; font-size: 42px; line-height: 1.05; color: #5a2f12; text-shadow: 0 2px 0 #fff3c4, 0 4px 12px rgba(255,255,255,.6); letter-spacing: -.5px; }
+  .hero .tag { position: relative; z-index: 1; display: inline-block; margin: 14px 0 0; padding: 6px 14px; border-radius: 99px; background: rgba(40,28,10,.72); color: #fff3c4; font-size: 14px; font-weight: 600; }
+  .start .prof { text-align: left; }
+  .start-btns { display: grid; gap: 10px; margin-top: 16px; }
+  .start-btns button { min-height: 54px; font-size: 18px; border-radius: 14px; }
+  #coach { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); width: min(430px, calc(100vw - 24px)); z-index: 6; padding: 12px 16px 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(42,56,36,.96), rgba(24,32,22,.96)); border: 2px solid #e8d48a; box-shadow: 0 12px 30px rgba(0,0,0,.45); animation: tin .25s ease-out; }
+  #coach.hidden { display: none; }
+  #coach .st { padding-right: 84px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: #cfc7a8; }
+  #coach b.t { display: block; color: #ffe27a; font-size: 17px; margin: 2px 0 4px; }
+  #coach p { margin: 0; font-size: 14px; line-height: 1.45; color: #f4ecd0; }
+  #coach kbd { background: #f4ecd0; color: #1e2a22; border-radius: 4px; padding: 0 5px; font-weight: 700; font-family: inherit; font-size: 12px; }
+  #coach .bar { height: 6px; border-radius: 9px; background: rgba(255,255,255,.12); margin-top: 10px; overflow: hidden; }
+  #coach .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7ee07e, #c9f75a); transition: width .3s; }
+  #coach .skip { position: absolute; top: 8px; right: 8px; padding: 4px 8px; font-size: 12px; }
+  #coach .go { margin-top: 10px; width: 100%; min-height: 42px; }
+  body.coaching #toasts { top: auto; bottom: 120px; }
+  body.touch #coach { top: calc(8px + env(safe-area-inset-top)); left: auto; right: calc(64px + env(safe-area-inset-right)); transform: none; width: min(340px, calc(100vw - 48vw - 80px)); padding: 9px 12px 10px; }
+  @media (max-width: 640px) { body.touch #coach { left: calc(8px + env(safe-area-inset-left)); right: calc(62px + env(safe-area-inset-right)); width: auto; } }
+  body.touch #coach p { font-size: 12.5px; } body.touch #coach b.t { font-size: 15px; }
+  @media (max-width: 640px), (max-height: 520px) {
+    #modal { align-items: flex-end; padding: 0; }
+    .card { width: 100%; max-width: 680px; max-height: 94vh; max-height: 94dvh; border-radius: 22px 22px 0 0; border-width: 1px 1px 0; animation: sheet .28s cubic-bezier(.2,.9,.3,1); }
+    .card .mb { padding: 8px 16px 16px; }
+    .card .mh { padding: 12px 12px 10px 18px; } .card .mh h1 { font-size: 19px; }
+    .card table, .card tbody { display: block; margin: 0; }
+    .card tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; background: rgba(255,255,255,.05); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+    .card td { display: block; background: none !important; padding: 0; border-radius: 0 !important; }
+    .card td:first-child { grid-column: 1 / -1; }
+    .card td.r { text-align: left; } .card td.r:last-child { text-align: right; }
+    .card td[colspan] { grid-column: 1 / -1; }
+    .card .grid { grid-template-columns: 1fr; gap: 2px; } .card .grid > span:nth-child(odd) { margin-top: 10px; font-weight: 700; color: #ffe27a; }
+    .card p { font-size: 15px; }
+    .card.start .mb { padding: 14px 14px 18px; } .hero h1 { font-size: 34px; } .hero { padding: 18px 10px 22px; }
+  }
+  @media (max-height: 520px) and (min-width: 641px) { .card { width: min(680px, 100%); } .card.start .hero { padding: 10px; } .card.start .hero .logo { display: none; } }
+  @keyframes sheet { from { transform: translateY(60px); opacity: 0; } }
   /* ---------- touch / phone ---------- */
   html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #modal { touch-action: pan-y; } .card { touch-action: pan-y; -webkit-user-select: text; user-select: text; }
@@ -102,6 +168,7 @@
 <div id="hints" class="panel"></div>
 <div id="mmwrap" class="panel"><canvas id="minimap" width="300" height="220"></canvas></div>
 <div id="toasts"></div>
+<div id="coach" class="hidden"></div>
 <div id="modal" class="hidden"></div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
@@ -168,8 +235,8 @@ function openProfile(first) {
   const before = club() && club().profile.id;
   Clubhouse.open({ title: '👤 Your Clubhouse profile', onClose: async p => {
     const now = p && club() ? p.id : null;
-    if (now !== before) { await cloudPull(); if (started) { started = false; newGame(); } openHelp(true); }
-    else if (!started) openHelp(first);
+    if (now !== before) { await cloudPull(); if (started) { started = false; newGame(); } openStart(); }
+    else if (!started) openStart(); else openHelp(false);
   } });
 }
 
@@ -355,6 +422,8 @@ for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 +
 [LAMPS, LOT_SPOTS, TRUCK_SPOTS, LAUNCH_SPOTS, BIN_SITES].forEach(list => list.forEach(RMp));
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
 { const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
+const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles, east of the County Fair
+ZONES.push({ id: 'maze', x0: 79, y0: 48, x1: 83, y1: 49, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70, y0: 52, x1: 74, y1: 55, label: 'Hay Bale Stack-Off', foot: true });
 { const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
 const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
 let bins = 1;
@@ -389,6 +458,8 @@ function buildMap() {
   { const [lx, ly] = RM(35, 8.5); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dx = (x + .5 - lx) / 10.3, dy = (y + .5 - ly) / 6.2; if (dx * dx + dy * dy < 1) setT(x, y, T.WATER); } }
   fR(34, 11, 35, 14, T.BRIDGE);
   fR(40, 12, 42, 17, T.RAMP);
+  fillT(FAIR_LOT[0], FAIR_LOT[1], FAIR_LOT[2], FAIR_LOT[3], T.DIRT);
+  fillT(MAZE_PATCH[0], MAZE_PATCH[1], MAZE_PATCH[2], MAZE_PATCH[3], T.BUILD);
   // fields
   FIELDS.forEach((f, id) => {
     fillT(f.x0, f.y0, f.x1, f.y1, T.FIELD);
@@ -1023,8 +1094,18 @@ function toast(msg, key, cls) {
 }
 const modal = document.getElementById('modal');
 let modalOpen = false;
-function openModal(html, handlers) {
-  modal.innerHTML = `<div class="card">${html}</div>`; modal.classList.remove('hidden'); modalOpen = true;
+function openModal(html, handlers, opts) {
+  handlers = handlers || {}; opts = opts || {};
+  modal.innerHTML = `<div class="card ${opts.cls || ''}" role="dialog" aria-modal="true"><div class="mb">${html}</div></div>`;
+  const card = modal.firstChild, mb = card.firstChild;
+  if (!opts.plain) {   // title → sticky header with a close button
+    const h1 = mb.querySelector(':scope > h1');
+    if (h1) { const mh = document.createElement('div'); mh.className = 'mh'; mh.appendChild(h1); if (handlers.close) mh.insertAdjacentHTML('beforeend', '<button class="x" data-act="close" aria-label="Close">×</button>'); card.insertBefore(mh, mb); }
+  }
+  const rb = [...mb.children].filter(e => e.classList.contains('row-btns')).pop();   // last button row → sticky footer
+  if (rb && !opts.plain) { rb.className = 'mf'; card.appendChild(rb); }
+  modal.classList.remove('hidden'); modalOpen = true;
+  modal.onclick = e => { if (e.target === modal && handlers.close) handlers.close(); };
   modal.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => { const h = handlers[b.dataset.act]; if (h) h(b.dataset.arg); }));
 }
 function closeModal() { modal.classList.add('hidden'); modalOpen = false; for (const k in keys) keys[k] = false; }
@@ -1923,6 +2004,8 @@ function doZone(z) {
   else if (z.id === 'fair') openFair();
   else if (z.id === 'clay') openClay();
   else if (z.id === 'float') openFloat();
+  else if (z.id === 'maze') openMaze();
+  else if (z.id === 'bales') openBales();
   else if (z.id === 'house') openHome();
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') openBoard();
@@ -2045,49 +2128,415 @@ function openSleep() {
     sleep: () => { const day = today(); gameTime = (h < 6 ? day : day + 1) * 1440 + 360; closeModal(); toast('Good morning! ☀', null, 'good'); saveGame(); }, close: closeModal,
   });
 }
-function openHelp(first) {
-  const hasSave = !!readSave();
-  const C = club(), prof = !first && !C ? '' : C ? `<div class="prof"><canvas id="profCv" width="96" height="96"></canvas><div><b>${C.profile.name.replace(/[<>&]/g, '')}</b><span>${cloudNote === 'offline' ? 'Offline — saving on this device' : 'Cloud saves on'}</span></div><button class="sec" data-act="prof">Avatar &amp; profile</button></div>`
-    : `<div class="prof"><div class="prof-ic">👤</div><div><b>Playing as a guest</b><span>Make a profile to create your avatar and keep your farm on any device.</span></div><button data-act="prof">${window.Clubhouse ? 'Sign in / new profile' : 'Connecting…'}</button></div>`;
-  openModal(`<h1>🌾 Harvest Valley</h1>${prof}
-    <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, float the river on a tube, shoot clays and settle scores at the county fair. Grow into giant tractors and tracked combines from the Farm Shop.</p>
-    ${isTouch ? `<h2>Touch controls</h2>
+function profileRow(first) {
+  const C = club();
+  if (C) return `<div class="prof"><canvas id="profCv" width="96" height="96"></canvas><div><b>${C.profile.name.replace(/[<>&]/g, '')}</b><span>${cloudNote === 'offline' ? 'Offline — saving on this device' : 'Cloud saves on'}</span></div><button class="sec" data-act="prof">Avatar &amp; profile</button></div>`;
+  return `<div class="prof"><div class="prof-ic">👤</div><div><b>Playing as a guest</b><span>Make a profile to create your avatar and keep your farm on any device.</span></div><button data-act="prof">${window.Clubhouse ? 'Sign in / new profile' : 'Connecting…'}</button></div>`;
+}
+function drawProfCv() { const pc = document.getElementById('profCv'), C = club(); if (pc && C) C.drawPortrait(pc, C.profile.avatar); }
+function guideHTML() {
+  const controls = isTouch ? `<h2>Touch controls</h2>
     <div class="grid">
       <span>🕹️ Joystick</span><span>Walk where you push. In a vehicle, push the way you want to go and it steers there — pull back to reverse.</span>
       <span>Big button</span><span>Talk, drive, get out, shop, sell — it changes to whatever you can do right here.</span>
       <span>Small buttons</span><span>Fold / Fish, Hitch, Unload, Seed and Worker appear when they apply.</span>
       <span>Mini-games</span><span>Use the big button to cast, reel, shift or advance chat. Tap chat choices directly.</span>
-      <span>Top bar</span><span>⏪ ⏩ time speed · Map · ☰ this menu. Pinch to zoom.</span>
-    </div><p class="muted">Tip: it plays best with your phone turned sideways.</p>` : ''}
-    <h2 ${isTouch ? 'style="display:none"' : ''}>Controls</h2>
-    <div class="grid" ${isTouch ? 'style="display:none"' : ''}>
+      <span>Top bar</span><span>⏪ ⏩ time speed · Map · ☰ menu. Pinch to zoom.</span>
+    </div><p class="muted">Tip: it plays best with your phone turned sideways.</p>`
+  : `<h2>Controls</h2>
+    <div class="grid">
       <span><kbd>W A S D</kbd> / arrows</span><span>Drive / walk (Shift to jog)</span>
-      <span><kbd>E</kbd></span><span>Talk · enter / exit · shop, sell, bins, deliveries · launch / load a boat</span>
-      <span><kbd>Q</kbd></span><span>Attach / detach implement or trailer (back a semi under a hopper)</span>
-      <span><kbd>F</kbd></span><span>Fold / unfold implement · <b>fish</b> on foot by water or in a boat</span>
+      <span><kbd>E</kbd></span><span>Talk · get in / out · shop, sell, bins, deliveries · launch / load a boat</span>
+      <span><kbd>Q</kbd></span><span>Hitch / unhitch an implement or trailer (back a semi under a hopper)</span>
+      <span><kbd>F</kbd></span><span>Fold / unfold an implement · <b>fish</b> on foot by water or in a boat</span>
       <span><kbd>R</kbd></span><span>Change seed type</span>
       <span><kbd>U</kbd></span><span>Combine: swing out the unloading pipe</span>
       <span><kbd>J</kbd></span><span>Hand your tractor/combine to a hired worker</span>
       <span><kbd>M</kbd></span><span>Valley map</span>
       <span><kbd>[</kbd> <kbd>]</kbd></span><span>Slow down / speed up time</span>
       <span><kbd>Mouse wheel</kbd> / <kbd>+ −</kbd></span><span>Zoom</span>
-      <span><kbd>H</kbd></span><span>This help</span>
-    </div>
+      <span><kbd>H</kbd> / <kbd>Esc</kbd></span><span>Menu</span>
+    </div>`;
+  return `<h2>The farming loop</h2>
+    <p><b>Cultivate → seed → (fertilize) → harvest → store or sell.</b> Crops ripen in a few days and turn gold. Hire workers to run machines while you explore.</p>
+    ${controls}
     <h2>Around the valley</h2>
     <p>🏘️ <b>Town</b> (east): Town Hall contract board, Dot's Diner (sells your fish), Gus's Trucks (semis), the school, church and park.<br>
-    🚜 <b>Neighbours</b>: Hank Miller and Rosa Delgado post work; Big Al Brennan wants to beat you at a tractor pull — he'll flag you down if he sees you.<br>
-    🏡 <b>Home</b>: upgrade your house at the farmhouse door, court Jess (the vet) or Sam (Bloom &amp; Book), get married, raise kids who grow up to help on the farm — and adopt a dog.<br>
+    🚜 <b>Neighbours</b>: Hank Miller and Rosa Delgado post work; Big Al Brennan wants to beat you at a tractor pull.<br>
+    🎪 <b>County Fair</b>: tractor pull, clay shooting — and tube the river from the rental hut by the bridge.<br>
+    🏡 <b>Home</b>: upgrade your house, court Jess (the vet) or Sam (Bloom &amp; Book), raise kids who grow up to help — and adopt a dog.<br>
     🌾 <b>Grain</b>: store it in your roadside bins, sell at the Elevator or Mill, or haul a semi load to the Rail Terminal for +15%.<br>
-    ⚠️ Crashes damage vehicles, unfolded gear is too wide for bridges and gets you fined on roads, and watch out for traffic.</p>
-    <div class="row-btns">${first && hasSave ? '<button data-act="cont">Continue saved farm</button><button class="sec" data-act="new">New farm</button>' : first ? '<button data-act="new">Start farming</button>' : '<button data-act="close">Back to the farm</button><button class="sec" data-act="reset">Reset farm</button>'}</div>`, {
-    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); },
-    new: () => { newGame(); started = true; saveGame(); cloudPush(true); closeModal(); },
-    prof: () => { closeModal(); openProfile(first); },
-    close: closeModal,
-    reset: () => { if (confirm('Start a brand new farm? Your progress will be lost.')) { newGame(); saveGame(); cloudPush(true); closeModal(); } },
-  });
-  const pc = document.getElementById('profCv'); if (pc && C) C.drawPortrait(pc, C.profile.avatar);
+    ⚠️ Crashes damage vehicles, unfolded gear is too wide for bridges and gets you fined on roads, and watch out for traffic.</p>`;
 }
+function openGuide(back) {
+  openModal(`<h1>📖 How to play</h1>${guideHTML()}<div class="row-btns"><button data-act="lesson">Take the lesson</button><button class="sec" data-act="close">${started ? 'Back to the farm' : 'Back'}</button></div>`, {
+    close: () => { closeModal(); if (back) back(); },
+    lesson: () => { closeModal(); if (!started) { if (readSave() && !confirm('The lesson starts a fresh farm. Your saved farm will be replaced — continue?')) { if (back) back(); return; } newGame(); started = true; saveGame(); } startTutorial(); },
+  });
+}
+function openHelp(first) {
+  if (first) return openStart();
+  openModal(`<h1>☰ Menu</h1>${profileRow()}${badgesHTML()}${guideHTML()}
+    <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">Lesson</button><button class="sec" data-act="reset">New farm</button></div>`, {
+    prof: () => { closeModal(); openProfile(false); },
+    close: closeModal,
+    lesson: () => { closeModal(); startTutorial(); },
+    reset: () => { if (confirm('Start a brand new farm? Your progress will be lost.')) { newGame(); saveGame(); cloudPush(true); closeModal(); offerLesson(); } },
+  });
+  drawProfCv();
+}
+function openStart() {
+  const hasSave = !!readSave();
+  openModal(`<div class="hero"><div class="logo">🌾</div><h1>Bushel Bluff</h1><div class="tag">Big fields · good neighbours · your farm</div></div>
+    ${profileRow(true)}
+    <div class="start-btns">${hasSave ? '<button data-act="cont">▶ Continue your farm</button><button class="sec" data-act="new">Start a new farm</button>' : '<button data-act="new">▶ Start farming</button>'}</div>
+    <button class="link" data-act="howto">Controls &amp; how to play</button>`, {
+    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); },
+    new: () => { if (hasSave && !confirm('Start a new farm? This replaces your saved farm.')) return; newGame(); started = true; saveGame(); cloudPush(true); closeModal(); offerLesson(); },
+    prof: () => { closeModal(); openProfile(true); },
+    howto: () => { closeModal(); openGuide(openStart); },
+  }, { cls: 'start', plain: true });
+  drawProfCv();
+}
+function offerLesson() {
+  openModal(`<h1>👋 Welcome to Bushel Bluff!</h1><p>Your farm comes with a tractor, a combine, a cultivator, a seeder and one big field. Want a quick lesson? It takes about two minutes: driving, hitching up, and planting your first crop.</p>
+    <div class="row-btns"><button data-act="yes">Show me how</button><button class="sec" data-act="close">I'll figure it out</button></div>`, {
+    yes: () => { closeModal(); startTutorial(); },
+    close: () => { closeModal(); try { localStorage.setItem('bushelBluff.lesson', 'skipped'); } catch (e) { /* */ } toast('Press ☰ / H any time for the menu and the lesson', null); },
+  });
+}
+
+// =====================================================================
+//  Badges
+// =====================================================================
+let badgeT = 0;
+const BADGES = [
+  ['harvest', '🌾', 'First Harvest', 'Harvest your first grain', () => stats.harvested > 0],
+  ['lesson', '🎓', 'Graduate', 'Finish the farming lesson', () => !!stats.lesson],
+  ['bumper', '🏆', 'Bumper Crop', 'Harvest 250,000 L in total', () => stats.harvested >= 250000],
+  ['earn', '💰', 'Money Maker', 'Earn $100,000', () => stats.earned >= 100000],
+  ['land', '🗺️', 'Landowner', 'Own 3 fields', () => FIELDS.filter(f => f.owned).length >= 3],
+  ['iron', '🦾', 'Big Iron', 'Own a 4WD Titan or Combine X12', () => vehicles.some(v => !v.npc && (v.kind === 'tractor4wd' || v.kind === 'combineMega'))],
+  ['fish', '🎣', 'Angler', 'Catch 10 fish', () => stats.fish >= 10],
+  ['pull', '🚜', 'Pull Champion', 'Win a tractor pull', () => stats.wins >= 1],
+  ['clay', '🎯', 'Sharpshooter', 'Hit 12 clays in one round', () => Object.values(stats.clayBests || {}).some(v => v >= 12)],
+  ['float', '🛟', 'River Rat', 'Float all the way to the takeout', () => (stats.floatDone || 0) >= 1],
+  ['bales', '🧱', 'Stack Master', 'Stack 15 hay bales', () => (stats.baleBest || 0) >= 15],
+  ['maze', '🌽', 'Maze Runner', 'Escape the corn maze', () => (stats.mazeWins || 0) >= 1],
+  ['cobs', '✨', 'Golden Ears', 'Find all 5 golden cobs in the maze', () => !!stats.mazeAll],
+  ['dog', '🐕', 'Best Friend', 'Adopt a dog', () => !!(fam && fam.dog)],
+  ['family', '💍', 'Family Farm', 'Get married', () => !!(fam && fam.spouse)],
+];
+function checkBadges(silent) {
+  stats.badges = stats.badges || {};
+  for (const [id, e, name] of BADGES) {
+    if (stats.badges[id]) continue;
+    let ok = false; try { ok = BADGES.find(b => b[0] === id)[4](); } catch (err) { ok = false; }
+    if (!ok) continue;
+    stats.badges[id] = today() + 1;
+    if (!silent) { toast(`🏅 Badge earned: ${e} ${name}`, null, 'good'); sfxDing(); }
+  }
+}
+function badgesHTML() {
+  const got = stats.badges || {}, n = BADGES.filter(b => got[b[0]]).length;
+  return `<h2>Badges · ${n} of ${BADGES.length}</h2><div class="badges">${BADGES.map(([id, e, name, desc]) => `<div class="badge ${got[id] ? '' : 'off'}"><div class="e">${e}</div><div><b>${name}</b><span>${desc}</span></div></div>`).join('')}</div>`;
+}
+
+// =====================================================================
+//  Weather: rainy days speed up crops
+// =====================================================================
+const weather = { today: false, lv: 0, acc: 0 };
+function updateWeather(dt) {
+  weather.lv += ((weather.today ? 1 : 0) - weather.lv) * Math.min(1, dt * .4);
+  if (weather.lv > .5) {
+    weather.acc += dt * 6 * timeScale;   // game minutes of rain
+    if (weather.acc >= 10) { const k = Math.floor(weather.acc / 10); weather.acc -= k * 10; for (const i of fIdx) if (fState[i] === 2) fPlant[i] -= 5 * k; }
+  }
+}
+const RAIN = Array.from({ length: 260 }, () => [Math.random(), Math.random(), .7 + Math.random() * .6]);
+function drawRain(g, now) {
+  const lv = weather.lv; if (lv < .02 || mini) return;
+  g.fillStyle = `rgba(40,58,78,${.2 * lv})`; g.fillRect(0, 0, VW, VH);
+  g.strokeStyle = `rgba(210,225,255,${.38 * lv})`; g.lineWidth = 1.2; g.beginPath();
+  const t = now / 1000, n = Math.floor(RAIN.length * lv);
+  for (let k = 0; k < n; k++) { const [a, b, sp] = RAIN[k], x = ((a * VW + t * 90 * sp) % (VW + 40)) - 20, y = ((b * VH + t * 820 * sp) % (VH + 40)) - 20; g.moveTo(x, y); g.lineTo(x - 4, y + 15 * sp); }
+  g.stroke();
+}
+
+// =====================================================================
+//  Fairground attractions (world art)
+// =====================================================================
+let cornArt = null;
+function drawAttractions(g, now) {
+  const [x0, y0, x1, y1] = MAZE_PATCH, w = (x1 - x0 + 1) * TS, h = (y1 - y0 + 1) * TS;
+  if (!cornArt) {
+    cornArt = document.createElement('canvas'); cornArt.width = w; cornArt.height = h; const c = cornArt.getContext('2d');
+    c.fillStyle = '#5c8a2e'; c.fillRect(0, 0, w, h);
+    for (let y = 6; y < h; y += 9) for (let x = 4; x < w; x += 8) {   // dense corn rows seen from above
+      const j = hash(x, y) * 3; c.strokeStyle = hash(y, x) < .5 ? '#3f7322' : '#78b046'; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(x + j, y); c.lineTo(x + j - 4, y - 5); c.moveTo(x + j, y); c.lineTo(x + j + 5, y - 3); c.stroke();
+      if (hash(x * 3, y) < .18) { c.fillStyle = '#f0c93d'; c.fillRect(x + j - 1, y - 6, 2.5, 4); }
+    }
+    c.strokeStyle = 'rgba(150,110,60,.55)'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath();   // hint of maze paths
+    c.moveTo(w / 2, h); c.lineTo(w / 2, h * .7); c.lineTo(w * .2, h * .7); c.lineTo(w * .2, h * .3); c.lineTo(w * .6, h * .3); c.lineTo(w * .6, h * .5); c.lineTo(w * .85, h * .5); c.lineTo(w * .85, h * .15);
+    c.stroke();
+    c.strokeStyle = '#2f5a18'; c.lineWidth = 4; c.strokeRect(2, 2, w - 4, h - 4);
+  }
+  g.drawImage(cornArt, x0 * TS, y0 * TS);
+  // entrance arch + scarecrow
+  const ex = 81 * TS, ey = (y1 + 1) * TS;
+  g.fillStyle = '#6b4a2a'; g.fillRect(ex - 44, ey - 40, 6, 40); g.fillRect(ex + 38, ey - 40, 6, 40);
+  g.fillStyle = '#c0392b'; g.beginPath(); g.roundRect(ex - 50, ey - 54, 100, 20, 5); g.fill();
+  g.fillStyle = '#fff3c4'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.fillText('🌽 CORN MAZE', ex, ey - 40);
+  const sx = 88 * TS, sy = 43 * TS + Math.sin(now / 700) * 1.5;
+  g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(sx - 14, sy); g.lineTo(sx + 14, sy); g.stroke();
+  g.fillStyle = '#2f5d9a'; g.fillRect(sx - 6, sy - 3, 12, 12); g.fillStyle = '#e3c16f'; g.beginPath(); g.arc(sx, sy - 7, 6, 0, 7); g.fill();
+  g.fillStyle = '#8a5a2b'; g.beginPath(); g.ellipse(sx, sy - 9, 9, 4, 0, 0, 7); g.fill();
+  // hay bale stacks by the stack-off
+  const bx = 70 * TS, by = 50.6 * TS;
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4 - r; k++) drawBaleTop(g, bx + k * 34 + r * 17, by - r * 6, 32, 20);
+}
+function drawBaleTop(g, x, y, w, h) {
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + 3, y + 4, w, h);
+  g.fillStyle = '#e3c16f'; g.beginPath(); g.roundRect(x, y, w, h, 4); g.fill();
+  g.fillStyle = 'rgba(160,120,40,.45)'; for (let k = 3; k < w - 2; k += 4) g.fillRect(x + k, y + 2, 1, h - 4);
+  g.fillStyle = '#7a5a2a'; g.fillRect(x + w * .28, y, 2, h); g.fillRect(x + w * .68, y, 2, h);
+  g.fillStyle = 'rgba(255,245,200,.5)'; g.fillRect(x + 2, y + 1, w - 4, 2);
+}
+
+// =====================================================================
+//  Mini-game: Hay Bale Stack-Off (one button)
+// =====================================================================
+const BALE_PRIZES = [[25, 900], [18, 400], [12, 180], [8, 70]];
+function openBales() {
+  const best = stats.baleBest || 0;
+  openModal(`<h1>🧱 Hay Bale Stack-Off</h1>
+    <p>The loader swings a bale back and forth over your stack. ${isTouch ? 'Tap <b>Drop</b>' : 'Press <kbd>Space</kbd> (or click)'} to drop it. Whatever hangs over the edge falls off — so your bales get smaller. Land one <b>perfectly</b> and it grows back a little. Every bale swings faster!</p>
+    <table>${BALE_PRIZES.map(([n, p]) => row(`${n}+ bales`, '', fmt(p), '')).join('')}</table>
+    <p class="muted">${best ? `Your best: ${best} bales. ` : ''}Entry $15.</p>
+    <div class="row-btns"><button data-act="go" ${money < 15 ? 'disabled' : ''}>Play · $15</button><button class="sec" data-act="close">Maybe later</button></div>`,
+    { go: () => { if (money < 15) return; money -= 15; closeModal(); mini = startBales(); }, close: closeModal });
+}
+function startBales() {
+  const W = 560, H = 400, BH = 26, BASE = 190;
+  const m = { big: true, st: 'ready', stack: [{ x: -BASE / 2, w: BASE }], cur: null, falls: [], cam: 0, t: 0, msg: '', msgT: 0, prize: 0, size: [620, 520] };
+  const spawn = () => { const top = m.stack[m.stack.length - 1], n = m.stack.length; m.cur = { x: Math.random() < .5 ? -W / 2 : W / 2 - top.w, w: top.w, dir: Math.random() < .5 ? 1 : -1, sp: 150 + n * 11 }; };
+  const say = s => { m.msg = s; m.msgT = 1.2; };
+  const finish = () => {
+    m.st = 'done'; const n = m.stack.length - 1; stats.baleBest = Math.max(stats.baleBest || 0, n);
+    const pr = BALE_PRIZES.find(([k]) => n >= k); m.prize = pr ? pr[1] : 0; money += m.prize; stats.earned += m.prize; saveGame();
+    say(''); m.result = m.prize ? `${n} bales high — you win ${fmt(m.prize)}!` : `${n} bales. Stack 8 or more to win a prize.`;
+    if (m.prize) sfxAlert(); else noiseBurst(.3, .25, 'lowpass', 300);
+  };
+  const drop = () => {
+    if (m.st === 'ready') { m.st = 'run'; spawn(); return; }
+    if (m.st === 'done') { mini = null; return; }
+    const c = m.cur, top = m.stack[m.stack.length - 1], lvl = m.stack.length;
+    const a = Math.max(c.x, top.x), b = Math.min(c.x + c.w, top.x + top.w), ov = b - a;
+    if (ov <= 2) { m.falls.push({ x: c.x, w: c.w, y: -(lvl + 1) * BH, vy: 0, r: 0, vr: c.x < top.x ? -2 : 2 }); m.cur = null; finish(); return; }
+    if (Math.abs(c.x - top.x) < 5) { m.stack.push({ x: top.x, w: Math.min(BASE, top.w + 8) }); say('PERFECT!'); blip(1040, .08, .06); }
+    else {
+      if (c.x < a) m.falls.push({ x: c.x, w: a - c.x, y: -(lvl + 1) * BH, vy: 0, r: 0, vr: -3 });
+      if (c.x + c.w > b) m.falls.push({ x: b, w: c.x + c.w - b, y: -(lvl + 1) * BH, vy: 0, r: 0, vr: 3 });
+      m.stack.push({ x: a, w: ov }); say(ov > top.w * .85 ? pickOne(['Nice!', 'Good drop!', 'Solid!']) : 'Careful…');
+      noiseBurst(.1, .25, 'lowpass', 500);
+    }
+    spawn();
+  };
+  m.key = c => { if (c === 'Space' || c === 'Enter') drop(); };
+  m.click = () => drop();
+  m.label = () => m.st === 'ready' ? 'Start' : m.st === 'run' ? 'Drop!' : 'Done';
+  m.exit = () => { if (m.st === 'run') return; mini = null; };
+  m.update = dt => {
+    m.t += dt; m.msgT = Math.max(0, m.msgT - dt);
+    const c = m.cur; if (m.st === 'run' && c) { c.x += c.dir * c.sp * dt; if (c.x < -W / 2) { c.x = -W / 2; c.dir = 1; } if (c.x + c.w > W / 2) { c.x = W / 2 - c.w; c.dir = -1; } }
+    const want = Math.max(0, (m.stack.length + 2) * BH - (H - 120)); m.cam += (want - m.cam) * Math.min(1, dt * 4);
+    for (const f of m.falls) { f.vy += 900 * dt; f.y += f.vy * dt; f.r += f.vr * dt; }
+    m.falls = m.falls.filter(f => f.y < 400);
+  };
+  m.draw = g => {
+    const p = panel(g, 600, 500, `🧱 Hay Bale Stack-Off — ${m.stack.length - 1} bale${m.stack.length === 2 ? '' : 's'}`);
+    const sx = p.x + 20, sy = p.y + 56, cx = sx + W / 2, gy = sy + H - 34 + m.cam;
+    g.save(); g.beginPath(); g.roundRect(sx, sy, W, H, 10); g.clip();
+    const sky = g.createLinearGradient(0, sy, 0, sy + H); sky.addColorStop(0, '#7fc4e8'); sky.addColorStop(1, '#d9f0f6'); g.fillStyle = sky; g.fillRect(sx, sy, W, H);
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 4; k++) { const x = sx + ((k * 170 + m.t * 12) % (W + 120)) - 60, y = sy + 40 + k * 60 + m.cam * .3; g.beginPath(); g.ellipse(x, y, 40, 12, 0, 0, 7); g.ellipse(x + 26, y - 6, 26, 12, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#7fae45'; g.fillRect(sx, gy, W, 400); g.fillStyle = '#6a9a38'; g.fillRect(sx, gy, W, 6);
+    const bale = (x, y, w, rot) => { g.save(); g.translate(cx + x + w / 2, y + BH / 2); g.rotate(rot || 0); drawBaleSide(g, -w / 2, -BH / 2, w, BH); g.restore(); };
+    g.fillStyle = '#8a6a43'; g.fillRect(cx + m.stack[0].x - 6, gy - BH, m.stack[0].w + 12, BH);   // pallet
+    g.fillStyle = '#6b4a2a'; for (let k = 0; k < 5; k++) g.fillRect(cx + m.stack[0].x - 6 + k * (m.stack[0].w + 6) / 4, gy - BH, 6, BH);
+    for (let i = 1; i < m.stack.length; i++) bale(m.stack[i].x, gy - (i + 1) * BH, m.stack[i].w);
+    for (const f of m.falls) bale(f.x, gy + f.y, f.w, f.r);
+    if (m.st === 'run' && m.cur) {
+      const y = gy - (m.stack.length + 1) * BH - 46;
+      g.strokeStyle = '#444'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + m.cur.x + m.cur.w / 2, sy); g.lineTo(cx + m.cur.x + m.cur.w / 2, y); g.stroke();
+      g.fillStyle = '#c0392b'; g.fillRect(cx + m.cur.x + m.cur.w / 2 - 14, y - 6, 28, 6);
+      bale(m.cur.x, y, m.cur.w);
+    }
+    g.restore();
+    if (m.msgT > 0 && m.msg) txt(g, m.msg, p.x + p.w / 2, sy + 70, 30, m.msg === 'PERFECT!' ? '#ffe27a' : '#fff', 'center');
+    if (m.st === 'ready') txt(g, isTouch ? 'Tap Start — then Drop! when the bale is over the stack' : 'Press Space to start — then Space to drop', p.x + p.w / 2, sy + H / 2, 17, '#1e2a22', 'center');
+    if (m.st === 'done') { g.fillStyle = 'rgba(20,28,20,.85)'; g.beginPath(); g.roundRect(p.x + 60, sy + H / 2 - 50, p.w - 120, 100, 14); g.fill(); txt(g, m.result, p.x + p.w / 2, sy + H / 2 - 8, 20, '#ffe27a', 'center'); txt(g, isTouch ? 'Tap Done' : 'Space to finish', p.x + p.w / 2, sy + H / 2 + 24, 14, '#cfc7a8', 'center'); }
+  };
+  return m;
+}
+function drawBaleSide(g, x, y, w, h) {
+  g.fillStyle = '#e8c66a'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill();
+  g.strokeStyle = 'rgba(150,110,40,.45)'; g.lineWidth = 1; g.beginPath(); for (let k = 4; k < w - 2; k += 5) { g.moveTo(x + k, y + 3); g.lineTo(x + k - 2, y + h - 3); } g.stroke();
+  g.fillStyle = '#7a5a2a'; if (w > 30) { g.fillRect(x + w * .25, y, 2.5, h); g.fillRect(x + w * .72, y, 2.5, h); }
+  g.fillStyle = 'rgba(255,248,210,.6)'; g.fillRect(x + 3, y + 2, w - 6, 3);
+  g.strokeStyle = 'rgba(110,80,30,.6)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, w, h, 5); g.stroke();
+}
+
+// =====================================================================
+//  Mini-game: Corn Maze (walk with WASD / joystick, find golden cobs and the exit)
+// =====================================================================
+function openMaze() {
+  const best = stats.mazeBest;
+  openModal(`<h1>🌽 Corn Maze</h1>
+    <p>The corn is taller than you — you can only see a little way ahead! Find the <b>scarecrow at the exit</b>, and grab the <b>5 golden cobs</b> hidden in the maze on the way. A new maze every time.</p>
+    <div class="grid"><span>Golden cob</span><span>$30 each</span><span>Escape</span><span>$60 + speed bonus up to $120</span><span>All 5 cobs</span><span>+$100 bonus</span></div>
+    <p class="muted">${best ? `Your fastest escape: ${best.toFixed(1)} s. ` : ''}Ticket $10.</p>
+    <div class="row-btns"><button data-act="go" ${money < 10 ? 'disabled' : ''}>Enter the maze · $10</button><button class="sec" data-act="close">Maybe later</button></div>`,
+    { go: () => { if (money < 10) return; money -= 10; closeModal(); mini = startMaze(); }, close: closeModal });
+}
+function startMaze() {
+  const CW = 13, CHh = 9, GW = CW * 2 + 1, GH = CHh * 2 + 1, Z = 22, W = GW * Z, H = GH * Z;
+  const wall = new Uint8Array(GW * GH).fill(1), at = (x, y) => x < 0 || y < 0 || x >= GW || y >= GH ? 1 : wall[y * GW + x];
+  const open = (x, y) => { wall[y * GW + x] = 0; };
+  const seen = new Uint8Array(CW * CHh), st = [[0, 0]]; seen[0] = 1; open(1, 1);
+  while (st.length) {
+    const [cx, cy] = st[st.length - 1];
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < CW && y < CHh && !seen[y * CW + x]);
+    if (!nb.length) { st.pop(); continue; }
+    const [nx, ny, dx, dy] = nb[Math.floor(Math.random() * nb.length)];
+    seen[ny * CW + nx] = 1; open(cx * 2 + 1 + dx, cy * 2 + 1 + dy); open(nx * 2 + 1, ny * 2 + 1); st.push([nx, ny]);
+  }
+  for (let k = 0; k < 10; k++) { const x = 2 + Math.floor(Math.random() * (GW - 4)), y = 2 + Math.floor(Math.random() * (GH - 4)); if ((x + y) % 2 === 1 && at(x, y)) open(x, y); }   // a few loops
+  wall[(GH - 2) * GW + GW - 1] = 0;   // exit on the right edge
+  const cells = []; for (let y = 1; y < GH; y += 2) for (let x = 1; x < GW; x += 2) if (x + y > 8) cells.push([x, y]);
+  const cobs = []; while (cobs.length < 5 && cells.length) { const [x, y] = cells.splice(Math.floor(Math.random() * cells.length), 1)[0]; if (!(x === GW - 2 && y === GH - 2)) cobs.push({ x: (x + .5) * Z, y: (y + .5) * Z, got: false }); }
+  const m = { big: true, st: 'ready', stick: true, px: 1.5 * Z, py: 1.5 * Z, a: 0, t: 0, time: 0, got: 0, prize: 0, msg: '', msgT: 0, size: [W + 60, H + 120] };
+  const solid = (x, y) => at(Math.floor(x / Z), Math.floor(y / Z));
+  const hits = (x, y) => { const r = 6; return solid(x - r, y - r) || solid(x + r, y - r) || solid(x - r, y + r) || solid(x + r, y + r); };
+  const finish = () => {
+    m.st = 'done'; const all = m.got === 5, speed = Math.max(0, Math.round(120 - m.time * 1.5));
+    m.prize = m.got * 30 + 60 + speed + (all ? 100 : 0); money += m.prize; stats.earned += m.prize;
+    stats.mazeWins = (stats.mazeWins || 0) + 1; if (all) stats.mazeAll = true; stats.mazeBest = Math.min(stats.mazeBest || 1e9, m.time); saveGame();
+    m.result = `Out in ${m.time.toFixed(1)} s with ${m.got} cob${m.got === 1 ? '' : 's'} — you win ${fmt(m.prize)}!${all ? ' ALL FIVE!' : ''}`; sfxAlert();
+  };
+  m.key = c => { if (c === 'Space' || c === 'Enter') { if (m.st === 'ready') m.st = 'run'; else if (m.st === 'done') mini = null; } };
+  m.click = () => { if (m.st === 'ready') m.st = 'run'; else if (m.st === 'done') mini = null; };
+  m.label = () => m.st === 'ready' ? 'Start' : m.st === 'run' ? '🌽' : 'Done';
+  m.exit = () => { mini = null; };
+  m.update = dt => {
+    m.t += dt; m.msgT = Math.max(0, m.msgT - dt);
+    if (m.st !== 'run') return;
+    m.time += dt;
+    let dx = 0, dy = 0;
+    if (touchVec) { dx = touchVec.x; dy = touchVec.y; }
+    else { if (keys.KeyA || keys.ArrowLeft) dx--; if (keys.KeyD || keys.ArrowRight) dx++; if (keys.KeyW || keys.ArrowUp) dy--; if (keys.KeyS || keys.ArrowDown) dy++; }
+    const L = Math.hypot(dx, dy); if (L > 0) {
+      const sp = 120 * Math.min(1, L) / L; m.a = Math.atan2(dy, dx);
+      const nx = m.px + dx * sp * dt; if (!hits(nx, m.py)) m.px = nx;
+      const ny = m.py + dy * sp * dt; if (!hits(m.px, ny)) m.py = ny;
+    }
+    for (const c of m.cobs) if (!c.got && Math.hypot(c.x - m.px, c.y - m.py) < 14) { c.got = true; m.got++; m.msg = `Golden cob! ${m.got} / 5`; m.msgT = 1.3; blip(1180, .08, .06); }
+    if (m.px > W - Z * .6) finish();
+  };
+  m.cobs = cobs; m.at = at; m.Z = Z; m.GW = GW; m.GH = GH;
+  m.draw = g => {
+    const p = panel(g, W + 40, H + 100, `🌽 Corn Maze — ${m.got}/5 cobs · ${m.time.toFixed(1)} s`);
+    const sx = p.x + 20, sy = p.y + 56;
+    g.save(); g.beginPath(); g.rect(sx, sy, W, H); g.clip(); g.translate(sx, sy);
+    g.fillStyle = '#a77d4c'; g.fillRect(0, 0, W, H);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      if (!at(x, y)) { if (hash(x * 5, y * 7) < .3) { g.fillStyle = 'rgba(90,60,30,.25)'; g.fillRect(x * Z + hash(x, y) * 16, y * Z + hash(y, x) * 16, 4, 3); } continue; }
+      g.fillStyle = '#4f8a2a'; g.fillRect(x * Z, y * Z, Z, Z);
+      for (let k = 0; k < 4; k++) { const ox = x * Z + 3 + (k % 2) * 10 + hash(x + k, y) * 4, oy = y * Z + 4 + (k >> 1) * 10 + hash(x, y + k) * 4; g.strokeStyle = k % 2 ? '#79b847' : '#356e1c'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox - 5, oy - 4); g.moveTo(ox, oy); g.lineTo(ox + 5, oy - 2); g.stroke(); }
+    }
+    const ex = (GW - 1) * Z, ey = (GH - 2) * Z;   // scarecrow at the exit
+    g.fillStyle = '#c0392b'; g.fillRect(ex + 4, ey + 2, 3, 18); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(ex + 7, ey + 2); g.lineTo(ex + 18, ey + 6); g.lineTo(ex + 7, ey + 10); g.fill();
+    for (const c of m.cobs) if (!c.got) { const b = Math.sin(m.t * 4 + c.x) * 1.5; g.fillStyle = 'rgba(255,230,90,.35)'; g.beginPath(); g.arc(c.x, c.y + b, 10, 0, 7); g.fill(); g.fillStyle = '#f5c518'; g.beginPath(); g.ellipse(c.x, c.y + b, 4, 7, .4, 0, 7); g.fill(); g.fillStyle = '#5fae3c'; g.beginPath(); g.ellipse(c.x - 3, c.y + 4 + b, 2.5, 5, -.5, 0, 7); g.fill(); }
+    drawPerson(g, m.px, m.py, m.a, playerLook());
+    // fog: you only see a little way through the corn
+    const R = 105; const fog = g.createRadialGradient(m.px, m.py, R * .5, m.px, m.py, R);
+    fog.addColorStop(0, 'rgba(18,30,14,0)'); fog.addColorStop(1, 'rgba(18,30,14,.93)');
+    g.fillStyle = 'rgba(18,30,14,.93)'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(m.px + R, m.py); g.arc(m.px, m.py, R, 0, Math.PI * 2, true); g.fill();
+    g.fillStyle = fog; g.beginPath(); g.arc(m.px, m.py, R, 0, 7); g.fill();
+    for (const c of m.cobs) if (!c.got) { g.fillStyle = `rgba(255,220,80,${.35 + Math.sin(m.t * 3 + c.y) * .15})`; g.beginPath(); g.arc(c.x, c.y, 5, 0, 7); g.fill(); }   // cobs glint through the corn
+    g.fillStyle = 'rgba(255,90,60,.8)'; g.beginPath(); g.arc(ex + 10, ey + 11, 6 + Math.sin(m.t * 4) * 1.5, 0, 7); g.fill();   // exit beacon
+    g.restore();
+    txt(g, isTouch ? 'Joystick to walk · find the scarecrow (bottom-right)' : 'WASD / arrows to walk · find the scarecrow (bottom-right) · Esc to give up', p.x + p.w / 2, p.y + p.h - 16, 13, '#cfc7a8', 'center');
+    if (m.msgT > 0) txt(g, m.msg, p.x + p.w / 2, sy + 34, 22, '#ffe27a', 'center');
+    if (m.st === 'ready') { g.fillStyle = 'rgba(20,28,20,.85)'; g.beginPath(); g.roundRect(p.x + 60, sy + H / 2 - 44, p.w - 120, 88, 14); g.fill(); txt(g, 'Ready? The clock starts when you do.', p.x + p.w / 2, sy + H / 2 - 6, 19, '#ffe27a', 'center'); txt(g, isTouch ? 'Tap Start' : 'Press Space', p.x + p.w / 2, sy + H / 2 + 22, 14, '#cfc7a8', 'center'); }
+    if (m.st === 'done') { g.fillStyle = 'rgba(20,28,20,.88)'; g.beginPath(); g.roundRect(p.x + 40, sy + H / 2 - 50, p.w - 80, 100, 14); g.fill(); txt(g, m.result, p.x + p.w / 2, sy + H / 2 - 8, 18, '#ffe27a', 'center'); txt(g, isTouch ? 'Tap Done' : 'Space to finish', p.x + p.w / 2, sy + H / 2 + 24, 14, '#cfc7a8', 'center'); }
+  };
+  return m;
+}
+
+// =====================================================================
+//  Lesson: a coach card walks new players through their first crop
+// =====================================================================
+let tut = null;
+const myV = kind => vehicles.find(v => v.kind === kind && !v.npc);
+const myI = type => impls.find(i => i.type === type && !i.npc);
+const fieldCount = (f, st) => { let n = 0; for (const i of fIdx) if (fieldId[i] === f && fState[i] === st) n++; return n; };
+function tutKeys() {
+  return isTouch
+    ? { move: 'Push the <b>joystick</b>', use: 'tap the big <b>Use</b> button', hitch: 'tap <b>Hitch</b>', fold: 'tap <b>Unfold</b>', folds: 'tap <b>Fold</b>', back: 'pull the joystick back', seed: '<b>Seed</b> button' }
+    : { move: 'Walk with <kbd>W A S D</kbd>', use: 'press <kbd>E</kbd>', hitch: 'press <kbd>Q</kbd>', fold: 'press <kbd>F</kbd>', folds: 'press <kbd>F</kbd>', back: 'hold <kbd>S</kbd>', seed: '<kbd>R</kbd> key' };
+}
+const TUT = [
+  { t: 'Find your tractor', d: k => `${k.move} over to your green tractor in the farmyard — follow the bouncing arrow.`, at: () => myV('tractor'), done: () => driving === myV('tractor') || dist(player, myV('tractor')) < 70 },
+  { t: 'Climb aboard', d: k => `Stand next to the tractor and ${k.use} to get in.`, at: () => myV('tractor'), done: () => driving === myV('tractor') },
+  { t: 'Hitch the cultivator', d: k => `Drive so the <b>back</b> of the tractor is right at the cultivator (${k.back} to reverse), then ${k.hitch}.`, at: () => myI('cultivator'), done: () => myI('cultivator').attached === myV('tractor') },
+  { t: 'Unfold it', d: k => `Folded gear is for roads. In the field you work it open — ${k.fold} now.`, done: () => !myI('cultivator').folded, skipIf: () => !myI('cultivator').def.fold },
+  { t: 'Drive to Field 1', d: () => 'Head south across the road into <b>Field 1</b>. The stubble on the near half is ready to work.', at: () => { const F = FIELDS[0]; return { x: (F.x0 + F.x1 + 1) / 2 * TS, y: (F.y0 + (F.y1 - F.y0) * .72) * TS }; }, done: () => fieldAt(myV('tractor').x, myV('tractor').y) === 0 },
+  { t: 'Cultivate the stubble', d: () => 'Drive back and forth over the pale stubble — the cultivator turns it into brown soil. Overlap your passes a little.', goal: 80, count: () => fieldCount(0, 1) },
+  { t: 'Swap to the seeder', d: k => `Nice! Now ${k.folds} to fold up, drive back to the yard, ${k.hitch} to unhitch, then back up to the <b>seeder</b> and ${k.hitch} again.`, at: () => myI('seeder'), done: () => myI('seeder').attached === myV('tractor') },
+  { t: 'Plant wheat', d: k => `Back in Field 1, unfold and drive over the brown soil to plant it. (The ${k.seed} switches between wheat, corn and canola.)`, at: () => { const F = FIELDS[0]; return { x: (F.x0 + F.x1 + 1) / 2 * TS, y: (F.y0 + (F.y1 - F.y0) * .72) * TS }; }, goal: 60, count: () => fieldCount(0, 2) },
+  { t: 'Harvest the gold wheat', d: k => `The top half of Field 1 is already ripe. Get out (${k.use}), climb into the <b>combine</b> and drive over the gold wheat to harvest it.`, at: () => myV('combine'), goal: 1500, count: () => stats.harvested },
+  { t: 'You’re a farmer! 🎉', d: () => 'Store grain in your bins, or drive to the Elevator and sell it. Talk to everyone in town for jobs, buy bigger machines at the Farm Shop, and visit the County Fair. The ☰ menu has everything else.', final: true },
+];
+function startTutorial() {
+  if (!myV('tractor') || !myI('cultivator') || !myI('seeder') || !myV('combine')) { toast('The lesson needs the starter tractor, combine, cultivator and seeder', null, 'bad'); return; }
+  tut = { i: 0, base: 0 }; tutEnter(); document.body.classList.add('coaching');
+}
+function tutEnter() { const s = TUT[tut.i]; tut.base = s.count ? s.count() : 0; if (s.skipIf && s.skipIf()) return tutNext(); tutRender(); }
+function tutNext() { tut.i++; if (tut.i >= TUT.length) return endTutorial(true); sfxDing(); tutEnter(); }
+function endTutorial(finished) {
+  tut = null; coach.classList.add('hidden'); document.body.classList.remove('coaching');
+  try { localStorage.setItem('bushelBluff.lesson', finished ? 'done' : 'skipped'); } catch (e) { /* */ }
+  if (finished) { stats.lesson = true; money += 500; toast('🎓 Lesson complete — here’s $500 to get you going!', null, 'good'); }
+}
+const coach = document.getElementById('coach');
+function tutRender() {
+  const s = TUT[tut.i], k = tutKeys(), p = s.goal ? Math.min(1, ((s.count() - tut.base) / s.goal)) : null;
+  coach.innerHTML = `<div class="st">Lesson · step ${tut.i + 1} of ${TUT.length}</div><b class="t">${s.t}</b><p>${s.d(k)}</p>
+    ${p !== null ? `<div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>` : ''}
+    ${s.final ? '<button class="go" data-tut="done">Start farming</button>' : '<button class="link skip" data-tut="skip">Skip lesson</button>'}`;
+  coach.classList.remove('hidden');
+  coach.querySelectorAll('[data-tut]').forEach(b => b.onclick = () => endTutorial(b.dataset.tut === 'done'));
+}
+function updateTutorial() {
+  if (!tut) return;
+  coach.style.top = isTouch && innerWidth <= 640 ? Math.round(document.getElementById('hud').getBoundingClientRect().bottom + 8) + 'px' : '';
+  const s = TUT[tut.i];
+  if (s.final) return;
+  if (s.goal) { const bar = coach.querySelector('.bar i'), n = s.count() - tut.base; if (bar) bar.style.width = Math.min(100, n / s.goal * 100) + '%'; if (n >= s.goal) tutNext(); }
+  else if (s.done && s.done()) tutNext();
+}
+function drawTutMarker(g, now) {
+  if (!tut) return;
+  const s = TUT[tut.i]; if (!s.at || (s.done && s.done())) return;
+  const t = s.at(); if (!t) return;
+  const y = t.y - 34 - Math.abs(Math.sin(now / 260)) * 12;
+  g.save(); g.translate(t.x, y);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 34 + (y - t.y + 34) * -.0, 10, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#ffe27a'; g.strokeStyle = '#3b2a10'; g.lineWidth = 3; g.beginPath(); g.moveTo(-12, -16); g.lineTo(12, -16); g.lineTo(12, 0); g.lineTo(20, 0); g.lineTo(0, 18); g.lineTo(-20, 0); g.lineTo(-12, 0); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+}
+function sfxDing() { const a = audio(); if (!a) return; const o = a.createOscillator(), v = a.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880, a.currentTime); o.frequency.setValueAtTime(1320, a.currentTime + .09); v.gain.setValueAtTime(.12, a.currentTime); v.gain.exponentialRampToValueAtTime(.001, a.currentTime + .35); o.connect(v); v.connect(a.destination); o.start(); o.stop(a.currentTime + .36); }
 
 // =====================================================================
 //  Dialogue (RPG-style talk box)
@@ -2134,7 +2583,7 @@ function scriptFor(n) {
                   { t: 'Not today', f: () => ({ lines: ['Figured. Run along back to your little hobby farm.'] }) }] };
       return { lines: ['...You again. Fine. You\'re alright, for a small-timer.', 'I\'ve got more land than I can work. You want jobs, I\'ve got jobs.'],
         choices: [{ t: 'Show me the work', f: () => contractChoices('al') }, { t: `Rematch? (${fmt(AL_RIVAL.fee)})`, f: () => { if (money < AL_RIVAL.fee) return { lines: ['Bring money.'] }; money -= AL_RIVAL.fee; mini = startPull(AL_RIVAL, pullDone(AL_RIVAL)); return null; } }, bye] };
-    case 'mayor': return { lines: [greet(n), 'Linda Park, mayor of Harvest Valley. Pleased to have a new farm in town!', stats.earned > 100000 ? 'Your farm is the talk of the valley — Farmer of the Month, I\'d say!' : 'The contract board inside has work from the neighbours.'],
+    case 'mayor': return { lines: [greet(n), 'Linda Park, mayor of Bushel Bluff. Pleased to have a new farm in town!', stats.earned > 100000 ? 'Your farm is the talk of the valley — Farmer of the Month, I\'d say!' : 'The contract board inside has work from the neighbours.'],
       choices: [{ t: 'Open the contract board', f: () => { openBoard(); return null; } }, { t: 'What\'s new in town?', f: () => ({ lines: [pickOne(['The school\'s raising money for a new greenhouse.', 'Dot\'s fish fry is Friday — she\'s buying every fish she can get.', 'Gus got a new Heavy Hauler on the lot. Fastest rig in the county.', 'Big Al\'s been bragging about his tractor pull record again.'])] }) }, bye] };
     case 'teacher':
       if (s.quest === 0) return { lines: ['Oh, hello! I\'m Ms. Okafor — I teach the kids here.', 'Our class aquarium is empty. The kids are dying to see a real Pike.', 'Could you catch one for us? They live in the deep water of the lake.'],
@@ -2703,6 +3152,7 @@ function startFloat(level) {
   const finish = ok => {
     m.st = 'done'; m.ok = ok;
     m.prize = m.coins * 5 + (ok ? LV.bonus : 0); money += m.prize; stats.earned += m.prize;
+    if (ok) stats.floatDone = (stats.floatDone || 0) + 1;
     stats.floatBest = stats.floatBest || {}; stats.floatBest[level] = Math.max(stats.floatBest[level] || 0, m.prize); saveGame();
     m.msg = ok ? `You made it to the takeout! ${m.coins} coins + ${fmt(LV.bonus)} bonus = ${fmt(m.prize)}` : `Wiped out after ${Math.round(m.d / 10)} m. ${m.coins} coins = ${fmt(m.prize)}`;
     if (ok) sfxAlert(); else sfxSplash(1.5);
@@ -2850,7 +3300,7 @@ function drawBigMap(g) {
   const p = driving || player, t = performance.now() / 300;
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + p.x / TS * s, y + p.y / TS * s, 5 + Math.sin(t) * 1.5, 0, 7); g.fill();
   g.strokeStyle = '#e74c3c'; g.lineWidth = 2; g.stroke();
-  txt(g, 'Harvest Valley · ★ = your contracts · M to close', VW / 2, y - 12, 14, '#f4ecd0');
+  txt(g, 'Bushel Bluff · ★ = your contracts · M to close', VW / 2, y - 12, 14, '#f4ecd0');
 }
 
 // ---------- input ----------
@@ -2991,6 +3441,8 @@ function onNewDay(day) {
   genOffers();
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day);
+  weather.today = day > 0 && Math.random() < .28;
+  if (weather.today) toast('🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
   saveGame();
 }
 function darkness() {
@@ -3029,7 +3481,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3096,6 +3548,7 @@ function loadGame() {
   if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
+  weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
 }
@@ -3114,6 +3567,7 @@ function update(dt) {
     if ((v.wrecked || v.damage > 55) && Math.random() < dt * (v.wrecked ? 10 : 3)) emit(v.x, v.y, 'rgba(70,70,70,.6)', 1, 10, 1.6, 10, 4, -22);
   }
   farmBrains(dt);
+  updateWeather(dt);
   updateNPCs(dt);
   updateDog(dt);
   updateTraffic(dt);
@@ -3479,6 +3933,7 @@ function render(now) {
     g.globalAlpha = 1;
   }
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
+  if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   if (onScreen(...HP(10, 24), 500)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -3503,6 +3958,7 @@ function render(now) {
   for (const n of npcs) if (onScreen(n.x, n.y, 60)) drawPerson(g, n.x, n.y, n.face, n);
   drawDog(g);
   if (!driving) drawPlayer(g);
+  drawTutMarker(g, now);
   // drifting cloud shadows
   for (let k = 0; k < 9; k++) {
     const span = MW * TS + 2400, cx = ((hash(k, 3) * span + now * .018 * (1 + hash(k, 5) * .5)) % span) - 1200, cy = hash(k, 9) * MH * TS;
@@ -3554,6 +4010,7 @@ function render(now) {
     if (gold > 0) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(255,150,60,${Math.min(.5, gold * .45)})`; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'source-over'; }
     if (!vignette || vignette.w !== VW || vignette.h !== VH) { const R = Math.hypot(VW, VH) / 2; vignette = { w: VW, h: VH, gr: g.createRadialGradient(VW / 2, VH / 2, R * .55, VW / 2, VH / 2, R) }; vignette.gr.addColorStop(0, 'rgba(0,0,0,0)'); vignette.gr.addColorStop(1, 'rgba(0,0,0,.32)'); }
     g.fillStyle = vignette.gr; g.fillRect(0, 0, VW, VH);
+    drawRain(g, now);
   }
   if (mini) {   // shrink mini-game screens to fit small phones
     const [mw, mh] = mini.size || [0, 0];
@@ -3576,7 +4033,7 @@ function stateDesc(i) {
 const nearWater = p => nearestWaterDir(p.x, p.y, 2) !== null;
 function updateHUD() {
   const day = today() + 1, dk = darkness();
-  let h = `<div class="big">${fmt(money)}</div><div>Day ${day} · ${clockStr()} ${dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${timeLabel(timeScale)}</span></div><div class="sep"></div>`;
+  let h = `<div class="big">${fmt(money)}</div><div>Day ${day} · ${clockStr()} ${weather.today ? '🌧' : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${timeLabel(timeScale)}</span></div><div class="sep"></div>`;
   const v = driving;
   if (v) {
     h += `<div><b>${v.name}</b> · ${Math.abs(v.speed / KMH).toFixed(0)} km/h ${v.speed < -1 ? '(reverse)' : ''}</div>`;
@@ -3643,7 +4100,7 @@ function updateHUD() {
     document.getElementById('topbtns').style.display = mini ? 'none' : 'flex';
     updateTouchUI();
   } else {
-    const big = !!(mini && (mini.clay || mini.you || mini.float));   // full-panel minis: clear the minimap and hints off the panel
+    const big = !!(mini && (mini.clay || mini.you || mini.float || mini.big));   // full-panel minis: clear the minimap and hints off the panel
     document.getElementById('mmwrap').style.display = big || bigMap ? 'none' : ''; hintEl.style.display = big ? 'none' : '';
     hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
   }
@@ -3675,7 +4132,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); }
+  hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
   requestAnimationFrame(frame);
 }
