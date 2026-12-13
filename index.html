@@ -19,7 +19,13 @@
   #hud .jobs { color: #ffe27a; font-weight: 700; cursor: pointer; pointer-events: auto; padding: 2px 0; } #hud .jobs:hover { color: #fff3b0; }
   .job { background: rgba(255,255,255,.05); border: 1px solid rgba(232,212,138,.3); border-radius: 12px; padding: 10px 14px; margin: 8px 0; line-height: 1.5; }
   .job.fav { border-color: rgba(255,182,193,.5); background: rgba(255,182,193,.08); } .job .jt { font-weight: 800; font-size: 15px; } .job .row-btns { margin-top: 6px; }
+  .phone { margin: -4px; } .phead { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-weight: 800; font-size: 18px; color: #ffe27a; padding-bottom: 8px; border-bottom: 1px solid rgba(232,212,138,.3); } .phead span:last-child { font-size: 13px; font-weight: 600; color: #d8cfae; }
+  .prow { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.06); line-height: 1.35; } .prow .pe { font-size: 20px; width: 28px; text-align: center; flex: none; } .prow > div { flex: 1; }
+  .prow.todo.done > div { text-decoration: line-through; opacity: .55; } .prow .tick { background: none; border: none; font-size: 20px; padding: 0 4px; cursor: pointer; } .prow .del { padding: 2px 9px; font-size: 12px; }
+  .pweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; } .pday { background: rgba(255,255,255,.05); border-radius: 8px; padding: 6px 2px; text-align: center; min-height: 64px; display: flex; flex-direction: column; gap: 1px; } .pday small { font-size: 10px; opacity: .6; } .pday span { font-size: 15px; } .pday.now { background: rgba(157,240,157,.18); outline: 2px solid #9df09d; } .pday.past { opacity: .45; }
+  .padd { display: flex; gap: 8px; margin: 10px 0; } .padd input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(232,212,138,.4); background: rgba(0,0,0,.3); color: #f4ecd0; font-size: 15px; }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
+  body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
   .next-box { background: rgba(120,200,120,.1); border: 1px solid rgba(157,240,157,.35); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
@@ -210,7 +216,7 @@
   <div id="topbtns" class="tb">
     <button data-k="BracketLeft" aria-label="Slower time">⏪</button>
     <button data-k="BracketRight" aria-label="Faster time">⏩</button>
-    <button data-k="KeyB" aria-label="My jobs">📋</button>
+    <button data-k="KeyP" aria-label="Planner">📱</button>
     <button data-k="KeyM">Map</button>
     <button data-k="KeyH" aria-label="Menu">☰</button>
   </div>
@@ -224,6 +230,11 @@
 const TS = 32, K = 2, OMW = 300, OMH = 220, EXT_E = 64, EXT_S = 56, MW = OMW * K + EXT_E, MH = OMH * K + EXT_S, CH = 32, CHPX = CH * TS;   // EXT_* = mountain country beyond the old valley edge   // the map was laid out at 300x220; farmland is now drawn at K x scale
 const NCX = Math.ceil(MW / CH), NCY = Math.ceil(MH / CH);
 const PXM = 11, KMH = PXM / 3.6;           // pixels per metre, km/h -> px/s
+// speed units: mph in the USA (and Liberia/Myanmar, UK roads too), km/h elsewhere — switchable in the Menu
+const MPH_REGIONS = /-(US|GB|LR|MM|PR|VI|GU|AS|MP|UM)$/i;
+let useMph = (() => { try { const v = localStorage.getItem('bb.units'); if (v) return v === 'mph'; } catch (e) {} return MPH_REGIONS.test(navigator.language || '') || /^en$/i.test(navigator.language || ''); })();
+const spd = kmh => useMph ? `${Math.round(kmh * .621371)} mph` : `${Math.round(kmh)} km/h`;
+function setUnits(mph) { useMph = mph; try { localStorage.setItem('bb.units', mph ? 'mph' : 'kmh'); } catch (e) {} }
 const T = { GRASS: 0, ROAD: 1, YARD: 2, FIELD: 3, FENCE: 4, BUILD: 5, WATER: 6, BRIDGE: 7, TREE: 8, DIRT: 9, RAMP: 10, PAVE: 11, ROCK: 12 };
 const SOLID = new Set([T.FENCE, T.BUILD, T.WATER, T.TREE, T.ROCK]);
 const SAVE_KEY = 'harvestValley.v3', OLD_SAVES = [['harvestValley.v2', 180], ['harvestValley.v1', 90]];
@@ -1828,7 +1839,7 @@ function crash(v, kmh, other, sp) {
     if (other.damage >= 100) { other.wrecked = true; other.ai = null; toast(`The ${other.name} was wrecked in the collision!`, null, 'bad'); }
   }
   if (other && other.traffic) { other.stopT = 3; toast(`💥 You hit ${other.owner}'s ${other.kindName}! Sheriff Dale won't like this.`, 'carhit', 'bad'); }
-  else toast(`💥 Crash at ${Math.round(kmh)} km/h — ${v.name} ${Math.round(v.damage)}% damaged`, 'crash', 'bad');
+  else toast(`💥 Crash at ${spd(kmh)} — ${v.name} ${Math.round(v.damage)}% damaged`, 'crash', 'bad');
   if (v.damage >= 100) { wreck(v); return; }
   if (v.def.rider && kmh > 32) eject(v, 1.6, `You were thrown off the ${v.name}!`);
 }
@@ -2294,8 +2305,8 @@ function freeSpot(list) {
 function row(name, desc, price, btn) { return `<tr><td><b>${name}</b>${desc ? `<br><span class="muted">${desc}</span>` : ''}</td><td class="r">${price}</td><td class="r">${btn || ''}</td></tr>`; }
 function buyBtn(act, arg, price, label) { return `<button data-act="${act}" data-arg="${arg}" ${money < price ? 'disabled' : ''}>${label || 'Buy'}</button>`; }
 function openShop() {
-  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${d.road} km/h.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
-  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${d.road} km/h.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
+  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
+  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(d.price), buyBtn('boat', t, d.price)); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(d.price), buyBtn('buy', t, d.price)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
@@ -2327,7 +2338,7 @@ function openShop() {
 }
 function openTrucks() {
   const disc = 1 - hearts('gus') * .02;
-  const rows = TRUCK_ITEMS.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(d.name, `${d.desc} Top speed ${d.road} km/h.`, fmt(p), buyBtn('truck', t, p)); }).join('')
+  const rows = TRUCK_ITEMS.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(p), buyBtn('truck', t, p)); }).join('')
     + (() => { const d = IMPL_DEFS.hopper, p = Math.round(d.price * disc); return row(d.name, d.desc, fmt(p), buyBtn('hop', 0, p)); })();
   openModal(`<h1>Gus's Trucks & Trailers</h1><p>"Best rigs in the valley! ${hearts('gus') ? `Friends get ${hearts('gus') * 2}% off.` : 'Come back and chat — I give friends a deal.'}" · Cash ${fmt(money)}</p>
     <table>${rows}</table><p class="muted">Back the semi under the trailer's front and press <kbd>Q</kbd> to hitch. Rigs are parked on the lot behind the dealership. Only semis can sell at the Rail Terminal (+15%).</p>
@@ -2353,7 +2364,7 @@ function openJobs() {
       <div class="row-btns"><button class="sec" data-act="map">🗺️ Show on map</button><button class="sec" data-act="cancel" data-arg="${k}">Give up</button></div></div>`;
   }).join('');
   const f = favour;
-  const fav = !f ? '' : f.state === 'offer' ? `<div class="job fav"><div class="jt">❗ ${favWho(f.npc)} needs a favour</div><div>Find ${favWho(f.npc)} (pink ❗ on the map) and talk to them.</div></div>`
+  const fav = !f ? '' : f.state === 'offer' ? `<div class="job fav"><div class="jt">❗ ${cap1(favWho(f.npc))} needs a favour</div><div>Find ${favWho(f.npc)} (pink ❗ on the map) and talk to them.</div></div>`
     : `<div class="job fav"><div class="jt">🤝 ${favourGoal(f)} <span class="up">${fmt(f.pay)}</span></div><div>Follow the pink arrow at the edge of the screen.</div><div class="row-btns"><button class="sec" data-act="map">🗺️ Show on map</button></div></div>`;
   openModal(`<h1>📋 My jobs</h1>
     ${fav}${cards || `<p class="muted">You have no contracts right now.</p>`}
@@ -2438,6 +2449,8 @@ function guideHTML() {
     ❄️ <b>Winter</b>: sledding and snowmobile races in the mountains to the south, and ice fishing from the frozen dock.<br>
     🎮 <b>☰ Menu › Play any game</b> lets you play any of them any time, just for fun (no prizes).<br>
     🤝 <b>Favours</b>: a pink ❗ over someone's head means they need help — find a lost thing, bring home a calf, deliver a gift or catch a fish. A pink arrow shows the way.<br>
+    📱 <b>Planner</b> (${isTouch ? '📱 button' : 'P'}): today's to-dos, when crops ripen, the season calendar and your own to-do list. 📋 <b>My jobs</b> (${isTouch ? 'in the Menu' : 'B'}) shows every contract.<br>
+    🚚 <b>Travel</b>: open the big map and ${isTouch ? 'tap' : 'click'} anywhere to go there — the clock moves forward as long as the drive would take.<br>
     🔍 Not sure what something is? ${isTouch ? 'Tap it' : 'Point at it with the mouse'} — on the big map too, where every field has its number.<br>
     💡 Stuck? Tap the green <b>Next</b> line under your money for step-by-step help. 🧸 <b>Kid mode</b> (in the Menu) means bumps never damage anything.</p>
     <h2>Around the valley</h2>
@@ -2457,11 +2470,13 @@ function openGuide(back) {
 function openHelp(first) {
   if (first) return openStart();
   nextTip = nextStep();
-  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
+  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="units">🚗 Speed shown in: <b>${useMph ? 'mph' : 'km/h'}</b> <span>Tap to switch to ${useMph ? 'km/h' : 'mph'}</span></button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
     <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">Lesson</button><button class="sec" data-act="reset">New farm</button></div>`, {
     prof: () => { closeModal(); openProfile(false); },
     games: () => { closeModal(); openGames(); },
     jobs: () => { closeModal(); openJobs(); },
+    planner: () => { closeModal(); openPlanner(); },
+    units: () => { setUnits(!useMph); closeModal(); openHelp(false); },
     kid: () => { setKidMode(!kidMode); toast(kidMode ? '🧸 Kid mode ON — every vehicle is fixed and bumps do no damage' : 'Kid mode off', null, 'good'); closeModal(); openHelp(false); },
     close: closeModal,
     lesson: () => { closeModal(); startTutorial(); },
@@ -3270,7 +3285,7 @@ function startPull(rival, onDone) {
     g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R - 4), cy + Math.sin(na) * (R - 4)); g.stroke();
     txt(g, 'RPM', cx, cy - 18, 12, '#a9a389');
     txt(g, `GEAR ${you.gear}`, p.x + 330, cy - 30, 26, '#ffe27a');
-    txt(g, `${(you.v * 3.6).toFixed(0)} km/h`, p.x + 330, cy + 2, 16, '#d8cfae');
+    txt(g, spd(you.v * 3.6), p.x + 330, cy + 2, 16, '#d8cfae');
     if (you.ft > 0) txt(g, you.flash, p.x + 540, cy - 20, 18, you.flash.startsWith('PERFECT') ? '#9df09d' : '#ffb4a8');
     let line = '';
     if (m.st === 'ready') line = `Press SPACE to start · win ${fmt(rival.prize)}`;
@@ -3605,7 +3620,7 @@ function drawBigMap(g) {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + p.x / TS * s, y + p.y / TS * s, 5 + Math.sin(t) * 1.5, 0, 7); g.fill();
   g.strokeStyle = '#e74c3c'; g.lineWidth = 2; g.stroke();
   txt(g, `Fields: 🟢 yours · 🟡 for sale · ⚪ neighbours' · ★ contracts · ❗ needs help`, VW / 2, y - 12, 14, '#f4ecd0');
-  txt(g, isTouch ? 'Tap anything to see what it is · tap outside the map to close' : 'Point at anything to see what it is · M to close', VW / 2, y + h + 22, 13, '#d8cfae');
+  txt(g, isTouch ? 'Tap a spot to see what it is and travel there · tap outside the map to close' : 'Point at anything to see what it is · click to travel there · M to close', VW / 2, y + h + 22, 13, '#d8cfae');
 }
 
 // ---------- input ----------
@@ -3634,6 +3649,7 @@ addEventListener('keydown', e => {
     case 'KeyH': case 'Escape': openHelp(false); break;
     case 'KeyN': toggleMinimap(); break;
     case 'KeyB': openJobs(); break;
+    case 'KeyP': openPlanner(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
     case 'Minus': case 'NumpadSubtract': zoom = clamp(zoom / 1.15, .4, 1.8); break;
   }
@@ -3642,7 +3658,7 @@ addEventListener('keyup', e => { keys[e.code] = false; if (mini && mini.keyUp) m
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .4, 1.8); }, { passive: false });
 cv.addEventListener('click', e => {
-  if (bigMap && isTouch) { const wp = bmWorld(e.clientX, e.clientY); if (wp) showTip(e.clientX, e.clientY, whatIsAt(...wp), true); else { bigMap = false; tipEl.style.display = 'none'; } return; }
+  if (bigMap && !mini && !modalOpen) { const wp = bmWorld(e.clientX, e.clientY); tipEl.style.display = 'none'; if (wp) openTravel(...wp); else if (isTouch) bigMap = false; return; }
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
   else if (!mini && !bigMap && !modalOpen && started) { const info = whatIsAt(...toWorld(e.clientX, e.clientY)); showTip(e.clientX, e.clientY, info, true); }
@@ -3767,7 +3783,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; todos = []; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3791,7 +3807,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3859,7 +3875,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0;
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : [];
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -4329,7 +4345,7 @@ function render(now) {
     g.fillStyle = vignette.gr; g.fillRect(0, 0, VW, VH);
     drawRain(g, now);
   }
-  if (!mini && started) drawFavourArrow(g, left, top);
+  if (!mini && started && !bigMap) drawFavourArrow(g, left, top);
   if (mini) {   // shrink mini-game screens to fit small phones
     const [mw, mh] = mini.size || [0, 0];
     uiScale = Math.min(1, mw ? VW / mw : 1, mh ? VH / mh : 1);
@@ -4356,7 +4372,7 @@ function updateHUD() {
   if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
-    h += `<div><b>${v.name}</b> · ${Math.abs(v.speed / KMH).toFixed(0)} km/h ${v.speed < -1 ? '(reverse)' : ''}</div>`;
+    h += `<div><b>${v.name}</b> · ${spd(Math.abs(v.speed / KMH))} ${v.speed < -1 ? '(reverse)' : ''}</div>`;
     if (v.damage > 0) h += `<div class="${v.damage > 60 ? 'down' : 'warn'}">Damage ${Math.round(v.damage)}% · top speed −${Math.round(v.damage / 2)}%</div>`;
     const im = attachedOf(v);
     if (im) {
@@ -4411,7 +4427,7 @@ function updateHUD() {
     if (driving.cat === 'combine') base += ' · <kbd>U</kbd> unload';
     const im = attachedOf(driving); if (im && im.def.work === 'seed') base += ' · <kbd>R</kbd> seed';
   } else base = '<kbd>WASD</kbd> walk · <kbd>E</kbd> talk / enter / use · <kbd>F</kbd> fish';
-  base += ' · <kbd>M</kbd> map · <kbd>B</kbd> jobs · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
+  base += ' · <kbd>M</kbd> map · <kbd>P</kbd> planner · <kbd>B</kbd> jobs · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
   if (isTouch) {
     hintEl.innerHTML = ctxHint ? `<div class="ctx">${ctxHint.replace(/^[A-Z] · /, '')}</div>` : '';
     document.getElementById('touch').style.display = modalOpen ? 'none' : '';
@@ -5052,7 +5068,7 @@ function nextStep() {
   const plow = most('plow');
   if (plow) return { t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — canola earns the most.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
   const fun = season === 1 ? 'the County Fair and the Rodeo are open' : season === 2 ? 'the Corn Maze is open' : 'go meet the neighbours in town';
-  if (favour && favour.state === 'offer') return { t: `${favWho(favour.npc)} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
+  if (favour && favour.state === 'offer') return { t: `${cap1(favWho(favour.npc))} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
   if (own.some(i => per[i].grow > 0))
     return { t: 'Crops are growing — earn some money meanwhile', steps: [`Crops take a few days. Sleep in the Farmhouse after 17:00, or speed up time with ${k(']', 'the ⏩ button')}.`, 'Take a job from the contract board in the Town Hall — neighbours pay well.', `It's ${SEASONS[season].name}: ${fun}.`, 'Save up for another field — look for FOR SALE signs on the map.'] };
   return { t: 'Buy more land or take a contract', steps: ['Fields with a FOR SALE sign can be bought at the Farm Shop.', 'The contract board in the Town Hall always has work.', `It's ${SEASONS[season].name}: ${fun}.`] };
@@ -5086,6 +5102,7 @@ const FAV_GIFTS = { dot: ['🥧', 'apple pie', ['walt', 'sheriff', 'pastor', 'gu
   teacher: ['🎨', 'drawing from the class', ['mayor', 'pastor']], walt: ['🍯', 'jar of honey', ['bea', 'dot']] };
 const CALF_NAMES = { hank: 'Buttercup', rosa: 'Pepper' };
 const firstName = id => npcName(id).replace(/^(Mayor|Pastor|Sheriff|Old|Ms\.)\s+/, '').split(' ')[0];
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const favWho = id => ({ mayor: 'the Mayor', pastor: 'Pastor June', sheriff: 'Sheriff Dale', teacher: 'Ms. Okafor', walt: 'Old Walt' }[id] || firstName(id));
 function favourSpot(cx, cy, r0, r1) {   // a random tile you can walk to from (cx, cy), between r0 and r1 tiles away
   const R = Math.ceil(r1) + 2, W = R * 2 + 1, seen = new Uint8Array(W * W), q = [[cx, cy]], ok = [];
@@ -5125,7 +5142,7 @@ function favourAsk(f) {
   return {
     lost: [`Oh, am I glad to see you! I've lost my ${n}.`, `I had it this morning… somewhere around here. Could you look for it? It'll be sparkling in the grass.`],
     calf: [`Help! My calf ${n} squeezed through the fence and wandered off!`, `Could you find ${n}? Walk right up to her and she'll follow you. Then lead her back here to me.`],
-    deliver: [`I made a ${n} for ${to}. Could you take it over for me?`, `${to} is ${f.to === 'pastor' ? 'at the church' : f.to === 'mayor' ? 'at the Town Hall' : f.to === 'sheriff' ? 'by the Sheriff\'s office' : 'in town'} — just say hello and hand it over.`],
+    deliver: [`I made a ${n} for ${to}. Could you take it over for me?`, `${cap1(to)} is ${f.to === 'pastor' ? 'at the church' : f.to === 'mayor' ? 'at the Town Hall' : f.to === 'sheriff' ? 'by the Sheriff\'s office' : 'in town'} — just say hello and hand it over.`],
     fish: [`I'm one fish short for ${f.npc === 'dot' ? 'Friday\'s fish fry' : f.npc === 'pastor' ? 'the church picnic' : f.npc === 'teacher' ? 'our class science lesson' : 'my supper'}!`, 'Could you catch me any fish at all? The dock on the lake is a good spot.'],
   }[f.kind];
 }
@@ -5310,6 +5327,145 @@ cv.addEventListener('mousemove', e => {
 });
 cv.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
 
+// =====================================================================
+//  📱 Planner — today's to-dos, what's coming up, the season calendar and your own notes
+// =====================================================================
+let todos = [];   // personal to-dos the player types in: { t, done }
+const SEASON_FUN = ['Plant everything you can', 'County Fair, Rodeo, river float & hay bales', 'Harvest + the Corn Maze', 'Sledding, snowmobiles & ice fishing'];
+function fieldPlan() {   // per owned field: what it needs and when it'll be ripe
+  const out = [];
+  FIELDS.forEach((F, f) => {
+    if (!F.owned) return;
+    let n = 0, wild = 0, plow = 0, ripe = 0, grow = 0, last = 0, crop = 0;
+    for (let y = F.y0; y <= F.y1; y += 2) for (let x = F.x0; x <= F.x1; x += 2) {
+      const i = idx(x, y); if (fieldId[i] !== f) continue; n++;
+      const st = fState[i];
+      if (st === 0 || st === 4) wild++; else if (st === 1) plow++;
+      else if (st === 2) { const gr = growth(i); crop = fCrop[i]; if (gr >= 1) ripe++; else { grow++; last = Math.max(last, (1 - gr) * CROPS[fCrop[i]].grow * 1440); } }
+    }
+    out.push({ f, name: F.name, n, wild, plow, ripe, grow, crop, ripeAt: grow ? gameTime + last : 0 });
+  });
+  return out;
+}
+const dayLabel = t => { const d = Math.floor(t / 1440); return d === today() ? 'today' : d === today() + 1 ? 'tomorrow' : `Day ${d + 1}`; };
+const hourLabel = t => { const h = Math.floor((t % 1440) / 60); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
+function plannerToday() {
+  const items = [], fp = fieldPlan(), k = (a, b) => isTouch ? b : a;
+  for (const p of fp) {
+    if (p.ripe / p.n > .1) items.push(['🌾', `Harvest ${p.name}`, `${CROPS[p.crop].name} is ripe — take the Combine`]);
+    if (season !== 3 && p.wild / p.n > .1) items.push(['🚜', `Cultivate ${p.name}`, 'Cultivator behind a tractor']);
+    if (season !== 3 && p.plow / p.n > .1) items.push(['🌱', `Plant ${p.name}`, `Seed Drill · ${k('R', 'Seed button')} picks the crop`]);
+  }
+  for (const c of contracts.active) items.push(['★', c.type === 'work' ? `${OP_VERB[c.op]} ${FIELDS[c.f].name} for ${npcName(c.npc).split(' ')[0]}` : `Deliver ${CROPS[c.crop].name} to ${npcName(c.npc).split(' ')[0]}`, `${contractProgress(c)} · due ${c.due === today() ? '<b class="down">today!</b>' : dayLabel(c.due * 1440)}`]);
+  if (favour) items.push(['🤝', favour.state === 'offer' ? `${cap1(favWho(favour.npc))} needs a favour` : favourGoal(favour), favour.state === 'offer' ? 'Look for the pink ❗' : 'Follow the pink arrow']);
+  if (cooler.length) items.push(['🐟', `Sell ${cooler.length} fish to Dot`, "At Dot's Diner in town"]);
+  const stored = binStore.reduce((a, b) => a + b, 0);
+  if (stored > 0) { const best = binStore.map((v, i) => [v, i]).filter(([v]) => v > 0).sort((a, b) => prices[b[1]] / CROPS[b[1]].base - prices[a[1]] / CROPS[a[1]].base)[0][1]; items.push(['💰', `Sell grain from your bins`, `${fmtL(stored)} stored · ${CROPS[best].name} is ${prices[best] >= prevPrices[best] ? 'up ▲' : 'down ▼'} today`]); }
+  if (season === 1) items.push(['🎪', 'Summer fun is open', 'County Fair, Rodeo, river float, hay bales']);
+  if (season === 2) items.push(['🌽', 'The Corn Maze is open', 'Find the golden cobs!']);
+  if (season === 3) items.push(['❄️', 'Winter fun is open', 'Sledding, snowmobiles, ice fishing']);
+  const h = (gameTime % 1440) / 60;
+  if (h >= 17) items.push(['🛏️', 'Go home and sleep', 'Skip to tomorrow morning']);
+  return items;
+}
+function plannerSoon() {
+  const out = [];
+  for (const p of fieldPlan()) if (p.grow && p.ripeAt) out.push([p.ripeAt, '🌾', `${p.name} (${CROPS[p.crop].name}) ripe`, season === 3 ? 'waits for spring' : `${dayLabel(p.ripeAt)} ${hourLabel(p.ripeAt)}`]);
+  for (const c of contracts.active) out.push([c.due * 1440 + 1439, '★', `Contract due: ${c.type === 'work' ? FIELDS[c.f].name : CROPS[c.crop].name + ' delivery'}`, dayLabel(c.due * 1440)]);
+  const nextSeasonDay = seasonStart + (Math.floor((today() - seasonStart) / SEASON_DAYS) + 1) * SEASON_DAYS, ns = (season + 1) % 4;
+  out.push([nextSeasonDay * 1440, SEASONS[ns].e, `${SEASONS[ns].name} starts`, `${dayLabel(nextSeasonDay * 1440)} · ${SEASON_FUN[ns]}`]);
+  if (fam.baby !== null && fam.baby !== undefined) out.push([fam.baby * 1440, '🍼', 'Baby due', dayLabel(fam.baby * 1440)]);
+  return out.sort((a, b) => a[0] - b[0]);
+}
+function plannerWeek() {   // this season's 7 days, with icons on the days things happen
+  const d0 = today() - dayOfSeason(today()), marks = {};
+  const add = (day, e) => { (marks[day] = marks[day] || []).push(e); };
+  for (const p of fieldPlan()) if (p.grow && p.ripeAt && season !== 3) add(Math.floor(p.ripeAt / 1440), '🌾');
+  for (const c of contracts.active) add(c.due, '★');
+  let cells = '';
+  for (let k = 0; k < SEASON_DAYS; k++) {
+    const d = d0 + k, cls = d === today() ? 'now' : d < today() ? 'past' : '';
+    cells += `<div class="pday ${cls}"><b>${k + 1}</b><small>Day ${d + 1}</small><span>${[...new Set(marks[d] || [])].join('')}</span></div>`;
+  }
+  return `<div class="pweek">${cells}</div>`;
+}
+function openPlanner() {
+  const tdy = plannerToday(), soon = plannerSoon();
+  const list = tdy.length ? tdy.map(([e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('') : '<p class="muted">Nothing urgent — explore, fish, or visit town!</p>';
+  const coming = soon.map(([, e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('');
+  const mine = todos.map((x, i) => `<div class="prow todo ${x.done ? 'done' : ''}"><button class="tick" data-act="tick" data-arg="${i}">${x.done ? '✅' : '⬜'}</button><div>${x.t.replace(/</g, '&lt;')}</div><button class="sec del" data-act="del" data-arg="${i}">✕</button></div>`).join('');
+  openModal(`<div class="phone"><div class="phead"><span>📱 Planner</span><span>${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()}</span></div>
+    <h2>Today</h2>${list}
+    <h2>This ${SEASONS[season].name.toLowerCase()}</h2>${plannerWeek()}
+    <h2>Coming up</h2>${coming}
+    <h2>My to-do list</h2>${mine || '<p class="muted">Add your own goals — like “buy Field 5” or “win the rodeo”.</p>'}
+    <div class="padd"><input id="todoIn" maxlength="60" placeholder="Add a to-do…"><button data-act="add">Add</button></div>
+    <div class="row-btns"><button class="sec" data-act="jobs">📋 Job details</button><button data-act="close">Close</button></div></div>`, {
+    add: () => { const v = document.getElementById('todoIn').value.trim(); if (v) { todos.push({ t: v, done: false }); saveGame(); } openPlanner(); setTimeout(() => { const i = document.getElementById('todoIn'); if (i) i.focus(); }, 30); },
+    tick: i => { const x = todos[+i]; if (x) { x.done = !x.done; if (x.done) { sfxDing(); toast(`✅ Done: ${x.t}`, null, 'good'); } saveGame(); } openPlanner(); },
+    del: i => { todos.splice(+i, 1); saveGame(); openPlanner(); },
+    jobs: () => { closeModal(); openJobs(); },
+    close: closeModal,
+  });
+  const inp = document.getElementById('todoIn');
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') modal.querySelector('[data-act="add"]').click(); });
+  inp.addEventListener('keyup', e => e.stopPropagation());
+}
+
+// =====================================================================
+//  🚚 Travel — click a spot on the big map to go there. The clock moves forward as long as the drive would take.
+// =====================================================================
+function travelMinutes(from, to) {
+  const roadKmh = driving ? driving.def.road : Math.max(25, ...vehicles.filter(v => !v.npc && !v.wrecked && v.cat !== 'boat').map(v => v.def.road || 0));
+  const px = Math.hypot(to.x - from.x, to.y - from.y) * 1.3;            // roads wind about: +30%
+  return Math.max(2, Math.round(px / (roadKmh * .85 * KMH) * 6));    // real seconds of driving × 6 game minutes per second
+}
+const durStr = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+function landSpot(wx, wy) {   // nearest tile you can stand on
+  const cx = Math.floor(wx / TS), cy = Math.floor(wy / TS);
+  for (let r = 0; r < 40; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const t = getT(cx + dx, cy + dy); if (!SOLID.has(t) && t !== T.WATER) return { x: (cx + dx + .5) * TS, y: (cy + dy + .5) * TS };
+  }
+  return null;
+}
+function parkVehicleNear(v, wx, wy) {   // find room for the vehicle (and whatever is hitched) near the spot
+  const im = attachedOf(v), old = { x: v.x, y: v.y, a: v.angle }, ign = [v, im].filter(Boolean);
+  const cx = Math.floor(wx / TS), cy = Math.floor(wy / TS);
+  for (let r = 0; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const t = getT(cx + dx, cy + dy); if (SOLID.has(t) || t === T.WATER) continue;
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      v.x = (cx + dx + .5) * TS; v.y = (cy + dy + .5) * TS; v.angle = a; if (im) placeAttached(im);
+      const cv1 = contacts(vehBody(v), ign, false), cv2 = im ? contacts(implBody(im), ign, false) : { wall: 0, objs: new Set() };
+      if (!cv1.wall && !cv1.objs.size && !cv2.wall && !cv2.objs.size) { v.speed = 0; return true; }
+    }
+  }
+  v.x = old.x; v.y = old.y; v.angle = old.a; if (im) placeAttached(im); return false;
+}
+function openTravel(wx, wy) {
+  if (driving && driving.cat === 'boat') { toast('Bring the boat back to the ramp first — you can\'t travel by boat', null, 'bad'); return; }
+  const me = driving || player, info = whatIsAt(wx, wy) || ['Here', ''], dest = landSpot(wx, wy);
+  if (!dest) { toast("Can't get there", null, 'bad'); return; }
+  const mins = travelMinutes(me, dest), arrive = gameTime + mins, wasMap = bigMap;
+  const cm = Math.floor(arrive % 1440), clock = `${String(Math.floor(cm / 60)).padStart(2, '0')}:${String(cm % 60).padStart(2, '0')}`;
+  openModal(`<h1>🚚 Travel here?</h1>
+    <div class="job"><div class="jt">${info[0]}</div>${info[1] ? `<div class="muted">${info[1]}</div>` : ''}</div>
+    <p>${driving ? `Drive the <b>${driving.name}</b>${attachedOf(driving) ? ` with the ${attachedOf(driving).def.name}` : ''}` : 'Head over'} there in about <b>${durStr(mins)}</b>.
+    You'll arrive <b>${Math.floor(arrive / 1440) > today() ? 'tomorrow' : 'today'} at ${clock}</b> — the clock moves forward just like driving.</p>
+    <div class="row-btns"><button data-act="go">🚚 Go there</button><button class="sec" data-act="no">Cancel</button></div>`, {
+    go: () => {
+      closeModal(); bigMap = false;
+      if (driving) { if (!parkVehicleNear(driving, dest.x, dest.y)) { toast('No room to park there — try a road or an open spot', null, 'bad'); bigMap = wasMap; return; } camX = driving.x; camY = driving.y; }
+      else { player.x = dest.x; player.y = dest.y; camX = player.x; camY = player.y; }
+      if (favour && favour.kind === 'calf' && favour.follow) { favour.x = (driving || player).x - 30; favour.y = (driving || player).y + 10; }
+      gameTime += mins; stats.travels = (stats.travels || 0) + 1;
+      toast(`🚚 Arrived after ${durStr(mins)} — it's ${clockStr()}`, null, 'good'); saveGame();
+    },
+    no: () => { closeModal(); bigMap = wasMap; },
+  });
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -5318,6 +5474,7 @@ function frame(now) {
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
   endFreePlay(); updateFavour(dt);
+  if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
   requestAnimationFrame(frame);
