@@ -19,6 +19,7 @@
   #hud .jobs { color: #ffe27a; font-weight: 700; cursor: pointer; pointer-events: auto; padding: 2px 0; } #hud .jobs:hover { color: #fff3b0; }
   .job { background: rgba(255,255,255,.05); border: 1px solid rgba(232,212,138,.3); border-radius: 12px; padding: 10px 14px; margin: 8px 0; line-height: 1.5; }
   .job.fav { border-color: rgba(255,182,193,.5); background: rgba(255,182,193,.08); } .job .jt { font-weight: 800; font-size: 15px; } .job .row-btns { margin-top: 6px; }
+  .pbtns { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 55%; } .pbtns button { padding: 6px 10px; font-size: 13px; }
   .prow.cur { background: rgba(157,240,157,.1); border-radius: 10px; } .prow button { flex: none; }
   .phone { margin: -4px; } .phead { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-weight: 800; font-size: 18px; color: #ffe27a; padding-bottom: 8px; border-bottom: 1px solid rgba(232,212,138,.3); } .phead span:last-child { font-size: 13px; font-weight: 600; color: #d8cfae; }
   .prow { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.06); line-height: 1.35; } .prow .pe { font-size: 20px; width: 28px; text-align: center; flex: none; } .prow > div { flex: 1; }
@@ -2102,10 +2103,10 @@ function updateAI(v, dt) {
   const ai = v.ai, im = attachedOf(v);
   if (!im || v.wrecked) { v.ai = null; return; }
   const field = FIELDS[ai.f];
-  if (!ai.crew && !ai.npc) { const c = DAY_RATE * dt * 6 * timeScale / 60; money -= c; ai.paid += c; }
+  if (!ai.crew && !ai.npc) { const c = DAY_RATE * dt * 6 / 60;   /* dt already follows the clock */ money -= c; ai.paid += c; }
   v.speed = 0;
   if (im.def.work === 'harvest' && !ai.npc) {
-    if (v.fill >= v.cap - 200) { if (!ai.waiting) { ai.waiting = true; toast(`Worker: combine tank full in ${field.name} — park a trailer on its left side`, null, 'bad'); } v.unloading = true; return; }
+    if (v.fill >= v.cap - 200) { if (!ai.waiting) { ai.waiting = true; if (haulMode === 'off') toast(`${ai.name || 'Worker'}: combine tank full in ${field.name} — press C from a combine or park a trailer on its left side`, null, 'bad'); } v.unloading = true; return; }
     if (ai.waiting) { if (v.unloading && v.fill > 0) return; ai.waiting = false; v.unloading = false; }
   }
   if (im.foldT < 1) return;
@@ -2136,7 +2137,7 @@ function finishAI(v) {
   const ai = v.ai; v.ai = null; v.speed = 0;
   if (ai.npc) return;
   const im = attachedOf(v); if (im && im.def.fold) im.folded = true;
-  toast(`👷 Worker finished ${FIELDS[ai.f].name}${ai.paid > 0 ? ` — wages ${fmt(ai.paid)}` : ''}`, null, 'good');
+  toast(`👷 ${ai.name || 'Worker'} finished ${FIELDS[ai.f].name}${ai.paid > 0 ? ` — wages ${fmt(ai.paid)}` : ''}`, null, 'good');
 }
 const aiProgress = v => Math.min(99, Math.round(v.ai.i / v.ai.segs.length * 100));
 
@@ -2476,12 +2477,13 @@ function openGuide(back) {
 function openHelp(first) {
   if (first) return openStart();
   nextTip = nextStep();
-  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="haul">🚚 Auto-haul: <b>${HAUL_LABEL[haulMode].split(' — ')[0]}</b> <span>${HAUL_LABEL[haulMode].split(' — ')[1]} · tap to change</span></button><button class="kid-btn" data-act="units">🚗 Speed shown in: <b>${useMph ? 'mph' : 'km/h'}</b> <span>Tap to switch to ${useMph ? 'km/h' : 'mph'}</span></button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
+  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="haul">🚚 Auto-haul: <b>${HAUL_LABEL[haulMode].split(' — ')[0]}</b> <span>${HAUL_LABEL[haulMode].split(' — ')[1]} · tap to change</span></button><button class="kid-btn" data-act="units">🚗 Speed shown in: <b>${useMph ? 'mph' : 'km/h'}</b> <span>Tap to switch to ${useMph ? 'km/h' : 'mph'}</span></button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
     <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">Lesson</button><button class="sec" data-act="reset">New farm</button></div>`, {
     prof: () => { closeModal(); openProfile(false); },
     games: () => { closeModal(); openGames(); },
     jobs: () => { closeModal(); openJobs(); },
     planner: () => { closeModal(); openPlanner(); },
+    helpers: () => { closeModal(); openHelpers(); },
     units: () => { setUnits(!useMph); closeModal(); openHelp(false); },
     haul: () => { cycleHaulMode(); saveGame(); closeModal(); openHelp(false); },
     kid: () => { setKidMode(!kidMode); toast(kidMode ? '🧸 Kid mode ON — every vehicle is fixed and bumps do no damage' : 'Kid mode off', null, 'good'); closeModal(); openHelp(false); },
@@ -3659,6 +3661,7 @@ addEventListener('keydown', e => {
     case 'KeyP': openPlanner(); break;
     case 'KeyV': openSwitcher(); break;
     case 'KeyC': callHauler(); break;
+    case 'KeyK': openHelpers(); break;
     case 'Tab': e.preventDefault(); if (lastVeh && vehicles.includes(lastVeh) && lastVeh !== driving && !lastVeh.npc) switchTo(lastVeh); else openSwitcher(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
     case 'Minus': case 'NumpadSubtract': zoom = clamp(zoom / 1.15, .4, 1.8); break;
@@ -3901,7 +3904,11 @@ function update(dt) {
   const inp = cutscene ? {} : touchVec ? touchInput() : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
   if (driving) updateVehicle(driving, dt, inp); else updatePlayer(dt, inp);
   for (const v of vehicles) {
-    if (v.ai) updateAI(v, dt);
+    if (v.ai) {   // your helpers keep pace with the clock: faster time = more work done, slow time = slower work
+      if (v.ai.npc) updateAI(v, dt);
+      else if (timeScale > 1) { for (let k = 0; k < Math.round(timeScale) && v.ai; k++) updateAI(v, dt); }
+      else if (timeScale > 0) updateAI(v, dt * timeScale);
+    }
     if (v.flip > 0) v.flip = Math.max(0, v.flip - dt);
     if ((v.wrecked || v.damage > 55) && Math.random() < dt * (v.wrecked ? 10 : 3)) emit(v.x, v.y, 'rgba(70,70,70,.6)', 1, 10, 1.6, 10, 4, -22);
   }
@@ -4323,7 +4330,7 @@ function render(now) {
     else if (mk) { g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.fillStyle = mk === '⚔' ? '#ff9a7a' : '#ffd34d'; g.fillText(mk, n.x, n.y - 20 + Math.sin(now / 250) * 2); }
     if (d < 170 && !mini) drawLabel(g, `${n.name}${d < 34 && !driving ? ' · E to talk' : ''}`, n.x, n.y + 22, d < 34 ? '#9df09d' : '#e6dfc2');
   }
-  for (const v of vehicles) if (v.ai && !v.ai.npc && onScreen(v.x, v.y, 60)) drawLabel(g, `👷 ${aiProgress(v)}%${v.ai.waiting ? ' · tank full' : ''}`, v.x, v.y - v.L / 2 - 16, '#9df09d');
+  for (const v of vehicles) if (v.ai && !v.ai.npc && onScreen(v.x, v.y, 60)) drawLabel(g, `👷 ${v.ai.name ? v.ai.name + ' · ' : ''}${aiProgress(v)}%${v.ai.waiting ? ' · tank full' : ''}`, v.x, v.y - v.L / 2 - 16, '#9df09d');
   if (!mini) {
     if (!driving) {
       const n = nearestNPC();
@@ -4408,8 +4415,8 @@ function updateHUD() {
   if (contracts.active.length) { h += `<div class="sep"></div><div class="jobs">📋 My jobs (${contracts.active.length}) <span class="dim">· ${isTouch ? 'tap' : 'click or B'} for details</span></div>`; for (const c of contracts.active) h += `<div class="dim">★ ${contractProgress(c)}${c.type === 'deliver' ? '' : ''} · ${fmt(c.pay)}</div>`; }
   const workers = vehicles.filter(o => o.ai && !o.ai.npc);
   if (workers.length || crewTotal()) {
-    h += `<div class="sep"></div><div><b>Workers</b> <span class="dim">· ${crewTotal()} free (${crew} hired${fam.spouse ? ', spouse' : ''}${teens() ? `, ${teens()} teen${teens() > 1 ? 's' : ''}` : ''})</span></div>`;
-    for (const o of workers) h += `<div class="dim">👷 ${o.ai.crew ? 'Crew' : 'Day laborer'} · ${o.name} · ${FIELDS[o.ai.f].name} ${aiProgress(o)}%${o.ai.waiting ? ' · <span class="warn">tank full</span>' : ''}</div>`;
+    h += `<div class="sep"></div><div class="jobs helpers">👷 Helpers <span class="dim">· ${isTouch ? 'tap' : 'K'} to give jobs · ${crewTotal()} free (${crew} hired${fam.spouse ? ', spouse' : ''}${teens() ? `, ${teens()} teen${teens() > 1 ? 's' : ''}` : ''})</span></div>`;
+    for (const o of workers) h += `<div class="dim">👷 ${o.ai.name || (o.ai.crew ? 'Crew' : 'Day laborer')} · ${o.name} · ${FIELDS[o.ai.f].name} ${aiProgress(o)}%${o.ai.waiting ? ' · <span class="warn">tank full</span>' : ''}</div>`;
   }
   hud.innerHTML = h;
   priceEl.innerHTML = `<div><b>Grain prices</b> <span class="dim">per 1000 L</span></div>` + CROPS.map((c, i) => { const d = prices[i] - prevPrices[i]; return `<div>${c.name}: ${fmt(prices[i])} <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}</span></div>`; }).join('') + `<div class="dim" style="margin-top:4px">Mill +8% wheat · Rail +15% (semis)</div><div class="dim">Bins: ${fmtL(binTotal())} / ${fmtL(bins * BIN_CAP)}</div><div class="dim">Earned: ${fmt(stats.earned)}</div>`;
@@ -4438,7 +4445,7 @@ function updateHUD() {
     if (driving.cat === 'combine') base += ' · <kbd>U</kbd> unload';
     const im = attachedOf(driving); if (im && im.def.work === 'seed') base += ' · <kbd>R</kbd> seed';
   } else base = '<kbd>WASD</kbd> walk · <kbd>E</kbd> talk / enter / use · <kbd>F</kbd> fish';
-  base += ' · <kbd>M</kbd> map · <kbd>V</kbd> vehicles · <kbd>P</kbd> planner · <kbd>B</kbd> jobs · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
+  base += ' · <kbd>M</kbd> map · <kbd>V</kbd> vehicles · <kbd>K</kbd> helpers · <kbd>P</kbd> planner · <kbd>B</kbd> jobs · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
   if (isTouch) {
     hintEl.innerHTML = ctxHint ? `<div class="ctx">${ctxHint.replace(/^[A-Z] · /, '')}</div>` : '';
     document.getElementById('touch').style.display = modalOpen ? 'none' : '';
@@ -5090,7 +5097,7 @@ function openNext() {
   openModal(`<h1>💡 What to do next</h1>${nextHTML()}<p class="muted">This tip updates as you play — tap the 💡 line under your money any time.</p>
     <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, { close: closeModal, menu: () => { closeModal(); openHelp(false); } });
 }
-document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
+document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
 
 // corner map show/hide (remembered on this device)
 let mmHidden = localStorage.getItem('bb.mmHidden') === '1';
@@ -5593,6 +5600,133 @@ function drawHauler(g, onScreen) {
 const HAUL_LABEL = { sell: 'ON — sells your grain at the Elevator', bins: 'ON — stores grain in your bins (sells the rest)', off: 'OFF — only when you press C' };
 function cycleHaulMode() { haulMode = haulMode === 'sell' ? 'bins' : haulMode === 'bins' ? 'off' : 'sell'; }
 
+// =====================================================================
+//  👷 Helpers — give your spouse, teens, crew (or a day laborer) a job; younger kids get chores
+// =====================================================================
+const CREW_NAMES = ['Rusty', 'Jo', 'Pat', 'Mo', 'Dee', 'Hal', 'Kit', 'Ozzie', 'Lou', 'Bev'];
+const OP_ICON = { harvest: '🌾', cultivate: '🚜', seed: '🌱', fertilize: '💧' }, OP_ING = { harvest: 'Harvesting', cultivate: 'Cultivating', seed: 'Planting', fertilize: 'Fertilizing' };
+const CHORES = [
+  { id: 'eggs', e: '🥚', t: 'Collect the eggs', pay: [40, 90], done: n => `${n} found a basket of eggs and sold them at the farm stand` },
+  { id: 'lemon', e: '🍋', t: 'Run a lemonade stand', pay: [20, 140], done: n => `${n}'s lemonade stand was a hit` },
+  { id: 'veg', e: '🥕', t: 'Pick veggies in the garden', pay: [50, 100], done: n => `${n} picked a wagon of veggies for the farm stand` },
+  { id: 'shed', e: '🧹', t: 'Tidy the machine shed', pay: [0, 0], done: n => `${n} tidied the shed and polished the machines — every vehicle got a little repair` },
+  { id: 'dog', e: '🐕', t: 'Walk the dog', pay: [0, 0], need: () => !!fam.dog, done: n => `${n} and ${fam.dog ? fam.dog.name : 'the dog'} had a great walk` },
+];
+function helperList() {
+  const L = [];
+  if (fam.spouse) L.push({ id: 'spouse', name: npcName(fam.spouse).split(' ')[0], icon: '💍', crew: true, role: 'Your spouse' });
+  fam.kids.forEach((k, i) => { const st = kidStage(k); if (st === 'teen') L.push({ id: 'kid' + i, name: k.name, icon: k.girl ? '👧' : '👦', crew: true, role: 'Teen · can drive machines' }); else if (st === 'child') L.push({ id: 'kid' + i, name: k.name, icon: k.girl ? '👧' : '👦', child: true, ki: i, role: 'Too young to drive · does chores' }); });
+  for (let i = 0; i < crew; i++) L.push({ id: 'crew' + i, name: CREW_NAMES[i % CREW_NAMES.length], icon: '👷', crew: true, role: 'Crew · on salary' });
+  L.push({ id: 'laborer', name: 'Day laborer', icon: '🧑‍🌾', crew: false, role: `Hire for a job · ${fmt(DAY_RATE)}/hour`, many: true });
+  return L;
+}
+const helperJob = id => vehicles.find(v => v.ai && !v.ai.npc && v.ai.who === id);
+function jobList() {
+  const J = [], doing = (f, op) => vehicles.some(v => v.ai && !v.ai.npc && v.ai.f === f && attachedOf(v) && attachedOf(v).def.work === op);
+  FIELDS.forEach((F, f) => {
+    const con = activeWork(f); if (!F.owned && !con) return;
+    for (const op of ['harvest', 'cultivate', 'seed', 'fertilize']) {
+      if (!F.owned && con.op !== op) continue;
+      const n = countNeeds(f, op); if (n < 20 || doing(f, op)) continue;
+      J.push({ f, op, n, con: !!con && !F.owned });
+    }
+  });
+  return J;
+}
+function machineFor(op) {
+  const free = v => !v.npc && !v.ai && v !== driving && !v.wrecked;
+  if (op === 'harvest') {
+    for (const v of vehicles) if (v.cat === 'combine' && free(v)) {
+      const h = attachedOf(v); if (h && h.def.work === 'harvest') return { v, im: h };
+      const fh = impls.find(i => !i.attached && !i.npc && i.def.work === 'harvest' && strongEnough(v, i)); if (fh) return { v, im: fh, hook: true };
+    }
+    return null;
+  }
+  for (const v of vehicles) if (v.cat === 'tractor' && free(v)) { const h = attachedOf(v); if (h && h.def.work === op) return { v, im: h }; }
+  const tools = impls.filter(i => !i.attached && !i.npc && i.def.work === op).sort((a, b) => b.def.wU - a.def.wU);
+  for (const i of tools) { const v = vehicles.find(v => v.cat === 'tractor' && free(v) && canTow(v, i)); if (v) return { v, im: i, hook: true }; }
+  return null;
+}
+const needTool = op => ({ harvest: 'a free combine + header', cultivate: 'a free tractor + cultivator', seed: 'a free tractor + seed drill', fertilize: 'a free tractor + sprayer (Farm Shop)' }[op]);
+function assignJob(h, job, crop) {
+  if (h.crew && crewBusy() >= crewTotal()) { toast('All your helpers are busy', 'help', 'bad'); return false; }
+  if (!h.crew && money < 50) { toast("You can't afford a day laborer", 'help', 'bad'); return false; }
+  const m = machineFor(job.op); if (!m) { toast(`No machine free — needs ${needTool(job.op)}`, 'help', 'bad'); return false; }
+  const { v, im } = m, F = FIELDS[job.f];
+  if (m.hook) { const cur = attachedOf(v); if (cur) { cur.attached = null; setAttached(v, null); } im.attached = v; setAttached(v, im); }
+  if (fieldAt(v.x, v.y) !== job.f && !parkVehicleNear(v, (F.x0 + 4) * TS, (F.y0 + 4) * TS)) { toast(`Couldn't get the ${v.name} into ${F.name}`, 'help', 'bad'); return false; }
+  placeAttached(im);
+  if (job.op === 'seed' && crop >= 0) im.seed = crop;
+  im.folded = false; v.speed = 0;
+  v.ai = { f: job.f, crew: !!h.crew, segs: buildPlan(v, im, F), i: 0, paid: 0, left: null, acc: 0, waiting: false, who: h.many ? 'laborer' + Date.now() : h.id, name: h.name };
+  toast(`${h.icon} ${h.name} took the ${v.name} to ${F.name} — ${OP_ING[job.op].toLowerCase()}${job.op === 'seed' ? ' ' + CROPS[im.seed].name.toLowerCase() : ''}`, null, 'good');
+  saveGame(); return true;
+}
+function startChore(h, ch) {
+  fam.chores = fam.chores || {};
+  fam.chores[h.ki] = { id: ch.id, end: gameTime + 120 };
+  toast(`${ch.e} ${h.name} is off to ${ch.t.toLowerCase()}`, null, 'good'); saveGame();
+}
+function updateChores() {
+  if (!fam || !fam.chores) return;
+  for (const ki of Object.keys(fam.chores)) {
+    const c = fam.chores[ki], kid = fam.kids[+ki]; if (!kid) { delete fam.chores[ki]; continue; }
+    if (c.end && gameTime >= c.end) {
+      const ch = CHORES.find(x => x.id === c.id); delete fam.chores[ki];
+      if (!ch) continue;
+      const pay = ch.pay[1] ? 10 * Math.round(rnd(ch.pay[0], ch.pay[1]) / 10) : 0;
+      if (pay) { money += pay; stats.earned += pay; }
+      if (ch.id === 'shed') for (const v of vehicles) if (!v.npc && !v.wrecked) v.damage = Math.max(0, v.damage - 10);
+      stats.chores = (stats.chores || 0) + 1;
+      toast(`${ch.e} ${ch.done(kid.name)}${pay ? ` — +${fmt(pay)}` : ''}!`, null, 'good'); saveGame();
+    }
+  }
+}
+function openHelpers() {
+  const H = helperList();
+  const rows = H.map((h, k) => {
+    if (h.child) {
+      const c = fam.chores && fam.chores[h.ki], ch = c && CHORES.find(x => x.id === c.id);
+      const st = ch ? `${ch.e} ${ch.t} · back in ${durStr(Math.max(5, Math.round(c.end - gameTime)))}` : h.role;
+      return `<div class="prow"><span class="pe">${h.icon}</span><div><b>${h.name}</b><div class="muted">${st}</div></div>${ch ? '' : `<button data-act="chore" data-arg="${k}">Give a chore</button>`}</div>`;
+    }
+    const v = !h.many && helperJob(h.id);
+    const st = v ? `${OP_ICON[attachedOf(v) ? attachedOf(v).def.work : 'cultivate'] || '👷'} ${OP_ING[attachedOf(v) && attachedOf(v).def.work] || 'Working'} ${FIELDS[v.ai.f].name} · ${aiProgress(v)}%` : h.role;
+    const lab = h.many ? vehicles.filter(x => x.ai && !x.ai.npc && !x.ai.crew).length : 0;
+    return `<div class="prow"><span class="pe">${h.icon}</span><div><b>${h.name}</b><div class="muted">${st}${lab ? ` · ${lab} working now` : ''}</div></div>${v ? `<button class="sec" data-act="stop" data-arg="${k}">Call back</button>` : `<button data-act="job" data-arg="${k}">Give a job</button>`}</div>`;
+  }).join('');
+  const none = !fam.spouse && !crew && !fam.kids.length;
+  openModal(`<h1>👷 Helpers</h1><p class="muted">Pick someone and give them a job — they take a free machine to the field and do it while you do something else.${none ? ' <b>Hire crew at the Farm Shop</b>, or use a day laborer.' : ''}</p>${rows}
+    <div class="row-btns"><button class="sec" data-act="close">Close</button></div>`, {
+    job: k => openJobPicker(H[+k]),
+    chore: k => openChorePicker(H[+k]),
+    stop: k => { const v = helperJob(H[+k].id); if (v) { const im = attachedOf(v); v.ai = null; v.speed = 0; if (im && im.def.fold) im.folded = true; toast(`${H[+k].name} stopped and parked the ${v.name}`); } openHelpers(); },
+    close: closeModal,
+  });
+}
+function openJobPicker(h) {
+  const J = jobList().sort((a, b) => ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(a.op) - ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(b.op));
+  const rows = J.map((j, k) => {
+    const m = machineFor(j.op), F = FIELDS[j.f];
+    const btns = !m ? `<span class="muted">needs ${needTool(j.op)}</span>` : j.op === 'seed' ? CROPS.map((c, ci) => `<button data-act="go" data-arg="${k}:${ci}">${c.name}</button>`).join(' ') : `<button data-act="go" data-arg="${k}:-1">Do it</button>`;
+    return `<div class="prow"><span class="pe">${OP_ICON[j.op]}</span><div><b>${{ harvest: 'Harvest', cultivate: 'Cultivate', seed: 'Plant', fertilize: 'Fertilize' }[j.op]} ${F.name}</b>${j.con ? ' <span class="up">★ contract</span>' : ''}<div class="muted">${j.n.toLocaleString()} tiles${m ? ` · uses the ${m.v.name}${m.hook ? ` + ${m.im.def.name}` : ''}` : ''}</div></div><div class="pbtns">${btns}</div></div>`;
+  }).join('');
+  openModal(`<h1>${h.icon} Job for ${h.name}</h1>${rows || '<p class="muted">Nothing needs doing on your fields right now. 🎉</p>'}
+    <div class="row-btns"><button class="sec" data-act="back">Back</button></div>`, {
+    go: a => { const [k, ci] = a.split(':').map(Number); if (assignJob(h, J[k], ci)) closeModal(); },
+    back: openHelpers,
+  });
+}
+function openChorePicker(h) {
+  const list = CHORES.filter(c => !c.need || c.need());
+  openModal(`<h1>${h.icon} Chore for ${h.name}</h1><p class="muted">Chores take about two hours. Some earn a little money!</p>
+    ${list.map((c, k) => `<div class="prow"><span class="pe">${c.e}</span><div><b>${c.t}</b><div class="muted">${c.pay[1] ? `earns about ${fmt(c.pay[0])}–${fmt(c.pay[1])}` : c.id === 'shed' ? 'fixes a little damage on every vehicle' : 'just for fun'}</div></div><button data-act="go" data-arg="${k}">Go!</button></div>`).join('')}
+    <div class="row-btns"><button class="sec" data-act="back">Back</button></div>`, {
+    go: k => { startChore(h, list[+k]); openHelpers(); },
+    back: openHelpers,
+  });
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -5600,7 +5734,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); updateFavour(dt); updateHauler(dt);
+  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(timeScale, .25, 4)); if (started && !mini) updateChores();
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
