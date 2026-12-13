@@ -26,6 +26,10 @@
   #hints kbd, .card kbd { background: #f4ecd0; color: #1e2a22; border-radius: 4px; padding: 0 5px; font-weight: 700; font-family: inherit; font-size: 12px; }
   #hints .ctx { color: #ffe27a; font-weight: 600; }
   #mmwrap { bottom: 14px; right: 14px; padding: 6px; }
+  #mmwrap .mmx { position: absolute; top: -10px; left: -10px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(240,220,150,.5); background: #2a3524; color: #f4ecd0; font-size: 12px; cursor: pointer; pointer-events: auto; padding: 0; line-height: 24px; }
+  #mmwrap .mmx:hover { background: #3d4c33; }
+  #mmshow { position: fixed; bottom: 14px; right: 14px; display: none; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(240,220,150,.4); background: rgba(30,40,26,.88); color: #f4ecd0; font-weight: 700; font-size: 13px; cursor: pointer; z-index: 5; }
+  body.touch #mmshow { top: calc(58px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); bottom: auto; }
   #minimap { width: 270px; height: 198px; image-rendering: pixelated; display: block; border-radius: 4px; }
   #toasts { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
   .toast { background: linear-gradient(180deg, rgba(40, 54, 36, .95), rgba(24, 32, 22, .95)); border: 1px solid #e8d48a; border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 600; animation: tin .25s ease-out; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
@@ -177,7 +181,7 @@
 <div id="hud" class="panel"></div>
 <div id="prices" class="panel"></div>
 <div id="hints" class="panel"></div>
-<div id="mmwrap" class="panel"><canvas id="minimap" width="300" height="220"></canvas></div>
+<div id="mmwrap" class="panel"><canvas id="minimap" width="300" height="220"></canvas><button class="mmx" title="Hide the corner map (N)">✕</button></div><button id="mmshow" title="Show the corner map (N)">🗺️ Map</button>
 <div id="toasts"></div>
 <div id="coach" class="hidden"></div>
 <div id="modal" class="hidden"></div>
@@ -3578,6 +3582,7 @@ addEventListener('keydown', e => {
     case 'BracketLeft': setTimeSpeed(-1); break;
     case 'BracketRight': setTimeSpeed(1); break;
     case 'KeyH': case 'Escape': openHelp(false); break;
+    case 'KeyN': toggleMinimap(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
     case 'Minus': case 'NumpadSubtract': zoom = clamp(zoom / 1.15, .4, 1.8); break;
   }
@@ -4354,12 +4359,12 @@ function updateHUD() {
     hintEl.innerHTML = ctxHint ? `<div class="ctx">${ctxHint.replace(/^[A-Z] · /, '')}</div>` : '';
     document.getElementById('touch').style.display = modalOpen ? 'none' : '';
     const covered = !!mini;   // mini-games and dialogue get the whole screen on a phone
-    hud.style.display = covered ? 'none' : ''; document.getElementById('mmwrap').style.display = covered || bigMap ? 'none' : '';
+    hud.style.display = covered ? 'none' : ''; document.getElementById('mmwrap').style.display = covered || bigMap || mmHidden ? 'none' : ''; mmShowBtn.style.display = mmHidden && !covered && !bigMap && !modalOpen && innerWidth > 560 ? 'block' : 'none';
     document.getElementById('topbtns').style.display = mini ? 'none' : 'flex';
     updateTouchUI();
   } else {
     const big = !!(mini && (mini.clay || mini.you || mini.float || mini.big));   // full-panel minis: clear the minimap and hints off the panel
-    document.getElementById('mmwrap').style.display = big || bigMap ? 'none' : ''; hintEl.style.display = big ? 'none' : '';
+    document.getElementById('mmwrap').style.display = big || bigMap || mmHidden ? 'none' : ''; mmShowBtn.style.display = mmHidden && !mini && !bigMap && !modalOpen ? 'block' : 'none'; hintEl.style.display = big ? 'none' : '';
     hintEl.innerHTML = (ctxHint ? `<div class="ctx">${ctxHint}</div>` : '') + base;
   }
 }
@@ -4999,6 +5004,13 @@ function openNext() {
     <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, { close: closeModal, menu: () => { closeModal(); openHelp(false); } });
 }
 document.getElementById('hud').addEventListener('pointerdown', e => { if (e.target.closest('.next') && !modalOpen) { e.preventDefault(); audio(); openNext(); } });
+
+// corner map show/hide (remembered on this device)
+let mmHidden = localStorage.getItem('bb.mmHidden') === '1';
+const mmShowBtn = document.getElementById('mmshow');
+function toggleMinimap() { mmHidden = !mmHidden; try { localStorage.setItem('bb.mmHidden', mmHidden ? '1' : '0'); } catch (e) {} toast(mmHidden ? 'Corner map hidden — tap 🗺️ Map (or N) to bring it back' : 'Corner map on', 'mm'); }
+document.querySelector('#mmwrap .mmx').addEventListener('click', e => { e.stopPropagation(); toggleMinimap(); });
+mmShowBtn.addEventListener('click', e => { e.stopPropagation(); toggleMinimap(); });
 
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
