@@ -39,6 +39,14 @@
   .card table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .card td { padding: 6px 4px; border-bottom: 1px solid rgba(232,212,138,.15); vertical-align: middle; }
   .card td.r { text-align: right; white-space: nowrap; }
+  .card .prof { display: flex; align-items: center; gap: 14px; margin: 12px 0 6px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(232,212,138,.25); }
+  .card .prof canvas { width: 52px; height: 52px; flex: none; }
+  .card .prof .prof-ic { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: rgba(255,255,255,.08); }
+  .card .prof > div:not(.prof-ic) { flex: 1; min-width: 0; }
+  .card .prof b { display: block; color: #ffe27a; font-size: 16px; }
+  .card .prof span { color: #cfc7a8; font-size: 13px; }
+  .card .prof button { margin: 0; white-space: nowrap; }
+  @media (max-width: 560px) { .card .prof { flex-wrap: wrap; } .card .prof button { width: 100%; } }
   .card .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
   button { background: linear-gradient(180deg, #f3d35c, #ddb436); color: #1e2a22; border: 0; border-radius: 10px; padding: 8px 15px; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; box-shadow: 0 2px 0 #a3801c, 0 4px 10px rgba(0,0,0,.25); transition: transform .08s; }
   button:hover { background: linear-gradient(180deg, #ffe07a, #ecc444); }
@@ -129,6 +137,42 @@ const PXM = 11, KMH = PXM / 3.6;           // pixels per metre, km/h -> px/s
 const T = { GRASS: 0, ROAD: 1, YARD: 2, FIELD: 3, FENCE: 4, BUILD: 5, WATER: 6, BRIDGE: 7, TREE: 8, DIRT: 9, RAMP: 10, PAVE: 11 };
 const SOLID = new Set([T.FENCE, T.BUILD, T.WATER, T.TREE]);
 const SAVE_KEY = 'harvestValley.v3', OLD_SAVES = [['harvestValley.v2', 180], ['harvestValley.v1', 90]];
+// ---------- Game Clubhouse profiles: avatar + cloud save (the game still plays fine offline / as a guest) ----------
+const CLUB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8787' : 'https://clubhouse-api.mark-8a5.workers.dev';
+const CLUB_GAME = 'farming-sim';
+const club = () => window.Clubhouse && window.Clubhouse.profile ? window.Clubhouse : null;
+const saveKey = () => club() ? SAVE_KEY + '.' + club().profile.id : SAVE_KEY;
+let started = false, cloudAt = 0, cloudBusy = false, cloudNote = '';
+function cloudPush(force) {
+  const C = club(); if (!C || !started || cloudBusy || (!force && Date.now() - cloudAt < 60000)) return;
+  const raw = localStorage.getItem(saveKey()); if (!raw) return;
+  cloudBusy = true; cloudAt = Date.now();
+  C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`).then(() => { cloudNote = 'saved'; }, () => { cloudNote = 'offline'; }).finally(() => { cloudBusy = false; });
+}
+// pull the profile's cloud farm into this device's slot when it is newer; a guest farm on this device moves into a brand-new profile
+async function cloudPull() {
+  const C = club(); if (!C) return;
+  let cloud = null; try { cloud = await C.load(CLUB_GAME); } catch (e) { return; }
+  const key = saveKey(); let local = null; try { local = JSON.parse(localStorage.getItem(key)); } catch (e) { /* corrupt */ }
+  if (cloud && cloud.data && (!local || (cloud.data.savedAt || 0) > (local.savedAt || 0))) localStorage.setItem(key, JSON.stringify(cloud.data));
+  else if (!cloud && !local && localStorage.getItem(SAVE_KEY)) { localStorage.setItem(key, localStorage.getItem(SAVE_KEY)); toast('🌾 Your farm on this device now belongs to your profile', null, 'good'); }
+}
+function loadClubhouse() {
+  const sc = document.createElement('script'); sc.src = CLUB_API + '/sdk.js'; sc.async = true;
+  sc.onload = async () => { await Clubhouse.ready(); await cloudPull(); if (!started) openHelp(true); };
+  document.head.appendChild(sc);
+}
+function openProfile(first) {
+  if (!window.Clubhouse) { toast('Profiles need an internet connection', null, 'bad'); return; }
+  if (started) { saveGame(); cloudPush(true); }
+  const before = club() && club().profile.id;
+  Clubhouse.open({ title: '👤 Your Clubhouse profile', onClose: async p => {
+    const now = p && club() ? p.id : null;
+    if (now !== before) { await cloudPull(); if (started) { started = false; newGame(); } openHelp(true); }
+    else if (!started) openHelp(first);
+  } });
+}
+
 const DAY_RATE = 35, CREW_SALARY = 220, CREW_HIRE = 500;
 const BIN_SITES = [[36, 33], [40, 33], [44, 33]], BIN_CAP = 40000, BIN_PRICE = 12000;
 const COOLER_CAP = 12;
@@ -2002,8 +2046,10 @@ function openSleep() {
   });
 }
 function openHelp(first) {
-  const hasSave = !!(localStorage.getItem(SAVE_KEY) || OLD_SAVES.some(([k]) => localStorage.getItem(k)));
-  openModal(`<h1>🌾 Harvest Valley</h1>
+  const hasSave = !!readSave();
+  const C = club(), prof = !first && !C ? '' : C ? `<div class="prof"><canvas id="profCv" width="96" height="96"></canvas><div><b>${C.profile.name.replace(/[<>&]/g, '')}</b><span>${cloudNote === 'offline' ? 'Offline — saving on this device' : 'Cloud saves on'}</span></div><button class="sec" data-act="prof">Avatar &amp; profile</button></div>`
+    : `<div class="prof"><div class="prof-ic">👤</div><div><b>Playing as a guest</b><span>Make a profile to create your avatar and keep your farm on any device.</span></div><button data-act="prof">${window.Clubhouse ? 'Sign in / new profile' : 'Connecting…'}</button></div>`;
+  openModal(`<h1>🌾 Harvest Valley</h1>${prof}
     <p>Grow a farm in a whole farming community: <b>cultivate → seed → harvest → store or sell</b>. Meet the neighbours, take on contracts, haul with semis, fish the lake, float the river on a tube, shoot clays and settle scores at the county fair. Grow into giant tractors and tracked combines from the Farm Shop.</p>
     ${isTouch ? `<h2>Touch controls</h2>
     <div class="grid">
@@ -2034,11 +2080,13 @@ function openHelp(first) {
     🌾 <b>Grain</b>: store it in your roadside bins, sell at the Elevator or Mill, or haul a semi load to the Rail Terminal for +15%.<br>
     ⚠️ Crashes damage vehicles, unfolded gear is too wide for bridges and gets you fined on roads, and watch out for traffic.</p>
     <div class="row-btns">${first && hasSave ? '<button data-act="cont">Continue saved farm</button><button class="sec" data-act="new">New farm</button>' : first ? '<button data-act="new">Start farming</button>' : '<button data-act="close">Back to the farm</button><button class="sec" data-act="reset">Reset farm</button>'}</div>`, {
-    cont: () => { if (!loadGame()) newGame(); closeModal(); },
-    new: () => { newGame(); saveGame(); closeModal(); },
+    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); },
+    new: () => { newGame(); started = true; saveGame(); cloudPush(true); closeModal(); },
+    prof: () => { closeModal(); openProfile(first); },
     close: closeModal,
-    reset: () => { if (confirm('Start a brand new farm? Your progress will be lost.')) { newGame(); saveGame(); closeModal(); } },
+    reset: () => { if (confirm('Start a brand new farm? Your progress will be lost.')) { newGame(); saveGame(); cloudPush(true); closeModal(); } },
   });
+  const pc = document.getElementById('profCv'); if (pc && C) C.drawPortrait(pc, C.profile.avatar);
 }
 
 // =====================================================================
@@ -2844,6 +2892,7 @@ cv.addEventListener('click', e => {
 cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', saveGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden && started) { saveGame(); cloudPush(true); } });
 
 // ---------- touch controls ----------
 const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -2976,21 +3025,24 @@ function newGame() {
   camX = player.x; camY = player.y;
 }
 function saveGame() {
+  if (!started) return;   // never overwrite a save from the title screen
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
       imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, att: i.attached ? own.indexOf(i.attached) : -1 })),
       drv: driving ? own.indexOf(driving) : -1, px: player.x, py: player.y,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(saveKey(), JSON.stringify(data));
+    cloudPush();
   } catch (e) { /* storage unavailable */ }
 }
 function readSave() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.st) return d; } catch (e) { /* corrupt */ }
+  try { const d = JSON.parse(localStorage.getItem(saveKey())); if (d && d.st) return d; } catch (e) { /* corrupt */ }
+  if (club()) return null;   // old-format saves belong to the guest slot
   for (const [key, OW] of OLD_SAVES) {
     try {
       const o = JSON.parse(localStorage.getItem(key));
@@ -3330,25 +3382,38 @@ function drawPerson(g, x, y, a, o) {
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(3, 4, 8, 6, 0, 0, 7); g.fill();
   g.rotate(a);
   g.fillStyle = o.shirt; roundRect(g, -5, -8, 10, 16, 4);
+  if (o.pattern === 'plaid') { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-4, -7, 1.4, 14); g.fillRect(2, -7, 1.4, 14); g.fillRect(-5, -4, 10, 1.4); g.fillRect(-5, 3, 10, 1.4); }
+  else if (o.pattern === 'stripes') { g.fillStyle = 'rgba(255,255,255,.4)'; for (let k = -6; k < 8; k += 4) g.fillRect(-5, k, 10, 1.6); }
+  else if (o.pattern === 'overalls') { g.fillStyle = o.pants; g.fillRect(-5, -5.5, 10, 2.2); g.fillRect(-5, 3.3, 10, 2.2); }
   if (o.apron) { g.fillStyle = '#ddd'; g.fillRect(1, -6, 4, 12); }
+  if (o.hairStyle === 'long') { g.fillStyle = o.hair; g.beginPath(); g.ellipse(-4.5, 0, 5, 6.5, 0, 0, 7); g.fill(); }
+  else if (o.hairStyle === 'pigtails') { g.fillStyle = o.hair; g.beginPath(); g.arc(-3, -7, 2.6, 0, 7); g.arc(-3, 7, 2.6, 0, 7); g.fill(); }
+  else if (o.hairStyle === 'bun') { g.fillStyle = o.hair; g.beginPath(); g.arc(-6.5, 0, 3, 0, 7); g.fill(); }
   g.fillStyle = o.skin; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
   if (o.hat === 'cap') { g.fillStyle = o.hatColor; g.beginPath(); g.arc(-.5, 0, 5.5, 0, 7); g.fill(); g.fillRect(3, -3.5, 5, 7); }
   else if (o.hat === 'straw') { g.fillStyle = '#e3c16f'; g.beginPath(); g.arc(0, 0, 8.5, 0, 7); g.fill(); g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(0, 0, 4.5, 0, 7); g.fill(); }
   else if (o.hat === 'cowboy') { g.fillStyle = o.hatColor; g.beginPath(); g.ellipse(0, 0, 9.5, 7.5, 0, 0, 7); g.fill(); g.fillStyle = shade(o.hatColor, -30); g.beginPath(); g.ellipse(0, 0, 4.5, 3.5, 0, 0, 7); g.fill(); }
-  else { g.fillStyle = o.hair; g.beginPath(); g.arc(-1.5, 0, 5.2, 0, 7); g.fill(); }
+  else if (o.hat === 'beanie') { g.fillStyle = o.hatColor; g.beginPath(); g.arc(-.5, 0, 6, 0, 7); g.fill(); g.fillStyle = shade(o.hatColor, -25); g.beginPath(); g.arc(-.5, 0, 6, -1.2, 1.2); g.lineWidth = 1.6; g.strokeStyle = shade(o.hatColor, -25); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-1, 0, 2, 0, 7); g.fill(); }
+  else { g.fillStyle = o.hair; if (o.hairStyle === 'buzz') g.globalAlpha = .7; g.beginPath(); g.arc(-1.5, 0, o.hairStyle === 'curly' ? 6 : 5.2, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (o.hairStyle === 'curly') { for (let k = 0; k < 6; k++) { const a = k * 1.05; g.beginPath(); g.arc(-1.5 + Math.cos(a) * 4.5, Math.sin(a) * 4.5, 2.2, 0, 7); g.fill(); } } }
   g.restore();
+}
+// the player looks like their Clubhouse avatar (guests get the classic farmer)
+function playerLook() {
+  const C = club(); if (!C) return { shirt: '#2f5d9a', skin: '#e8c27a', hat: 'straw' };
+  const a = C.avatar; return { shirt: a.shirt, skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, pattern: a.pattern, pants: a.pants, hat: a.hat === 'none' ? null : a.hat, hatColor: a.hatColor };
 }
 function drawPlayer(g) {
   if (player.stun > 0) {
     g.save(); g.translate(player.x, player.y); g.rotate(Math.PI / 2);
-    g.fillStyle = '#2f5d9a'; roundRect(g, -10, -5, 16, 10, 4);
-    g.fillStyle = '#e8c27a'; g.beginPath(); g.arc(9, 0, 6, 0, 7); g.fill();
+    const L = playerLook(); g.fillStyle = L.shirt; roundRect(g, -10, -5, 16, 10, 4);
+    g.fillStyle = L.skin; g.beginPath(); g.arc(9, 0, 6, 0, 7); g.fill();
     g.restore();
     const t = performance.now() / 200;
     for (let k = 0; k < 3; k++) { g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText('⭐', player.x + Math.cos(t + k * 2.1) * 12, player.y - 14 + Math.sin(t + k * 2.1) * 4); }
     return;
   }
-  drawPerson(g, player.x, player.y, player.a, { shirt: '#2f5d9a', skin: '#e8c27a', hat: 'straw' });
+  drawPerson(g, player.x, player.y, player.a, playerLook());
 }
 function drawLabel(g, s, x, y, color) {
   g.font = 'bold 11px system-ui'; const w = g.measureText(s).width + 10;
@@ -3618,6 +3683,7 @@ function frame(now) {
 resize();
 newGame();
 openHelp(true);
+loadClubhouse();
 requestAnimationFrame(frame);
 </script>
 </body>
