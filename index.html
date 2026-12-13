@@ -15,6 +15,9 @@
   #hud .big { font-size: 24px; font-weight: 800; color: #ffe27a; letter-spacing: .3px; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
   #hud .next { color: #9df09d; font-weight: 700; cursor: pointer; padding: 3px 0; pointer-events: auto; }
   #hud .next:hover { color: #c8ffc8; }
+  #hud .fav { color: #ffb6c1; font-weight: 700; }
+  #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
+  #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
   .next-box { background: rgba(120,200,120,.1); border: 1px solid rgba(157,240,157,.35); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
   .next-box b { color: #9df09d; } .next-box ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
   #hud .sep { height: 1px; background: rgba(232,212,138,.25); margin: 6px 0; }
@@ -178,7 +181,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud" class="panel"></div>
+<div id="hud" class="panel"></div><div id="tip" class="panel"></div>
 <div id="prices" class="panel"></div>
 <div id="hints" class="panel"></div>
 <div id="mmwrap" class="panel"><canvas id="minimap" width="300" height="220"></canvas><button class="mmx" title="Hide the corner map (N)">✕</button></div><button id="mmshow" title="Show the corner map (N)">🗺️ Map</button>
@@ -2401,6 +2404,8 @@ function guideHTML() {
     ☀️ <b>Summer</b>: County Fair tractor pull, clay shooting, river tubing, hay bales and the <b>Rodeo</b> (barrel racing, bull riding).<br>
     ❄️ <b>Winter</b>: sledding and snowmobile races in the mountains to the south, and ice fishing from the frozen dock.<br>
     🎮 <b>☰ Menu › Play any game</b> lets you play any of them any time, just for fun (no prizes).<br>
+    🤝 <b>Favours</b>: a pink ❗ over someone's head means they need help — find a lost thing, bring home a calf, deliver a gift or catch a fish. A pink arrow shows the way.<br>
+    🔍 Not sure what something is? ${isTouch ? 'Tap it' : 'Point at it with the mouse'} — on the big map too, where every field has its number.<br>
     💡 Stuck? Tap the green <b>Next</b> line under your money for step-by-step help. 🧸 <b>Kid mode</b> (in the Menu) means bumps never damage anything.</p>
     <h2>Around the valley</h2>
     <p>🏘️ <b>Town</b> (east): Town Hall contract board, Dot's Diner (sells your fish), Gus's Trucks (semis), the school, church and park.<br>
@@ -2473,6 +2478,7 @@ const BADGES = [
   ['bales', '🧱', 'Stack Master', 'Stack 15 hay bales', () => (stats.baleBest || 0) >= 15],
   ['maze', '🌽', 'Maze Runner', 'Escape the corn maze', () => (stats.mazeWins || 0) >= 1],
   ['cobs', '✨', 'Golden Ears', 'Find all 5 golden cobs in the maze', () => !!stats.mazeAll],
+  ['neighbour', '🤝', 'Good Neighbour', 'Do 5 favours for neighbours', () => (stats.favours || 0) >= 5],
   ['dog', '🐕', 'Best Friend', 'Adopt a dog', () => !!(fam && fam.dog)],
   ['family', '💍', 'Family Farm', 'Get married', () => !!(fam && fam.spouse)],
 ];
@@ -2821,7 +2827,8 @@ function contractChoices(id) {
   const ch = mine.map(o => ({ t: offerText(o), f: () => acceptOffer(o) ? { lines: [`Much obliged! ${o.type === 'work' ? `${FIELDS[o.f].name} is all yours — bring your own gear.` : 'Bring it to my delivery pit and press E.'}`] } : { lines: ['Looks like your plate\'s full. Finish something first.'] } }));
   return ch.length ? { lines: ['Here\'s what I need done:'], choices: ch.concat([{ t: 'Never mind', f: () => null }]) } : { lines: ['Nothing today. I post new work every morning — the Town Hall board has it all too.'] };
 }
-function scriptFor(n) {
+function scriptFor(n) { return favourScript(n) || baseScript(n); }
+function baseScript(n) {
   const id = n.id, s = npcState[id], day = today();
   const bye = { t: 'See you around', f: () => null };
   const tip = { t: 'Any advice?', f: () => ({ lines: [TIPS[(day + id.length) % TIPS.length]] }) };
@@ -3546,16 +3553,25 @@ function drawBigMap(g) {
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, VW, VH);
   g.imageSmoothingEnabled = false; g.drawImage(mm, x, y, w, h); g.imageSmoothingEnabled = true;
   g.strokeStyle = '#e8d48a'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  bmView = { x, y, s, w, h };
+  FIELDS.forEach((F, i) => {   // field numbers: green = yours, yellow = for sale, grey = a neighbour's
+    const cx = x + (F.x0 + F.x1 + 1) / 2 * s, cy = y + (F.y0 + F.y1 + 1) / 2 * s, r = clamp(Math.min(F.x1 - F.x0, F.y1 - F.y0) * s * .32, 8, 13);
+    const col = F.owned ? '#5fd35f' : F.owner ? '#9aa39a' : '#ffd34d';
+    g.fillStyle = 'rgba(15,20,14,.85)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+    g.fillStyle = col; g.font = `bold ${Math.round(r * 1.15)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), cx, cy + .5); g.textBaseline = 'alphabetic';
+  });
   for (const [name, px, py] of PLACES) { g.font = 'bold 13px system-ui'; const tw = g.measureText(name).width + 10; g.fillStyle = 'rgba(20,26,18,.8)'; g.fillRect(x + px * s - tw / 2, y + py * s - 10, tw, 18); g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(name, x + px * s, y + py * s + 3); }
   for (const c of contracts.active) {
     let px, py;
     if (c.type === 'work') { const F = FIELDS[c.f]; px = (F.x0 + F.x1) / 2; py = (F.y0 + F.y1) / 2; } else { const z = ZONES.find(z => z.id === 'pit' && z.npc === c.npc); px = (z.x0 + z.x1) / 2; py = (z.y0 + z.y1) / 2; }
     g.fillStyle = '#ffd34d'; g.font = 'bold 18px system-ui'; g.fillText('★', x + px * s, y + py * s + 22);
   }
+  { const tg = favourTarget(favour) || (favour && favour.state === 'offer' && npcById(favour.npc) ? { ...npcById(favour.npc), e: '❗' } : null); if (tg) { g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText(tg.e, x + tg.x / TS * s, y + tg.y / TS * s + 7); } }
   const p = driving || player, t = performance.now() / 300;
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + p.x / TS * s, y + p.y / TS * s, 5 + Math.sin(t) * 1.5, 0, 7); g.fill();
   g.strokeStyle = '#e74c3c'; g.lineWidth = 2; g.stroke();
-  txt(g, 'Bushel Bluff · ★ = your contracts · M to close', VW / 2, y - 12, 14, '#f4ecd0');
+  txt(g, `Fields: 🟢 yours · 🟡 for sale · ⚪ neighbours' · ★ contracts · ❗ needs help`, VW / 2, y - 12, 14, '#f4ecd0');
+  txt(g, isTouch ? 'Tap anything to see what it is · tap outside the map to close' : 'Point at anything to see what it is · M to close', VW / 2, y + h + 22, 13, '#d8cfae');
 }
 
 // ---------- input ----------
@@ -3591,9 +3607,10 @@ addEventListener('keyup', e => { keys[e.code] = false; if (mini && mini.keyUp) m
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .4, 1.8); }, { passive: false });
 cv.addEventListener('click', e => {
-  if (bigMap && isTouch) { bigMap = false; return; }
+  if (bigMap && isTouch) { const wp = bmWorld(e.clientX, e.clientY); if (wp) showTip(e.clientX, e.clientY, whatIsAt(...wp), true); else { bigMap = false; tipEl.style.display = 'none'; } return; }
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
+  else if (!mini && !bigMap && !modalOpen && started) { const info = whatIsAt(...toWorld(e.clientX, e.clientY)); showTip(e.clientX, e.clientY, info, true); }
 });
 cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
@@ -3695,6 +3712,7 @@ function onNewDay(day) {
   if (crew > 0) { money -= crew * CREW_SALARY; toast(`Paid ${crew} crew member${crew > 1 ? 's' : ''}: ${fmt(crew * CREW_SALARY)}`, null); }
   for (const c of contracts.active.slice()) if (c.due < day) { contracts.active = contracts.active.filter(x => x !== c); friend(c.npc, -1); toast(`⌛ Contract for ${npcName(c.npc)} expired`, null, 'bad'); }
   genOffers();
+  if (favour && favour.state === 'offer') { favour = null; favourAt = 0; }
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day);
   { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
@@ -3714,7 +3732,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3738,7 +3756,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3806,7 +3824,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid;
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0;
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -4134,6 +4152,7 @@ function drawLabel(g, s, x, y, color) {
   g.fillStyle = color || '#ffe27a'; g.textAlign = 'center'; g.fillText(s, x, y + 3.5);
 }
 function npcMarker(n) {
+  if (favour && !n.family) { const f = favour; if (f.npc === n.id && (f.state === 'offer' || (f.kind === 'lost' && f.got) || (f.kind === 'fish' && cooler.length))) return f.state === 'offer' ? '❗' : '?'; if (f.kind === 'deliver' && f.state === 'active' && f.to === n.id) return '?'; }
   if (n.id === 'teacher' && npcState.teacher.quest === 0) return '!';
   if (n.id === 'teacher' && npcState.teacher.quest === 1 && cooler.some(f => f.n === 'Pike')) return '?';
   if (n.id === 'dot' && cooler.length) return '$';
@@ -4172,6 +4191,7 @@ function render(now) {
   let top = vwH >= WH ? (WH - vwH) / 2 : clamp(camY - vwH / 2, 0, WH - vwH);
   if (shake > 0) { left += (Math.random() - .5) * shakeAmp; top += (Math.random() - .5) * shakeAmp; }
   const onScreen = (x, y, m) => x > left - m && x < left + vwW + m && y > top - m && y < top + vwH + m;
+  viewL = left; viewT = top;
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.fillStyle = '#1b2418'; g.fillRect(0, 0, VW, VH);
   g.setTransform(DPR * zoom, 0, 0, DPR * zoom, -left * DPR * zoom, -top * DPR * zoom);
@@ -4195,6 +4215,7 @@ function render(now) {
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
+  drawFavour(g, now, onScreen);
   if (onScreen(...HP(10, 24), 500)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -4273,6 +4294,7 @@ function render(now) {
     g.fillStyle = vignette.gr; g.fillRect(0, 0, VW, VH);
     drawRain(g, now);
   }
+  if (!mini && started) drawFavourArrow(g, left, top);
   if (mini) {   // shrink mini-game screens to fit small phones
     const [mw, mh] = mini.size || [0, 0];
     uiScale = Math.min(1, mw ? VW / mw : 1, mh ? VH / mh : 1);
@@ -4296,7 +4318,7 @@ const nearWater = p => nearestWaterDir(p.x, p.y, 2) !== null;
 function updateHUD() {
   const day = today() + 1, dk = darkness();
   let h = `<div class="big">${fmt(money)}</div><div>${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${timeLabel(timeScale)}</span></div><div class="sep"></div>`;
-  if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div><div class="sep"></div>`; }
+  if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
     h += `<div><b>${v.name}</b> · ${Math.abs(v.speed / KMH).toFixed(0)} km/h ${v.speed < -1 ? '(reverse)' : ''}</div>`;
@@ -4386,7 +4408,8 @@ function updateMinimap() {
   }
   mmc.putImageData(mmImg, 0, 0);
   for (const v of vehicles) { mmc.fillStyle = v === driving ? '#fff' : v.npc ? '#9aa' : v.wrecked ? '#ff5a4a' : v.ai ? '#9df09d' : v.cat === 'combine' ? '#ffd34d' : '#e8e8e8'; mmc.fillRect(Math.floor(v.x / TS) - 1, Math.floor(v.y / TS) - 1, 3, 3); }
-  for (const n of npcs) { const mk = npcMarker(n); if (mk) { mmc.fillStyle = '#ffd34d'; mmc.fillRect(Math.floor(n.x / TS) - 1, Math.floor(n.y / TS) - 1, 3, 3); } }
+  { const tg = favourTarget(favour); if (tg) { mmc.fillStyle = '#ff8fb1'; mmc.fillRect(Math.floor(tg.x / TS) - 2, Math.floor(tg.y / TS) - 2, 5, 5); } }
+  for (const n of npcs) { const mk = npcMarker(n); if (mk) { mmc.fillStyle = mk === '❗' ? '#ff8fb1' : '#ffd34d'; mmc.fillRect(Math.floor(n.x / TS) - 1, Math.floor(n.y / TS) - 1, 3, 3); } }
   if (!driving) { mmc.fillStyle = '#fff'; mmc.fillRect(Math.floor(player.x / TS) - 2, Math.floor(player.y / TS) - 2, 4, 4); }
 }
 
@@ -4985,6 +5008,7 @@ function nextStep() {
     return { t: 'Combine tank is full — unload it', steps: [`Park beside a tractor pulling a grain trailer and press ${k('U', 'Unload')} to swing out the pipe.`, 'Or drive straight to the Elevator or the Mill and sell from the yellow Sell Grain area.'] };
   if (src && src.fill > 0 && v.cat !== 'combine')
     return { t: 'Sell your grain at the Elevator or Mill', steps: ['Drive into the yellow Sell Grain area at the Elevator (next to your farm) or the Mill.', `Press ${k('E', 'the big button')} to see today's price and sell.`, 'Prices change every day — the Grain prices box shows which way they are moving.'] };
+  if (favour && favour.state === 'active') { const f = favour; return { t: favourGoal(f), steps: [f.kind === 'lost' && !f.got ? `Follow the pink arrow at the edge of the screen — the ${f.name} is sparkling in the grass.` : f.kind === 'calf' && !f.follow ? `Follow the pink arrow to find ${f.name}, then walk right up to her.` : f.kind === 'calf' ? `Walk slowly back to ${favWho(f.npc)} — ${f.name} follows you.` : f.kind === 'fish' && !cooler.length ? `Go to the Fishing Dock on the lake and press ${k('F', 'Fish')} (in winter you ice fish).` : `Follow the pink arrow to ${favWho(f.kind === 'deliver' ? f.to : f.npc)}.`, `When you get there, press ${k('E', 'the big button')} to talk.`, `Changed your mind? Talk to ${favWho(f.npc)} and say you can't do it.`] }; }
   const ripe = most('ripe');
   if (ripe) return { t: `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
   if (season === 3) return { t: 'Winter: crops rest — go have some fun!', steps: ['Sledding Hill and the Snowmobile Trail are in the mountains to the south (' + map + ').', `The lake is frozen: walk onto the Fishing Dock and press ${k('E', 'the big button')} to ice fish.`, 'Get your fields cultivated now, so you can plant the moment spring arrives.'] };
@@ -4993,6 +5017,7 @@ function nextStep() {
   const plow = most('plow');
   if (plow) return { t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — canola earns the most.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
   const fun = season === 1 ? 'the County Fair and the Rodeo are open' : season === 2 ? 'the Corn Maze is open' : 'go meet the neighbours in town';
+  if (favour && favour.state === 'offer') return { t: `${favWho(favour.npc)} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
   if (own.some(i => per[i].grow > 0))
     return { t: 'Crops are growing — earn some money meanwhile', steps: [`Crops take a few days. Sleep in the Farmhouse after 17:00, or speed up time with ${k(']', 'the ⏩ button')}.`, 'Take a job from the contract board in the Town Hall — neighbours pay well.', `It's ${SEASONS[season].name}: ${fun}.`, 'Save up for another field — look for FOR SALE signs on the map.'] };
   return { t: 'Buy more land or take a contract', steps: ['Fields with a FOR SALE sign can be bought at the Farm Shop.', 'The contract board in the Town Hall always has work.', `It's ${SEASONS[season].name}: ${fun}.`] };
@@ -5012,6 +5037,244 @@ function toggleMinimap() { mmHidden = !mmHidden; try { localStorage.setItem('bb.
 document.querySelector('#mmwrap .mmx').addEventListener('click', e => { e.stopPropagation(); toggleMinimap(); });
 mmShowBtn.addEventListener('click', e => { e.stopPropagation(); toggleMinimap(); });
 
+// =====================================================================
+//  Neighbour favours — small, kid-friendly jobs. A ❗ over someone's head means they need a hand.
+// =====================================================================
+let favour = null, favourAt = 0;
+const FAV_ITEMS = {
+  walt: ['👓', 'reading glasses'], bea: ['🪴', 'flower pot'], mayor: ['🔑', 'town hall keys'], pastor: ['📖', 'hymn book'],
+  sheriff: ['📻', 'radio'], tommy: ['⚽', 'soccer ball'], maya: ['🪁', 'kite'], leo: ['🧸', 'teddy bear'], gus: ['🔧', 'lucky wrench'],
+  earl: ['☕', 'thermos'], teacher: ['🔔', 'school bell'], dot: ['🥄', 'big soup spoon'], hank: ['🧤', 'work gloves'], rosa: ['🎩', 'sun hat'],
+};
+const FAV_GIFTS = { dot: ['🥧', 'apple pie', ['walt', 'sheriff', 'pastor', 'gus']], bea: ['💐', 'bunch of flowers', ['mayor', 'pastor', 'teacher', 'dot']],
+  earl: ['✉️', 'letter', ['mayor', 'gus']], hank: ['🥚', 'basket of eggs', ['dot', 'bea']], rosa: ['🌽', 'sack of sweet corn', ['dot', 'walt']],
+  teacher: ['🎨', 'drawing from the class', ['mayor', 'pastor']], walt: ['🍯', 'jar of honey', ['bea', 'dot']] };
+const CALF_NAMES = { hank: 'Buttercup', rosa: 'Pepper' };
+const firstName = id => npcName(id).replace(/^(Mayor|Pastor|Sheriff|Old|Ms\.)\s+/, '').split(' ')[0];
+const favWho = id => ({ mayor: 'the Mayor', pastor: 'Pastor June', sheriff: 'Sheriff Dale', teacher: 'Ms. Okafor', walt: 'Old Walt' }[id] || firstName(id));
+function favourSpot(cx, cy, r0, r1) {   // a random tile you can walk to from (cx, cy), between r0 and r1 tiles away
+  const R = Math.ceil(r1) + 2, W = R * 2 + 1, seen = new Uint8Array(W * W), q = [[cx, cy]], ok = [];
+  seen[R * W + R] = 1;
+  while (q.length) {
+    const [x, y] = q.pop(), d = Math.hypot(x - cx, y - cy);
+    if (d >= r0 && d <= r1) ok.push([x, y]);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, lx = nx - cx + R, ly = ny - cy + R;
+      if (lx < 0 || ly < 0 || lx >= W || ly >= W || seen[ly * W + lx]) continue; seen[ly * W + lx] = 1;
+      const t = getT(nx, ny); if (SOLID.has(t) || t === T.WATER || Math.hypot(nx - cx, ny - cy) > r1 + 1) continue;
+      q.push([nx, ny]);
+    }
+  }
+  const [x, y] = ok.length ? pickOne(ok) : [cx, cy + 2];
+  return { x: (x + .5) * TS, y: (y + .5) * TS };
+}
+function genFavour() {
+  const busy = id => (id === 'teacher' && npcState.teacher && npcState.teacher.quest < 2) || !npcById(id);
+  const opts = [];
+  for (const id of Object.keys(CALF_NAMES)) if (!busy(id)) opts.push(['calf', id], ['calf', id]);
+  for (const id of Object.keys(FAV_ITEMS)) if (!busy(id)) opts.push(['lost', id]);
+  for (const id of Object.keys(FAV_GIFTS)) if (!busy(id)) opts.push(['deliver', id]);
+  for (const id of ['dot', 'pastor', 'teacher', 'walt']) if (!busy(id)) opts.push(['fish', id]);
+  if (!opts.length) return;
+  let [kind, npc] = pickOne(opts);
+  if (favour && favour.npc === npc && opts.length > 1) [kind, npc] = pickOne(opts.filter(o => o[1] !== npc));
+  const d = NPC_DEFS.find(n => n.id === npc), f = { kind, npc, state: 'offer', day: today(), pay: 10 * Math.round(rnd(12, 26)) };
+  if (kind === 'lost') { [f.e, f.name] = FAV_ITEMS[npc]; Object.assign(f, favourSpot(Math.floor(d.x), Math.floor(d.y), 10, 28)); }
+  if (kind === 'calf') { f.e = '🐄'; f.name = CALF_NAMES[npc]; Object.assign(f, favourSpot(Math.floor(d.x), Math.floor(d.y), 18, 34)); f.a = 0; f.pay += 100; }
+  if (kind === 'deliver') { const [e, name, tos] = FAV_GIFTS[npc]; f.e = e; f.name = name; f.to = pickOne(tos.filter(t => npcById(t))); }
+  if (kind === 'fish') { f.e = '🐟'; f.name = 'fish'; f.pay += 60; }
+  favour = f;
+}
+function favourAsk(f) {
+  const n = f.name, to = f.to && favWho(f.to);
+  return {
+    lost: [`Oh, am I glad to see you! I've lost my ${n}.`, `I had it this morning… somewhere around here. Could you look for it? It'll be sparkling in the grass.`],
+    calf: [`Help! My calf ${n} squeezed through the fence and wandered off!`, `Could you find ${n}? Walk right up to her and she'll follow you. Then lead her back here to me.`],
+    deliver: [`I made a ${n} for ${to}. Could you take it over for me?`, `${to} is ${f.to === 'pastor' ? 'at the church' : f.to === 'mayor' ? 'at the Town Hall' : f.to === 'sheriff' ? 'by the Sheriff\'s office' : 'in town'} — just say hello and hand it over.`],
+    fish: [`I'm one fish short for ${f.npc === 'dot' ? 'Friday\'s fish fry' : f.npc === 'pastor' ? 'the church picnic' : f.npc === 'teacher' ? 'our class science lesson' : 'my supper'}!`, 'Could you catch me any fish at all? The dock on the lake is a good spot.'],
+  }[f.kind];
+}
+function favourGoal(f) {
+  if (!f) return '';
+  if (f.kind === 'lost') return f.got ? `Take the ${f.name} back to ${favWho(f.npc)}` : `Find ${favWho(f.npc)}'s ${f.name}`;
+  if (f.kind === 'calf') return f.follow ? `Lead ${f.name} back to ${favWho(f.npc)}` : `Find ${f.name} the calf and walk up to her`;
+  if (f.kind === 'deliver') return `Take the ${f.name} to ${favWho(f.to)}`;
+  return cooler.length ? `Give a fish to ${favWho(f.npc)}` : `Catch a fish for ${favWho(f.npc)}`;
+}
+function favourTarget(f) {   // where to go next
+  if (!f || f.state !== 'active') return null;
+  if ((f.kind === 'lost' && !f.got) || (f.kind === 'calf' && !f.follow)) return { x: f.x, y: f.y, e: f.e };
+  if (f.kind === 'fish' && !cooler.length) { const z = ZONES.find(z => z.id === 'fish'); if (z) return { x: (z.x0 + z.x1 + 1) / 2 * TS, y: (z.y0 + z.y1 + 1) / 2 * TS, e: '🎣' }; return null; }
+  const n = npcById(f.kind === 'deliver' ? f.to : f.npc); return n ? { x: n.x, y: n.y, e: '🙂' } : null;
+}
+function finishFavour(by) {
+  const f = favour; if (!f) return;
+  money += f.pay; stats.earned += f.pay; stats.favours = (stats.favours || 0) + 1;
+  friend(f.npc, 2, true); if (by && by !== f.npc) friend(by, 1, true);
+  toast(`🤝 Favour done! ${favWho(f.npc)} gave you ${fmt(f.pay)} · ♥ ${heartStr(f.npc)}`, null, 'good'); sfxDing();
+  for (let k = 0; k < 24; k++) emit(player.x, player.y - 10, ['#ffd34d', '#ff8fb1', '#9df09d'][k % 3], 1, 4, 1, 160, 3, -60);
+  favour = null; favourAt = gameTime + 90; saveGame();
+}
+// Dialogue hook: returns a script when this person is part of today's favour, else null
+function favourScript(n) {
+  const f = favour; if (!f || n.family) return null;
+  const other = { t: 'Something else…', f: () => baseScript(n) };
+  if (f.kind === 'deliver' && f.state === 'active' && f.to === n.id)
+    return { lines: [`${f.e} A ${f.name} from ${favWho(f.npc)}? For me?`, 'Oh, that is SO kind. Please tell them thank you!'], choices: [{ t: `Hand over the ${f.name}`, f: () => { finishFavour(n.id); return { lines: ['You\'re a wonderful neighbour. Come by any time!'] }; } }] };
+  if (f.npc !== n.id) return null;
+  if (f.state === 'offer') return { lines: [greet(n), ...favourAsk(f)], choices: [
+    { t: '❗ Sure, I\'ll help!', f: () => { f.state = 'active'; saveGame(); toast(`🤝 Favour: ${favourGoal(f)} — follow the arrow`, null, 'good'); return { lines: [f.kind === 'deliver' ? `Here you go — careful, don't drop it! ${f.e}` : 'Thank you! Follow the arrow at the edge of the screen if you get lost.'] }; } },
+    { t: 'Not right now', f: () => baseScript(n) }] };
+  const giveUp = { t: 'I can\'t do it, sorry', f: () => { favour = null; favourAt = gameTime + 60; saveGame(); return { lines: ['That\'s alright, dear. Thanks for trying!'] }; } };
+  if (f.kind === 'lost' && f.got) return { lines: [`My ${f.name}! ${f.e} You found it!`], choices: [{ t: `Give back the ${f.name}`, f: () => { finishFavour(); return { lines: ['I\'d be lost without you. Here\'s a little something for your trouble.'] }; } }] };
+  if (f.kind === 'fish' && cooler.length) {
+    const k = cooler.reduce((b, x, i) => x.v < cooler[b].v ? i : b, 0);
+    return { lines: [`Is that a ${cooler[k].n} in your cooler? 🐟`], choices: [{ t: `Give the ${cooler[k].n}`, f: () => { cooler.splice(k, 1); finishFavour(); return { lines: ['Perfect! Exactly what I needed.'] }; } }, other] };
+  }
+  const ask = f.kind === 'lost' ? `Any sign of my ${f.name}? It should be sparkling somewhere nearby.` : f.kind === 'calf' ? `Have you found ${f.name}? She can't have gone far.` : f.kind === 'deliver' ? `Did ${favWho(f.to)} like the ${f.name}?` : 'Any luck catching a fish yet?';
+  return { lines: [ask, 'Follow the arrow at the edge of the screen — it points the way.'], choices: [{ t: 'I\'m on it!', f: () => null }, giveUp, other] };
+}
+function updateFavour(dt) {
+  if (!started) return;
+  if (!favour) { if (gameTime >= favourAt && !mini) genFavour(); return; }
+  const f = favour; if (f.state !== 'active' || mini) return;
+  const me = driving || player;
+  if (f.kind === 'lost' && !f.got && Math.hypot(me.x - f.x, me.y - f.y) < 34) { f.got = true; sfxDing(); toast(`${f.e} Found the ${f.name}! Take it back to ${favWho(f.npc)}`, null, 'good'); saveGame(); }
+  if (f.kind === 'calf') {
+    const d = Math.hypot(me.x - f.x, me.y - f.y), home = npcById(f.npc);
+    if (!f.follow) {
+      f.t = (f.t || 0) - dt; if (f.t <= 0) { f.t = 1.5 + Math.random() * 3; f.wa = Math.random() < .5 ? null : Math.random() * 6.283; }
+      if (f.wa != null) { const nx = f.x + Math.cos(f.wa) * 18 * dt, ny = f.y + Math.sin(f.wa) * 18 * dt; if (!solidAt(nx, ny) && !solidAt(nx, ny, false) && getT(Math.floor(nx / TS), Math.floor(ny / TS)) !== T.WATER) { f.x = nx; f.y = ny; f.a = f.wa; } else f.wa = null; }
+      if (d < 46) { f.follow = true; blip(880, .08, .05); toast(`🐄 ${f.name} is following you! Lead her home to ${favWho(f.npc)}`, null, 'good'); }
+    } else {
+      if (d > 520) { f.follow = false; toast(`🐄 ${f.name} lost sight of you — go back and get her`, 'calf', 'bad'); }
+      else if (d > 38) { const sp = Math.min(driving ? 260 : 190, (d - 30) * 3), a = Math.atan2(me.y - f.y, me.x - f.x); f.x += Math.cos(a) * sp * dt; f.y += Math.sin(a) * sp * dt; f.a = a; }
+      if (home && Math.hypot(home.x - f.x, home.y - f.y) < 90) { toast(`🐄 ${f.name} is home safe!`, null, 'good'); finishFavour(); }
+    }
+  }
+}
+function drawCalf(g, x, y, a, t) {
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(1.45, 1.45);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(3, 4, 15, 9, 0, 0, 7); g.fill();
+  const leg = Math.sin(t * 10) * 2; g.fillStyle = '#5b3a29'; for (const [lx, ly] of [[-8, -7], [-8, 5], [7, -7], [7, 5]]) g.fillRect(lx + (lx > 0 ? leg : -leg), ly, 3, 3);
+  g.fillStyle = '#f4efe4'; g.beginPath(); g.ellipse(0, 0, 14, 8.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#8b5a3c'; g.beginPath(); g.ellipse(-4, -2, 5, 4, .4, 0, 7); g.fill(); g.beginPath(); g.ellipse(6, 3, 4, 3, -.3, 0, 7); g.fill();
+  g.strokeStyle = '#5b3a29'; g.lineWidth = 2; g.beginPath(); g.moveTo(-13, 0); g.lineTo(-18, Math.sin(t * 6) * 3); g.stroke();
+  g.fillStyle = '#f4efe4'; g.beginPath(); g.ellipse(16, 0, 6, 5, 0, 0, 7); g.fill();
+  g.fillStyle = '#f3b6b6'; g.beginPath(); g.ellipse(21, 0, 3, 3.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#8b5a3c'; g.beginPath(); g.ellipse(13, -6, 3, 2, -.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(13, 6, 3, 2, .5, 0, 7); g.fill();
+  g.fillStyle = '#e74c3c'; g.fillRect(10, -5, 2, 10); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(11, 5.5, 1.8, 0, 7); g.fill();
+  g.restore();
+}
+function drawFavour(g, now, onScreen) {
+  const f = favour; if (!f || f.state !== 'active') return;
+  const t = now / 1000;
+  if (f.kind === 'lost' && !f.got && onScreen(f.x, f.y, 40)) {
+    for (let k = 0; k < 5; k++) { const a = t * 2 + k * 1.256, r = 18 + Math.sin(t * 3 + k) * 4; g.fillStyle = `rgba(255,240,150,${.5 + .5 * Math.sin(t * 5 + k)})`; g.fillRect(f.x + Math.cos(a) * r - 1.5, f.y + Math.sin(a) * r - 1.5, 3, 3); }
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(f.x, f.y + 9, 9, 3.5, 0, 0, 7); g.fill();
+    g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText(f.e, f.x, f.y + 4 - Math.abs(Math.sin(t * 3)) * 5);
+    if (Math.hypot((driving || player).x - f.x, (driving || player).y - f.y) < 220) drawLabel(g, `${favWho(f.npc)}'s ${f.name}`, f.x, f.y + 22, '#ffb6c1');
+  }
+  if (f.kind === 'calf' && onScreen(f.x, f.y, 40)) {
+    drawCalf(g, f.x, f.y, f.a || 0, f.follow ? t : t * .3);
+    if (!f.follow) { g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.fillStyle = '#ffb6c1'; g.fillText('♥', f.x, f.y - 18 + Math.sin(t * 4) * 2); drawLabel(g, f.name, f.x, f.y + 20, '#ffb6c1'); }
+  }
+  const carry = (f.kind === 'lost' && f.got) || f.kind === 'deliver';
+  if (carry && !driving) { g.font = '15px system-ui'; g.textAlign = 'center'; g.fillText(f.e, player.x + 10, player.y - 14); }
+}
+function drawFavourArrow(g, left, top) {   // screen-space pointer toward the current favour goal
+  const tg = favourTarget(favour); if (!tg) return;
+  const sx = (tg.x - left) * zoom, sy = (tg.y - top) * zoom, m = 46;
+  if (sx > m && sx < VW - m && sy > m + 30 && sy < VH - m) return;   // on screen already
+  const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx);
+  const k = Math.min((VW / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
+  const x = cx + Math.cos(a) * k, y = cy + Math.sin(a) * k, b = Math.sin(performance.now() / 180) * 4;
+  g.save(); g.translate(x + Math.cos(a) * b, y + Math.sin(a) * b);
+  g.fillStyle = 'rgba(20,26,18,.85)'; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.strokeStyle = '#ffb6c1'; g.lineWidth = 3; g.stroke();
+  g.font = '18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tg.e, 0, 1); g.textBaseline = 'alphabetic';
+  g.rotate(a); g.fillStyle = '#ffb6c1'; g.beginPath(); g.moveTo(34, 0); g.lineTo(23, -8); g.lineTo(23, 8); g.closePath(); g.fill();
+  g.restore();
+}
+
+// =====================================================================
+//  "What's this?" — hover (mouse) or tap (touch) anything in the world to see what it is
+// =====================================================================
+let viewL = 0, viewT = 0, bmView = null;
+const bmWorld = (cx, cy) => { const b = bmView; if (!b) return null; const tx = (cx - b.x) / b.s, ty = (cy - b.y) / b.s; return tx < 0 || ty < 0 || tx >= MW || ty >= MH ? null : [tx * TS, ty * TS]; };
+const tipEl = document.getElementById('tip');
+const BUILD_INFO = {
+  'Machine Shed': 'Where your tractors and tools park.', 'Farm Shop': 'Buy tractors, tools, boats, grain bins — and hire workers.',
+  'Grain Elevator': 'Sell your grain here: drive a full combine or trailer into the yellow area.', 'Valley Grain Mill': 'Another place to sell grain — pays extra for wheat.',
+  'County Fair': 'Summer fun: tractor pull and clay shooting.', 'First Valley Bank': 'The town bank.', "Dot's Diner": 'Dot cooks here — and buys the fish you catch.',
+  'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "Ms. Okafor's school. The kids play in the yard.",
+  "Gus's Trucks & Trailers": 'Buy a semi truck to haul grain to the Rail Terminal.', 'Valley Church': "Pastor June's church, with a bell tower and a churchyard.",
+  'Fuel & Go': 'The gas station.', 'Bloom & Book': "Sam's flower and book shop.", 'Valley Vet': 'Jess the vet looks after the animals here.',
+  'Miller Farmhouse': "Hank Miller's house.", 'Miller Barn': "Hank Miller's barn.", 'Miller Bins': "Hank's grain bins.",
+  'Delgado House': "Rosa Delgado's house.", 'Delgado Barn': "Rosa Delgado's barn.",
+};
+const WORK_INFO = { cultivate: 'Breaks up the ground so you can plant. Pull it across a field.', seed: 'Plants seeds. Press R in the tractor to pick wheat, corn or canola.',
+  fertilize: 'Sprays fertilizer so crops grow bigger.', harvest: 'Goes on the front of a combine to cut ripe crops.' };
+const TILE_INFO = {
+  [T.ROAD]: ['🛣️ Road', 'Vehicles go fastest on roads.'], [T.YARD]: ['Farmyard', 'Gravel yard for parking machines.'], [T.FENCE]: ['Fence', 'You have to go around — look for a gate.'],
+  [T.WATER]: ['💧 Water', 'Fish from the Fishing Dock or a boat. Frozen in winter!'], [T.BRIDGE]: ['🌉 Bridge', 'A way across the river.'],
+  [T.TREE]: ['🌳 Trees', "Trees can't be driven through."], [T.DIRT]: ['Dirt path', ''], [T.RAMP]: ['Boat ramp', 'Back a boat trailer down here.'],
+  [T.PAVE]: ['Sidewalk', ''], [T.ROCK]: ['⛰️ Mountain rock', 'Too steep and rocky to cross.'], [T.GRASS]: ['🌱 Grass', ''],
+};
+function whatIsAt(wx, wy) {
+  const p = { x: wx, y: wy }, near = (o, r) => Math.hypot(o.x - wx, o.y - wy) < r;
+  const f = favour;
+  if (f && f.state === 'active' && ((f.kind === 'lost' && !f.got) || f.kind === 'calf') && near(f, 28))
+    return f.kind === 'calf' ? [`🐄 ${f.name} the calf`, `${favWho(f.npc)}'s runaway calf. Walk up to her and she'll follow you home.`] : [`${f.e} ${favWho(f.npc)}'s ${f.name}`, 'Walk over it to pick it up, then take it back.'];
+  if (near(player, 16) && !driving) return ['🙂 That\'s you!', 'Walk with WASD or the joystick.'];
+  for (const n of npcs) if (near(n, 20)) {
+    const mk = npcMarker(n), why = mk === '❗' ? 'Needs a favour — go say hi!' : mk === '?' ? 'Waiting for you — go talk to them.' : mk === '$' ? 'Wants to buy your fish.' : mk === '!' ? 'Has work for you.' : mk === '⚔' ? 'Wants to challenge you!' : '';
+    return [`${n.name}`, [n.title, n.family ? '' : heartStr(n.id), why].filter(Boolean).join(' · ')];
+  }
+  if (dog && near(dog, 18)) return ['🐕 Your dog', 'Your best friend follows you around the farm.'];
+  for (const v of vehicles) if (inOBB([wx, wy], vehBody(v))) {
+    const who = v.npc ? `${npcName(v.npc) || 'A neighbour'}'s` : 'Yours';
+    const bits = [v.wrecked ? '🔥 Wrecked — get it towed from the menu' : v.damage > 0 ? `Damage ${Math.round(v.damage)}%` : '', v.cap ? `Tank ${fmtL(v.fill || 0)} / ${fmtL(v.cap)}` : '', v === driving ? "You're driving it" : !v.npc ? 'Walk up and press E to drive' : ''];
+    return [`🚜 ${v.name}`, [who, ...bits].filter(Boolean).join(' · ')];
+  }
+  for (const im of impls) if (inOBB([wx, wy], implBody(im))) {
+    const d = im.def, does = d.work ? WORK_INFO[d.work] : d.grain ? `Carries grain (${fmtL(im.fill || 0)} / ${fmtL(d.cap)}). Fill it from a combine, then sell.` : d === IMPL_DEFS.boatTrailer ? 'Carries your boat to the lake.' : '';
+    return [`🔧 ${d.name}`, `${does} ${im.attached ? 'Hooked up and ready.' : 'Back a tractor up to it and press Q to hitch.'}`];
+  }
+  if (typeof cars !== 'undefined') for (const c of cars) if (near(c, 22)) return ['🚗 Car', `${c.owner || 'A neighbour'} driving through. Watch out!`];
+  const tx = Math.floor(wx / TS), ty = Math.floor(wy / TS);
+  for (const z of ZONES) if (tx >= z.x0 && tx <= z.x1 && ty >= z.y0 && ty <= z.y1) return [`📍 ${z.label.split(' · ')[0]}`, (z.label.split(' · ')[1] || '') + (z.foot ? ' · Walk here and press E' : ' · Drive here and press E')];
+  for (const b of BUILDINGS) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) {
+    if (b === BUILDINGS[0]) return ['🏡 Your farmhouse', 'Sleep, see your family, and upgrade your home. The door is at the front.'];
+    return [`🏠 ${b.name || 'A neighbour\'s house'}`, BUILD_INFO[b.name] || (b.name ? '' : 'Someone in Bushel Bluff lives here.')];
+  }
+  const F = fieldAt(wx, wy);
+  if (F >= 0) { const FF = FIELDS[F]; return [`🌾 ${FF.name}`, `${FF.owner ? npcName(FF.owner) + "'s field" : FF.owned ? 'Your field' : 'For sale — buy it at the Farm Shop'} · ${stateDesc(idx(tx, ty))}`]; }
+  const t = getT(tx, ty), ti = TILE_INFO[t];
+  if (!ti) return null;
+  if (t === T.GRASS && season === 3) return ['❄️ Snow', 'Winter! Crops rest until spring.'];
+  return ti;
+}
+function showTip(cx, cy, info, sticky) {
+  if (!info) { tipEl.style.display = 'none'; return; }
+  tipEl.innerHTML = `<b>${info[0]}</b>${info[1] ? `<div>${info[1]}</div>` : ''}`;
+  tipEl.style.display = 'block';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  tipEl.style.left = Math.round(clamp(cx + 16, 6, innerWidth - w - 6)) + 'px';
+  tipEl.style.top = Math.round(cy + 18 + h > innerHeight - 6 ? cy - h - 12 : cy + 18) + 'px';
+  clearTimeout(showTip.t); if (sticky) showTip.t = setTimeout(() => tipEl.style.display = 'none', 3500);
+}
+const toWorld = (cx, cy) => [viewL + cx / zoom, viewT + cy / zoom];
+let hoverAt = null;
+cv.addEventListener('mousemove', e => {
+  if (bigMap && !isTouch && !mini) { const wp = bmWorld(e.clientX, e.clientY), info = wp && whatIsAt(...wp); const plain = !info || /Grass|Snow|Road|Sidewalk|Dirt path/.test(info[0]); cv.style.cursor = plain ? '' : 'help'; showTip(e.clientX, e.clientY, plain ? null : info); return; }
+  if (isTouch || mini || bigMap || modalOpen || !started) { tipEl.style.display = 'none'; cv.style.cursor = ''; return; }
+  hoverAt = [e.clientX, e.clientY];
+  const info = whatIsAt(...toWorld(e.clientX, e.clientY)), plain = !info || /Grass|Snow|Road|Sidewalk|Dirt path/.test(info[0]);
+  cv.style.cursor = plain ? '' : 'help';
+  showTip(e.clientX, e.clientY, plain ? null : info);
+});
+cv.addEventListener('mouseleave', () => { tipEl.style.display = 'none'; });
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -5019,7 +5282,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay();
+  endFreePlay(); updateFavour(dt);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
   requestAnimationFrame(frame);
