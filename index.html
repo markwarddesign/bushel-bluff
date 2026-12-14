@@ -129,6 +129,12 @@
   .card .games-btn { display: block; width: 100%; margin: 12px 0 4px; padding: 14px; font-size: 16px; background: linear-gradient(180deg, #5fb0e8, #3b8ccb); color: #fff; border-color: #2c6fa3; }
   .card.wide { width: min(720px, 100%); }
   .card .kid-btn { display: block; width: 100%; margin: 6px 0; padding: 10px 14px; text-align: left; background: rgba(255,255,255,.06); color: #f4ecd0; border: 1px dashed rgba(240,220,150,.4); font-weight: 600; }
+  .set-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 14px; } .set-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; background: rgba(255,255,255,.06); color: #f4ecd0; border: 1px solid rgba(240,220,150,.25); border-radius: 14px; font-size: 16px; }
+  .set-row .set-e { font-size: 30px; width: 40px; text-align: center; } .set-row .set-t { flex: 1; display: flex; flex-direction: column; gap: 3px; } .set-row small { opacity: .75; font-size: 13px; font-weight: 400; }
+  .set-row .sw { width: 58px; height: 32px; border-radius: 16px; background: #555; position: relative; flex: none; transition: background .2s; } .set-row .sw i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; } .set-row .sw.on { background: #2ecc71; } .set-row .sw.on i { left: 29px; }
+  .set-row .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .set-row .seg button { padding: 8px 12px; font-size: 14px; background: rgba(255,255,255,.08); color: #f4ecd0; border: 2px solid transparent; border-radius: 10px; } .set-row .seg button.on { border-color: #ffe27a; background: rgba(255,226,122,.18); font-weight: 700; }
+  .grown { margin: 14px 0 6px; padding: 8px 12px; border: 1px dashed rgba(255,255,255,.25); border-radius: 12px; } .grown summary { cursor: pointer; font-weight: 700; } .gate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .pk .pk-e { font-size: 24px; } .pk kbd { margin-left: auto; opacity: .7; font-size: 11px; }
   .card .kid-btn.on { background: rgba(255,182,193,.18); border: 1px solid #ffb6c1; }
   .card .kid-btn span { display: block; font-weight: 400; font-size: 12px; opacity: .75; }
   @media (max-width: 560px) { .card .prof { flex-wrap: wrap; } .card .prof button { width: 100%; } }
@@ -1449,7 +1455,9 @@ function closeModal() { modal.classList.add('hidden'); modalOpen = false; for (c
 
 // ---------- sound ----------
 let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (AC.state === 'suspended') AC.resume(); return AC; }
+let soundOff = (() => { try { return localStorage.getItem('bb.sound') === 'off'; } catch (e) { return false; } })();
+function setSound(on) { soundOff = !on; try { localStorage.setItem('bb.sound', on ? 'on' : 'off'); } catch (e) {} if (AC) { if (on) AC.resume(); else AC.suspend(); } }
+function audio() { if (soundOff) return null; if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (AC.state === 'suspended') AC.resume(); return AC; }
 function noiseBurst(dur, vol, type, freq) {
   const a = audio(); if (!a) return;
   const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate), d = buf.getChannelData(0);
@@ -2639,8 +2647,9 @@ function openGuide(back) {
 function openHelp(first) {
   if (first) return openStart();
   nextTip = nextStep();
-  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="haul">🚚 Auto-haul: <b>${HAUL_LABEL[haulMode].split(' — ')[0]}</b> <span>${HAUL_LABEL[haulMode].split(' — ')[1]} · tap to change</span></button><button class="kid-btn" data-act="units">🚗 Speed shown in: <b>${useMph ? 'mph' : 'km/h'}</b> <span>Tap to switch to ${useMph ? 'km/h' : 'mph'}</span></button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
-    <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">Lesson</button><button class="sec" data-act="reset">New farm</button></div>`, {
+  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="settings">⚙️ <b>Settings</b> <span>Kid mode, sounds, time speed, grain trucks…</span></button>${badgesHTML()}${guideHTML()}
+    <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">🎓 Lesson</button></div>`, {
+    settings: () => openSettings(() => openHelp(false)),
     prof: () => { closeModal(); openProfile(false); },
     out: signOutProfile,
     games: () => { closeModal(); openGames(); },
@@ -2653,6 +2662,40 @@ function openHelp(first) {
     close: closeModal,
     lesson: () => { closeModal(); startTutorial(); },
     reset: () => { if (confirm('Start a brand new farm? Your progress will be lost.')) { newGame(); saveGame(); cloudPush(true); closeModal(); offerLesson(); } },
+  });
+  drawProfCv();
+}
+// ⚙️ Settings — big switches, plain words; starting over is behind a grown-up check
+function openSettings(back) {
+  const tog = (act, e, t, d, on) => `<button class="set-row" data-act="${act}"><span class="set-e">${e}</span><span class="set-t"><b>${t}</b><small>${d}</small></span><span class="sw ${on ? 'on' : ''}"><i></i></span></button>`;
+  const pick = (act, e, t, opts, cur) => `<div class="set-row multi"><span class="set-e">${e}</span><span class="set-t"><b>${t}</b><span class="seg">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</span></span></div>`;
+  const re = () => openSettings(back);
+  openModal(`<h1>⚙️ Settings</h1><div class="set-list">
+    ${tog('kid', '🧸', 'Kid mode', kidMode ? 'ON — bumps and crashes never break anything' : 'Turn on so crashes never break anything', kidMode)}
+    ${tog('snd', soundOff ? '🔇' : '🔊', 'Sounds', soundOff ? 'Sounds are off' : 'Engines, beeps and music', !soundOff)}
+    ${tog('mm', '🗺️', 'Little map in the corner', 'Shows where you are', !mmHidden)}
+    ${pick('spd', '⏩', 'How fast the day goes', [[.5, '🐢 Slow'], [1, '🚶 Normal'], [4, '🐇 Fast']], timeScale)}
+    ${pick('haul', '🚚', 'When your combine is full of grain', [['sell', 'A truck sells it'], ['bins', 'A truck puts it in my bins'], ['off', 'I’ll do it myself']], haulMode)}
+    ${pick('units', '🚗', 'Show speed in', [['mph', 'mph'], ['kmh', 'km/h']], useMph ? 'mph' : 'kmh')}
+  </div>
+  <h2>Help</h2><div class="row-btns" style="justify-content:flex-start"><button class="sec" data-act="lesson">🎓 Play the lesson again</button><button class="sec" data-act="guide">📖 How to play</button><button class="sec" data-act="tm">🕰️ Time Machine</button></div>
+  ${profileRow()}
+  <details class="grown"><summary>🔒 Grown-ups only</summary><p class="muted">Start this farm over from the beginning. Everything on this farm will be gone.</p><div class="gate">What is <b>${(re.a = 6 + Math.floor(Math.random() * 4))} × ${(re.b = 3 + Math.floor(Math.random() * 5))}</b>? <input type="number" inputmode="numeric" class="gate-in" style="width:70px"> <button class="sec" data-act="reset">Start over</button></div></details>
+  <div class="row-btns"><button data-act="close">✅ Done</button></div>`, {
+    kid: () => { setKidMode(!kidMode); toast(kidMode ? '🧸 Kid mode ON — bumps never break anything' : 'Kid mode off', 'kid', 'good'); re(); },
+    snd: () => { setSound(soundOff); if (!soundOff) blip(880, .08, .05); re(); },
+    mm: () => { toggleMinimap(); re(); },
+    spd: v => { timeScale = +v; toast(`Time: ${{ .5: '🐢 Slow', 1: '🚶 Normal', 4: '🐇 Fast' }[v]}`, 'time'); re(); },
+    haul: v => { haulMode = v; saveGame(); re(); },
+    units: v => { setUnits(v === 'mph'); re(); },
+    lesson: () => { closeModal(); startTutorial(); },
+    guide: () => { closeModal(); openGuide(re); },
+    tm: () => openTimeMachine(re),
+    prof: () => { closeModal(); openProfile(false); },
+    out: signOutProfile,
+    reset: () => { const v = +(modal.querySelector('.gate-in') || {}).value; if (v !== re.a * re.b) { toast('🔒 Ask a grown-up to help with this one', 'gate', 'bad'); return; }
+      if (confirm(`Start this ${era === 'today' ? '' : ERAS[era].n + ' '}farm over? Everything on it will be gone.`)) { newGame(); applyEra(); saveGame(); cloudPush(true); closeModal(); offerLesson(); } },
+    close: () => { closeModal(); if (back) back(); },
   });
   drawProfCv();
 }
@@ -3845,6 +3888,7 @@ addEventListener('keydown', e => {
     case 'BracketLeft': setTimeSpeed(-1); break;
     case 'BracketRight': setTimeSpeed(1); break;
     case 'KeyH': openHelp(false); break;
+    case 'Comma': openSettings(); break;
     case 'Escape': visiting ? openVisitPause() : openPause(); break;
     case 'KeyO': if (!visiting) openFamilyFarms(); break;
     case 'KeyY': visiting ? toast('You can only build on your own farm!', 'bld') : openBuild(); break;
@@ -6104,13 +6148,13 @@ function drawSky(g, now) {
 //  ⏸ Pause menu — Esc (or ⏸ on touch). The world stops while it's open.
 // =====================================================================
 function openPause(idle) {
-  const K = (k, t, act) => `<button class="pk" data-act="${act}"><kbd>${k}</kbd><span>${t}</span></button>`;
+  const K = (k, t, act, e) => `<button class="pk" data-act="${act}">${e ? `<span class="pk-e">${e}</span>` : ''}<span>${t}</span>${isTouch || !k || /\p{Extended_Pictographic}/u.test(k) ? '' : `<kbd>${k}</kbd>`}</button>`;
   openModal(`<h1>⏸ Paused</h1>${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}<p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
-    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
-    <h2>Shortcuts</h2><div class="pkeys">
-      ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
-      ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('O', 'Family farms', 'ffarms')}${K('Y', 'Build mode', 'bld')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
+    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="settings">⚙️ Settings</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
+    <h2>What do you want to do?</h2><div class="pkeys">
+      ${K('M', 'Map & travel', 'map', '🗺️')}${K('V', 'My vehicles', 'veh', '🚜')}${K('B', 'My jobs', 'jobs', '📋')}
+      ${K('K', 'Helpers', 'helpers', '👷')}${K('P', 'Planner & goals', 'planner', '📱')}${K('C', 'Call the grain truck', 'haul', '🚚')}
+      ${K('G', 'Sticker book', 'stk', '⭐')}${K('L', 'Collections', 'coll', '🦋')}${K('', 'Family album', 'album', '📖')}${K('O', 'Family farms', 'ffarms', '🏡')}${K('Y', 'Build', 'bld', '🏗️')}${K('', 'Paint shop', 'paint', '🖌️')}${K('', 'Decorate yard', 'decor', '🎨')}${K('', 'Time Machine', 'tm', '🕰️')}${K('Tab', 'Last vehicle', 'tab', '🔁')}${K('X', "I'm stuck!", 'stuck', '🆘')}${K('H', 'Help & tips', 'help', '❓')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -6125,6 +6169,8 @@ function openPause(idle) {
     haul: () => { closeModal(); callHauler(); },
     tab: () => { closeModal(); if (lastVeh && lastVeh !== driving) switchTo(lastVeh); else openSwitcher(); },
     help: () => { closeModal(); openHelp(false); },
+    settings: () => openSettings(openPause),
+    tm: () => openTimeMachine(openPause),
     album: () => openAlbum(),
     stuck: () => { closeModal(); unstick(); },
     stk: () => openStickers(openPause),
@@ -6142,6 +6188,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 25, items: [
+    ['⚙️', 'Easier settings', 'Settings now have their own screen with big on/off switches: Kid mode, sounds, the corner map, how fast the day goes and what the grain truck does. Find it in the menu (Esc) → ⚙️ Settings.'],
+    ['🔇', 'Turn sounds off', 'New: switch all the game sounds off (and back on) in Settings.'],
+  ] },
   { v: 24, items: [
     ['🕰️', 'Farm in different eras!', 'Visit the new Time Machine in town (or tap Time Machine on the start screen) to start a farm in the Pioneer 1880s, the 1950s, the Future 2080s — or Dinosaur Times! Each era is its own farm, and your farm today stays safe.'],
   ] },
