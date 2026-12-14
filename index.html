@@ -2470,7 +2470,7 @@ function openShop(mode) {
     veh: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const nv = makeVehicle(t, p.x, p.y, -Math.PI / 2); vehicles.push(nv);
       if (d.hdr) { const h = makeImpl(d.hdr, 0, 0, 0); h.attached = nv; nv.front = h; placeAttached(h); impls.push(h); }
       toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
-    boat: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const tr = makeImpl('boatTrailer', p.x, p.y, -Math.PI / 2); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`${d.name} on its trailer ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
+    boat: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const tr = makeImpl('boatTrailer', p.x, p.y, -Math.PI / 2); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`🚤 Your ${d.name} is on a boat trailer ${dropWhere(p)}`, null, 'good'); setTimeout(() => toast('Hitch the boat trailer to a tractor or truck, tow it to the Boat Ramp at the lake, back down and press E to launch!', 'boathelp'), 1800); saveGame(); openShop(); },
     buy: t => { const d = IMPL_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); impls.push(makeImpl(t, p.x, p.y, -Math.PI / 2)); toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
     paint: () => openPaint(),
@@ -8585,8 +8585,8 @@ function buildShed3D(s) {
   I.onExit = () => { const m = driving || player; if (shedRects().some(r => r.key === s.key && inShed(r, m.x, m.y, 1))) shedSkip = s.key; camX = m.x; camY = m.y; };
   // touch: left side is a joystick
   const ptr = new Map(), tagEl = root.querySelector('.i3tag'), infoEl = root.querySelector('.i3info'), ray = new THREE.Raycaster();
-  const WORK_TXT = { cultivate: 'Loosens the soil so a field is ready to plant.', seed: 'Plants seeds in a cultivated field.', fertilize: 'Fertilized ground grows a bigger crop.', harvest: 'Cuts the crop when it’s ripe.', trailer: 'Carries grain from the combine to the bins.', mow: 'Cuts grass for hay.', bale: 'Rolls cut grass into bales.' };
-  const what = o => { const d = o.def, isV = !!d.L, e = isV ? (o.cat === 'atv' || o.cat === 'utv' ? '🏍️' : o.cat === 'combine' ? '🌾' : o.cat === 'tractor' ? '🚜' : '🚚') : '🔧'; return { e, name: o.name || d.name, isV, txt: d.desc || WORK_TXT[d.work] || (d.cap ? 'Hauls grain.' : '') }; };
+  const WORK_TXT = { boat: 'Carries your boat. Tow it to the Boat Ramp at the lake and back down to launch.', cultivate: 'Loosens the soil so a field is ready to plant.', seed: 'Plants seeds in a cultivated field.', fertilize: 'Fertilized ground grows a bigger crop.', harvest: 'Cuts the crop when it’s ripe.', trailer: 'Carries grain from the combine to the bins.', mow: 'Cuts grass for hay.', bale: 'Rolls cut grass into bales.' };
+  const what = o => { const d = o.def, isV = !!d.L, e = isV ? (o.cat === 'atv' || o.cat === 'utv' ? '🏍️' : o.cat === 'combine' ? '🌾' : o.cat === 'tractor' ? '🚜' : '🚚') : '🔧'; if (o.hasBoat) return { e: '🚤', name: `${VEH_DEFS[o.boatType].name} on its trailer`, isV, txt: `Carries your ${VEH_DEFS[o.boatType].name}. ` + WORK_TXT.boat }; return { e, name: o.name || d.name, isV, txt: (o.hasBoat ? `🚤 ${VEH_DEFS[o.boatType].name} on board. ` : '') + (o.type === 'boatTrailer' ? WORK_TXT.boat : d.desc || WORK_TXT[d.work] || (d.cap ? 'Hauls grain.' : '')) }; };
   const showInfo = o => {
     const w = what(o), att = !w.isV && o.attached, dmg = w.isV ? Math.round(o.damage || 0) : 0;
     let tip = '';
