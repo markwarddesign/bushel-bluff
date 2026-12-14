@@ -542,9 +542,11 @@ const groupOf = (x, y) => GROUPS.find(G => x >= G.r[0] && x < G.r[2] + 1 && y >=
 function RM(x, y) { const G = groupOf(x, y); return G ? [x + G.a[0] * (K - 1), y + G.a[1] * (K - 1)] : [x * K, y * K]; }
 const RMp = p => { const [x, y] = RM(p[0], p[1]); p[0] = x; p[1] = y; return p; };
 const HOME_SHIFT = [GROUPS[0].a[0] * (K - 1), GROUPS[0].a[1] * (K - 1)];
+const HOUSE_DX = -12;   // 🏡 the house sits across the dirt road, west of the machine shed, in its own fenced yard
 const ROAD_Y = [30, 95, 160].map(v => v * K), ROAD_X = [20, 120, 200, 280].map(v => v * K);
 for (const b of BUILDINGS) { const G = groupOf(b.x, b.y); b.town = !!(G && G.town); [b.x, b.y] = RM(b.x, b.y); }
 for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 += y - z.y0; z.x0 = x; z.y0 = y; }
+BUILDINGS[0].x += HOUSE_DX; { const z = ZONES.find(q => q.id === 'house'); z.x0 += HOUSE_DX; z.x1 += HOUSE_DX; }
 [LAMPS, LOT_SPOTS, TRUCK_SPOTS, LAUNCH_SPOTS, BIN_SITES].forEach(list => list.forEach(RMp));
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
 { const b = BUILDINGS.find(q => q.name === 'Valley School'), cx = Math.round(b.x + b.w / 2); ZONES.push({ id: 'school', x0: cx - 3, y0: b.y + b.h, x1: cx + 2, y1: b.y + b.h + 1, label: '🏫 Valley School · lessons, quiz & History Book', foot: true }); }
@@ -1805,7 +1807,8 @@ function checkContracts(dt) {
 // =====================================================================
 //  Homestead & family
 // =====================================================================
-const HOME_AREA = [2 + HOME_SHIFT[0], 23 + HOME_SHIFT[1], 10 + HOME_SHIFT[0], 26 + HOME_SHIFT[1]];
+const HOME_AREA = [2 + HOME_SHIFT[0] + HOUSE_DX, 23 + HOME_SHIFT[1], 10 + HOME_SHIFT[0] + HOUSE_DX, 26 + HOME_SHIFT[1]];
+const HPH = (x, y) => { const p = HP(x, y); p[0] += HOUSE_DX * TS; return p; };   // home-group spot, moved with the house
 const HP = (x, y) => { const [a, b] = RM(x, y); return [a * TS, b * TS]; };   // home-group position in px
 const HOUSE_LEVELS = [
   { name: 'Farmhouse',      price: 0,     kids: 0, desc: 'A snug two-room farmhouse. Room for you — and maybe one more.' },
@@ -1833,7 +1836,7 @@ function syncFamily() {
     const st = kidStage(k); if (st === 'baby') return;
     npcs.push({ id: 'kid' + i, family: true, kidRef: k, name: k.name, title: `Your ${k.girl ? 'daughter' : 'son'} · ${kidAge(k)} days old${st === 'teen' ? ' · farmhand' : ''}`, kid: st === 'child',
       shirt: KID_SHIRTS[i % KID_SHIRTS.length], skin: kidLook(k).skin, hair: k.hair, hat: st === 'teen' ? 'cap' : null, hatColor: '#2f5d9a',
-      x: HP(4 + i * 1.5, 25.5)[0], y: HP(4 + i * 1.5, 25.5)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: Math.random() * 3, talking: false, alert: 0 });
+      x: HPH(4 + i * 1.5, 25.5)[0], y: HPH(4 + i * 1.5, 25.5)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: Math.random() * 3, talking: false, alert: 0 });
     if (!npcState['kid' + i]) npcState['kid' + i] = { pts: 8, talked: -1, beaten: false, quest: 0, challenged: -1 };
   });
 }
@@ -1892,7 +1895,7 @@ function openHome() {
 let dog = null;
 function updateDog(dt) {
   if (!fam.dog) { dog = null; return; }
-  if (!dog) dog = { x: HP(3, 28)[0], y: HP(3, 28)[1], face: 0, wag: 0, pet: 0 };
+  if (!dog) dog = { x: HPH(3, 28)[0], y: HPH(3, 28)[1], face: 0, wag: 0, pet: 0 };
   dog.wag += dt * 10; dog.pet = Math.max(0, dog.pet - dt);
   if (driving) return;
   const d = dist(dog, player);
@@ -1923,19 +1926,23 @@ function drawHomestead(g, now) {
 }
 function drawHomestead0(g, now) {
   drawRanch(g, now);
-  // property line & sign
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([10, 8]); g.lineWidth = 2; g.strokeRect(.3 * TS, 17.3 * TS, 19.4 * TS, 12.6 * TS); g.setLineDash([]);
   const sx = 19.3 * TS, sy = 28.4 * TS;
   g.fillStyle = '#6b4a2a'; g.fillRect(sx - 2, sy, 4, 22);
   g.fillStyle = '#f3ead2'; g.beginPath(); g.roundRect(sx - 54, sy - 20, 108, 24, 4); g.fill(); g.strokeStyle = '#6b4a2a'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#3b2a1a'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillText(`🏡 ${fam.farmName}`, sx, sy - 4);
+  if (fam.spouse) { g.fillStyle = '#c0392b'; g.fillRect(19.6 * TS, 29.2 * TS, 12, 8); g.fillStyle = '#f3ead2'; g.font = '9px system-ui'; g.fillText('STAND', 19.6 * TS + 6, 29.2 * TS - 2); }
+  g.translate(HOUSE_DX * TS, 0);   // everything below belongs to the house yard, across the road
   // garden beds west of the house
   for (let k = 0; k < 3; k++) {
-    const gx = .5 * TS, gy = (19.2 + k * 1.2) * TS;
+    const gx = 1.2 * TS, gy = (19.2 + k * 1.2) * TS;
     g.fillStyle = '#6e4b2f'; g.fillRect(gx, gy, 2.2 * TS, .8 * TS);
     for (let q = 0; q < 6; q++) { g.fillStyle = k === 1 ? '#e74c3c' : k === 2 ? '#f1c40f' : '#5fae3c'; g.beginPath(); g.arc(gx + 6 + q * 11, gy + 13, 4, 0, 7); g.fill(); }
   }
-  if (fam.spouse) { g.fillStyle = '#c0392b'; g.fillRect(19.6 * TS, 29.2 * TS, 12, 8); g.fillStyle = '#f3ead2'; g.font = '9px system-ui'; g.fillText('STAND', 19.6 * TS + 6, 29.2 * TS - 2); }
+  { const P = TS, x0 = .3, y0 = 12.5, x1 = 11.7, y1 = 29.7, col = OLD_TOWN ? '#8a6a43' : FUTURE ? '#36e2ff' : '#f4f1ea';   // a picket fence (split rails in the 1880s, a light fence in the future)
+    const seg = (ax, ay, bx, by) => { g.strokeStyle = col; g.lineWidth = FUTURE ? 2 : 3; g.beginPath(); g.moveTo(ax * P, ay * P); g.lineTo(bx * P, by * P); g.stroke();
+      if (!FUTURE) { g.fillStyle = col; const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) * 2)); for (let k = 0; k <= n; k++) g.fillRect((ax + (bx - ax) * k / n) * P - 2, (ay + (by - ay) * k / n) * P - 2, 4, 4); } };
+    seg(x0, y0, x1, y0); seg(x0, y0, x0, y1); seg(x0, y1, 5, y1); seg(7.5, y1, x1, y1); seg(x1, y0, x1, 22.8); seg(x1, 25.6, x1, y1);   // gates on the road side and at the front
+  }
   // house overlay by level
   const hx = 4 * TS, hy = 19 * TS, hw = 5 * TS, hh = 4 * TS;
   if (fam.house >= 1) {
@@ -2593,6 +2600,7 @@ function doZone(z) {
   else if (z.id === 'maze') inSeason('maze') && openMaze();
   else if (z.id === 'bales') inSeason('bales') && openBales();
   else if (z.id === 'rodeo') inSeason('barrels') && openRodeo();
+  else if (z.id === 'rc') startRC3D();
   else if (z.id === 'sled') inSeason('sled') && openSled();
   else if (z.id === 'snowmo') inSeason('snowmo') && openSnowmo();
   else if (z.id === 'house') enterHouse();
@@ -4272,7 +4280,7 @@ function newGame() {
   const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
   if (era === 'e1880' || era === 'e1950') { vehicles = vehicles.filter(v => v.kind === 'tractor'); impls = impls.filter(i => i.type !== 'header'); }   // starting out: a team (or one old tractor) and hand-me-down tools — hire the harvest crew until you can buy a thresher   // parkNeatly() below tidies these into the shed
   parkNeatly();
-  driving = null; [player.x, player.y] = HP(9, 25.6); player.stun = 0;
+  driving = null; [player.x, player.y] = HPH(7, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
   npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); dog = null;
@@ -4748,7 +4756,7 @@ let vignette = null;
 function render(now) {
   const g = ctx;
   const vwW = VW / zoom, vwH = VH / zoom;
-  const focus = mini && mini.focus ? mini.focus() : bmode ? { x: bmode.cx, y: bmode.cy } : explore && !mini && !bigMap ? explore : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
+  const focus = mini && mini.focus ? mini.focus() : bmode ? { x: bmode.cx, y: bmode.cy } : explore && !mini && !bigMap ? explore : decor ? (([x, y]) => ({ x, y }))(HL(6 + HOUSE_DX, 21)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
   const tgt = driving || player;
   const tx = focus ? focus.x : tgt.x + (driving ? Math.cos(driving.angle) * driving.speed * .5 : 0);
   const ty = focus ? focus.y : tgt.y + (driving ? Math.sin(driving.angle) * driving.speed * .5 : 0);
@@ -4783,7 +4791,7 @@ function render(now) {
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
   drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
-  if (onScreen(...HP(10, 20), 700)) drawHomestead(g, now);
+  if (onScreen(...HP(4, 20), 900)) drawHomestead(g, now);
   drawShedFloors(g, onScreen);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -4851,7 +4859,7 @@ function render(now) {
     const light = (wx, wy, r, a) => { const x = (wx - left) * zoom, y = (wy - top) * zoom, R = r * zoom; if (x < -R || y < -R || x > VW + R || y > VH + R) return; const gr = l.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = gr; l.fillRect(x - R, y - R, R * 2, R * 2); };
     for (const [lx, ly] of LAMPS) OLD_ROADS ? light(lx * TS, ly * TS, 60, .45) : light(lx * TS, ly * TS, 150, .85);   // 1880s: a lantern, not a street light
     if (!OLD_ROADS) for (const d of DECOR) if (d.type === 'lamp') light(d.x * TS, d.y * TS, 90, .75);
-    for (const d of (fam && fam.yard) || []) if (d.i === 'lamp' || d.i === 'lights') light(...HL(d.x + .5, d.y + .5), d.i === 'lamp' ? 80 : 50, .6);
+    for (const d of (fam && fam.yard) || []) if (d.i === 'lamp' || d.i === 'lights') light(...HL(d.x + .5 + HOUSE_DX, d.y + .5), d.i === 'lamp' ? 80 : 50, .6);
     for (const v of vehicles) if (v === driving || v.ai) { const c = Math.cos(v.angle), s = Math.sin(v.angle); light(v.x + c * 90, v.y + s * 90, 120, .9); light(v.x, v.y, 70, .8); }
     for (const c of cars) light(c.x + Math.cos(c.draw) * 60, c.y + Math.sin(c.draw) * 60, 70, .7);
     if (!driving) light(player.x, player.y, 80, .7);
@@ -5043,6 +5051,7 @@ for (const z of ZONES) {
   if (z.id === 'fair') z.label = 'County Fair · Summer';
 }
 function seasonGrounds() {   // called by buildMap once the trees are in
+  if (era === 'today' && !ZONES.some(z => z.id === 'rc')) { const h = BUILDINGS[0]; ZONES.push({ id: 'rc', x0: h.x - 3, y0: h.y - 6, x1: h.x, y1: h.y - 4, label: 'RC Sandbox · toy tractor challenge', foot: true }); }
   fillT(RODEO[0], RODEO[1], RODEO[2], RODEO[3], T.DIRT);
   for (const id of ['rodeo', 'sled', 'snowmo']) {
     const z = ZONES.find(q => q.id === id);
@@ -5051,6 +5060,16 @@ function seasonGrounds() {   // called by buildMap once the trees are in
   for (const [id, rx] of [['sled', ROAD_X[1]], ['snowmo', ROAD_X[3]]]) { const z = ZONES.find(q => q.id === id); fillT(rx + 3, z.y0, z.x0 - 1, z.y0 + 1, T.DIRT); }
 }
 function drawSeasonPlaces(g, now, onScreen) {
+  const rz = ZONES.find(z => z.id === 'rc');
+  if (rz && onScreen((rz.x0 + 2) * TS, (rz.y0 + 1.5) * TS, 200)) {   // 🏖️ the backyard sandbox with a toy tractor
+    const x = rz.x0 * TS, y = rz.y0 * TS, w = (rz.x1 - rz.x0 + 1) * TS, h = (rz.y1 - rz.y0 + 1) * TS;
+    g.fillStyle = '#8a5a2b'; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.fillStyle = '#ecd9a0'; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(150,110,50,.25)'; for (let k = 0; k < 40; k++) g.fillRect(x + hash(k, 7) * w, y + hash(7, k) * h, 2, 2);
+    g.fillStyle = '#d9b46a'; g.beginPath(); g.arc(x + w * .25, y + h * .35, 9, 0, 7); g.fill(); g.fillStyle = '#c9a35a'; g.fillRect(x + w * .25 - 5, y + h * .35 - 14, 10, 8);   // sand castle
+    g.fillStyle = '#e74c3c'; g.fillRect(x + w * .78, y + h * .2, 10, 12); g.fillStyle = '#2f78c4'; g.fillRect(x + w * .8, y + h * .75, 14, 4);   // bucket + shovel
+    g.save(); g.translate(x + w * .55, y + h * .6); g.rotate(Math.sin(now / 1500) * .4); g.fillStyle = '#3a8f4f'; g.fillRect(-8, -5, 16, 10); g.fillStyle = '#222'; g.fillRect(-7, -8, 6, 3); g.fillRect(-7, 5, 6, 3); g.fillRect(4, -7, 4, 2); g.fillRect(4, 5, 4, 2); g.fillStyle = '#c0392b'; g.fillRect(-2, -1, 2, 2); g.restore();
+    drawLabel(g, '🚜 RC Sandbox', x + w / 2, y - 12);
+  }
   const [x0, y0, x1, y1] = RODEO;
   if (onScreen((x0 + x1) / 2 * TS, (y0 + y1) / 2 * TS, 900)) {
     const X = x0 * TS + 10, Y = y0 * TS + 10, W = (x1 - x0 + 1) * TS - 20, H = (y1 - y0 + 1) * TS - 20;
@@ -6441,6 +6460,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 36, items: [
+    ['🚜', 'RC tractor sandbox', 'There\'s a sandbox behind the farmhouse — walk onto it to drive a toy RC tractor in 3D! Race through the gates for a best time and a little cash, or just play.'],
+    ['🏡', 'Your house moved across the road', 'The farmhouse now sits across the dirt road, west of the machine shed, in its own fenced yard with the garden. Your yard decorations and family came along.'],
+  ] },
   { v: 35, items: [
     ['🛸', 'A futuristic machine shed', 'In the 2080s your shed is a glowing hangar: arched light-up roof ribs, light strips, a hologram floor grid, charging pads, a robot arm at the workbench and a solar roof.'],
     ['🚀', 'Sky-ship parade', 'No more hot-air balloons in 2084 — glowing hover-blimps and a drone light show fly over the valley instead.'],
@@ -6607,7 +6630,7 @@ function maybeWhatsNew() {
 // =====================================================================
 const HL = (x, y) => [(x + HOME_SHIFT[0]) * TS, (y + HOME_SHIFT[1]) * TS];   // home-local tile -> world px
 const toHL = (wx, wy) => [wx / TS - HOME_SHIFT[0], wy / TS - HOME_SHIFT[1]];
-const atHome = () => { const p = driving || player, [x, y] = toHL(p.x, p.y); return x > -1 && x < 20.5 && y > 9.5 && y < 30.5; };
+const atHome = () => { const p = driving || player, [x, y] = toHL(p.x, p.y); return x > -1 + HOUSE_DX && x < 20.5 && y > 9.5 && y < 30.5; };
 // ---------------- animals ----------------
 let ranch = null, herd = [];
 const newRanch = () => ({ coop: false, barn: false, hens: [], cows: [], horse: null, fed: { hens: -1, cows: -1 }, eggs: 0, milk: 0, spring: false });
@@ -6903,7 +6926,7 @@ function momentsTick(dt) {
 }
 function celebrate(ev) {
   ev.done = true; ev.showT = 40;
-  const [cx, cy] = HL(6.5, 25.7); camFocus = { x: cx, y: cy + 10, until: performance.now() + 3500 };
+  const [cx, cy] = HL(6.5 + HOUSE_DX, 25.7); camFocus = { x: cx, y: cy + 10, until: performance.now() + 3500 };
   npcs.filter(n => n.family || (fam.spouse && n.id === fam.spouse)).forEach((n, i, A) => { const a = i / Math.max(1, A.length) * Math.PI * 2; n.x = cx + Math.cos(a) * 46; n.y = cy + 12 + Math.sin(a) * 26; n.tx = null; n.wait = 6; });
   for (let k = 0; k < 60; k++) emit(cx + rnd(-60, 60), cy - 20, pickOne(['#ff7a9a', '#ffd34d', '#7ad3ff', '#9df09d', '#ffffff']), 1, 40, 2.5, 80, 3, -40);
   sfxDing(); setTimeout(sfxDing, 250);
@@ -6954,8 +6977,8 @@ let decor = null;
 function yardFree(x, y, big) {
   const s = big ? 2 : 1;
   for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
-    if (xx < 0 || xx > 19 || yy < 10 || yy > 29) return false;
-    const tt = getT(xx + HOME_SHIFT[0], yy + HOME_SHIFT[1]); if (tt !== T.GRASS && tt !== T.YARD && tt !== T.DIRT) return false;
+    if (xx < 1 || xx > 11 || yy < 13 || yy > 29) return false;   // inside the house fence
+    const tt = getT(xx + HOME_SHIFT[0] + HOUSE_DX, yy + HOME_SHIFT[1]); if (tt !== T.GRASS && tt !== T.YARD && tt !== T.DIRT) return false;
     if (ranch && ranch.coop && xx >= 5 && xx <= 7 && yy >= 11 && yy <= 13) return false;
     if (ranch && ranch.barn && xx >= 15 && xx <= 18 && yy >= 11 && yy <= 13) return false;
   }
@@ -6967,7 +6990,7 @@ function openDecor() {
   fam.yard = fam.yard || [];
   decor = { sel: 'flowers', rm: false, hover: null, z0: zoom };
   zoom = clamp(Math.min(VW / (23 * TS), (VH - 150) / (22 * TS)), .42, 1.3);
-  const [cx, cy] = HL(10, 20); camX = cx; camY = cy;
+  const [cx, cy] = HL(6 + HOUSE_DX, 21); camX = cx; camY = cy;
   document.body.classList.add('decor'); decorBar();
 }
 function closeDecor() {
@@ -6983,7 +7006,7 @@ function decorBar() {
     if (d === 'done') { closeDecor(); toast(`🌟 Farm style: ${styleScore()} — ${styleName(styleScore())}`, 'style', 'good'); return; }
     if (d === 'rm') decor.rm = !decor.rm; else { decor.sel = d; decor.rm = false; } decorBar(); };
 }
-function decorTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), [x, y] = toHL(wx, wy), I = YARD[decor.sel]; return I && I.big && !decor.rm ? [Math.round(x - 1), Math.round(y - 1)] : [Math.floor(x), Math.floor(y)]; }
+function decorTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), [x, y] = ((a) => [a[0] - HOUSE_DX, a[1]])(toHL(wx, wy)), I = YARD[decor.sel]; return I && I.big && !decor.rm ? [Math.round(x - 1), Math.round(y - 1)] : [Math.floor(x), Math.floor(y)]; }
 function decorClick(cx, cy) {
   const [x, y] = decorTile(cx, cy);
   if (decor.rm) {
@@ -6994,7 +7017,7 @@ function decorClick(cx, cy) {
   if (!yardFree(x, y, I.big)) { toast("Can't put that there — try an open spot of grass or yard", 'decor', 'bad'); return; }
   if (money < I.p) { toast(`You need ${fmt(I.p)} for a ${I.n.toLowerCase()}`, 'decor', 'bad'); return; }
   money -= I.p; fam.yard.push({ i: decor.sel, x, y, s: Math.floor(Math.random() * 1000) }); blip(900, .05, .04);
-  emit(...HL(x + (I.big ? 1 : .5), y + (I.big ? 1 : .5)), '#ffe27a', 8, 14, .5, 60, 2); decorBar();
+  emit(...HL(x + HOUSE_DX + (I.big ? 1 : .5), y + (I.big ? 1 : .5)), '#ffe27a', 8, 14, .5, 60, 2); decorBar();
 }
 function drawYardItem(g, d, now, ghost) {
   const I = YARD[d.i]; if (!I) return;
@@ -7058,6 +7081,7 @@ const STICKERS = [
   ['drive_boat', '🚤', 'Captain', 'Drive a boat on the lake'],
   ['drive_horse', '🐎', 'Giddy-up!', 'Ride your horse'],
   ['boing', '🧸', 'Boing!', 'Bump into something in Kid mode'],
+  ['rc', '🚜', 'Sandbox driver', 'Drive the RC tractor in the backyard sandbox'],
   ['unstick', '🆘', 'Rescued!', 'Get unstuck with X / 🆘'],
   ['travel', '🗺️', 'Explorer', 'Travel by the map', () => stats.travels > 0],
   // farming
@@ -7580,7 +7604,7 @@ function kidLook(k) {   // children take after both parents
 function elderNPCs() {
   return (fam.elders || []).map((e, i) => ({ id: 'elder' + i, family: true, elderRef: e, name: `${e.sex === 'f' ? 'Grandma' : 'Grandpa'}${e.name ? ' ' + e.name.split(' ')[0] : ''}`, title: `${e.sex === 'f' ? 'Grandma' : 'Grandpa'} · ran the farm, generation ${e.gen + 1}`,
     shirt: e.look.shirt || '#8e7b62', skin: e.look.skin || '#e8c27a', hair: '#d8d8d8', hairStyle: e.sex === 'f' ? 'bun' : 'short', hat: e.sex === 'f' ? null : 'straw', hatColor: '#c0392b', pattern: e.look.pattern,
-    x: HP(5.6 + i * 3.2, 23.6)[0], y: HP(5.6 + i * 3.2, 23.6)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: 2 + Math.random() * 4, talking: false, alert: 0 }));
+    x: HPH(5.6 + i * 3.2, 23.6)[0], y: HPH(5.6 + i * 3.2, 23.6)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: 2 + Math.random() * 4, talking: false, alert: 0 }));
 }
 function elderScript(n) {
   const e = n.elderRef, g = e.sex === 'f' ? 'Grandma' : 'Grandpa', day = today();
@@ -7718,7 +7742,7 @@ async function startVisit(f) {
   try { loadGame(); } catch (e) { console.error(e); saveOverride = null; visiting = null; loadGame(); toast('That farm is from a newer version — ask them to play once first', null, 'bad'); closeModal(); return; }
   saveOverride = null; photos = null; started = true;
   if (driving) { driving = null; }
-  const [hx, hy] = HP(6.5, 27.5); player.x = hx; player.y = hy; camX = hx; camY = hy;
+  const [hx, hy] = HPH(6.5, 27.5); player.x = hx; player.y = hy; camX = hx; camY = hy;
   closeModal(); visitBar(); sticker('visit');
   toast(`🏡 Welcome to ${f.name}'s farm! Look around — nothing here changes their farm. Press Esc to go home.`, null, 'good');
   try { const k = 'bb.visited.' + f.id; if (sessionStorage.getItem(k) !== String(visiting.day)) { sessionStorage.setItem(k, String(visiting.day)); C.sendMail(f.id, CLUB_GAME, { k: 'visit', from: farmerName() }); } } catch (e) { /* offline */ }
@@ -7866,7 +7890,7 @@ function buildBar() {
 }
 function buildTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), I = BITEMS[bmode.sel]; return !bmode.rm && I && !I[6] ? [Math.round(wx / TS - I[3] / 2), Math.round(wy / TS - I[4] / 2)] : [Math.floor(wx / TS), Math.floor(wy / TS)]; }
 function buildFits(x, y, k) { const I = BITEMS[k]; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) if (!canBuildTile(xx, yy, !I[6])) return false;
-  if (!I[6] && I[3] * I[4] >= 6) { const [hx0, hy0] = [3 + HOME_SHIFT[0], 18 + HOME_SHIFT[1]], [hx1, hy1] = [9 + HOME_SHIFT[0], 24 + HOME_SHIFT[1]], g = 3;   // big buildings keep a yard's width from the house
+  if (!I[6] && I[3] * I[4] >= 6) { const [hx0, hy0] = [3 + HOME_SHIFT[0] + HOUSE_DX, 18 + HOME_SHIFT[1]], [hx1, hy1] = [9 + HOME_SHIFT[0] + HOUSE_DX, 24 + HOME_SHIFT[1]], g = 3;   // big buildings keep a yard's width from the house
     if (x < hx1 + g && x + I[3] > hx0 - g && y < hy1 + g && y + I[4] > hy0 - g) return false; }
   if (SHED_KINDS[k]) for (let yy = y + I[4]; yy < y + I[4] + 2; yy++) for (let xx = x + 1; xx < x + I[3] - 1; xx++) if (SOLID.has(getT(xx, yy)) || objAt(xx, yy)) return false;   // keep the open front clear so you can drive in
   return true; }
@@ -8686,6 +8710,106 @@ async function load3D(fallback, what) {
   openModal(`<h1>${what || '🛷 Waxing the sled…'}</h1><p class="muted">Getting it ready (only slow the very first time).</p>`, {});
   try { THREE = await import(THREE_URL); } catch (e) { THREE = null; closeModal(); fallback(); toast('Couldn\'t load the 3D hill — here\'s the classic one', 'h3d'); return false; }
   closeModal(); return true;
+}
+async function startRC3D() {
+  if (inside || mini) return;
+  if (!(await load3D(() => toast('The RC sandbox needs 3D — try a newer browser', 'rc', 'bad')))) return;
+  try { inside = buildRC3D(); sticker('rc'); } catch (e) { console.error(e); const r = document.getElementById('in3d'); if (r) r.remove(); document.body.classList.remove('inside'); inside = null; }
+}
+function buildRC3D() {   // 🚜 drive a little radio-controlled tractor through the flag gates in the backyard sandbox
+  const R = 7;   // the sandbox is 14 × 14
+  const root = document.createElement('div'); root.id = 'in3d';
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🏠 Back to the yard</button><b>🚜 RC Sandbox</b></div><div class="sl-hud"></div><div class="sl-msg"></div><div class="sl-end" style="display:none"></div>
+    <div class="i3help">${isTouch ? 'Drag to drive (up = forward, left / right = steer) · tap to start' : 'W / ↑ forward · S / ↓ back · A D / ← → steer · Space to start'}</div>`;
+  document.body.appendChild(root); document.body.classList.add('inside');
+  const cvs = root.querySelector('canvas'), hud = root.querySelector('.sl-hud'), msgEl = root.querySelector('.sl-msg'), endEl = root.querySelector('.sl-end');
+  const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isTouch }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#9fd3f5'); scene.fog = new THREE.Fog('#9fd3f5', 30, 70);
+  const cam = new THREE.PerspectiveCamera(55, 1, .05, 120);
+  scene.add(new THREE.HemisphereLight('#fff6e8', '#7a8a5a', 1.05)); const sun = new THREE.DirectionalLight('#ffffff', .7); sun.position.set(-6, 12, 6); scene.add(sun);
+  const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const box = (w, h, d, c, x, y, z, par) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); (par || scene).add(m); return m; };
+  const cyl = (r, h, c, x, y, z, par, rx) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), M(c)); m.position.set(x, y, z); if (rx) m.rotation.x = Math.PI / 2; (par || scene).add(m); return m; };
+  // yard, sandbox, house wall and fence
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), M('#6f9a45')); grass.rotation.x = -Math.PI / 2; grass.position.y = -.02; scene.add(grass);
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), M('#ecd9a0')); sand.rotation.x = -Math.PI / 2; scene.add(sand);
+  for (const [w, d, x, z] of [[R * 2 + .8, .4, 0, -R - .2], [R * 2 + .8, .4, 0, R + .2], [.4, R * 2, -R - .2, 0], [.4, R * 2, R + .2, 0]]) box(w, .35, d, '#a0703c', x, .17, z);
+  box(16, 6, 1, '#f1e3c8', 0, 3, -R - 5); box(16.6, .5, 3, '#a3442f', 0, 6.1, -R - 5);   // the back of the farmhouse
+  for (const wx of [-5, 0, 5]) { box(1.6, 1.4, .1, '#7fb3d5', wx, 3.4, -R - 4.45); box(1.8, .15, .2, '#ffffff', wx, 2.65, -R - 4.4); }
+  for (let x = -20; x <= 20; x += 2.2) { box(.15, 1.1, .15, '#ffffff', x, .55, R + 7); } box(42, .12, .08, '#ffffff', 0, .9, R + 7); box(42, .12, .08, '#ffffff', 0, .5, R + 7);
+  for (let k = 0; k < 6; k++) { const t = new THREE.Group(); cyl(.25, 1.6, '#6b4a2a', 0, .8, 0, t); const c = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), M('#3d8a35')); c.position.y = 2.4; t.add(c); t.position.set(k % 2 ? 13 : -13, 0, -6 + k * 3); scene.add(t); }
+  // toys in the sand (obstacles you can bump)
+  const obs = [];
+  const castle = new THREE.Group(); box(1.4, .6, 1.4, '#d9b46a', 0, .3, 0, castle); for (const [cx, cz] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) { cyl(.22, .9, '#d9b46a', cx, .45, cz, castle); const cn = new THREE.Mesh(new THREE.ConeGeometry(.26, .35, 10), M('#c9a35a')); cn.position.set(cx, 1.05, cz); castle.add(cn); }
+  castle.position.set(-3.5, 0, -3); scene.add(castle); obs.push({ x: -3.5, z: -3, r: 1.1, g: castle });
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.55, .42, .9, 16), M('#e74c3c')); bucket.position.set(3.8, .45, -4); scene.add(bucket); obs.push({ x: 3.8, z: -4, r: .65, g: bucket });
+  const shovel = new THREE.Group(); box(.08, .08, 2.4, '#f1c40f', 0, .1, 0, shovel); box(.7, .06, .8, '#2f78c4', 0, .06, 1.4, shovel); shovel.position.set(2.5, 0, 3.2); shovel.rotation.y = .7; scene.add(shovel);
+  const barn = new THREE.Group(); box(1.8, 1.2, 1.4, '#c0392b', 0, .6, 0, barn); const rf = box(2, .1, 1.6, '#ffffff', 0, 1.35, 0, barn); rf.rotation.x = 0; box(.7, .8, .05, '#ffffff', 0, .4, .71, barn); barn.position.set(-4.5, 0, 4.3); scene.add(barn); obs.push({ x: -4.5, z: 4.3, r: 1.1, g: barn });
+  const duck = new THREE.Group(); const db = new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), M('#f1c40f')); db.scale.set(1.2, .9, 1); db.position.y = .35; duck.add(db); const dh = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), M('#f1c40f')); dh.position.set(.35, .75, 0); duck.add(dh); box(.22, .06, .14, '#e67e22', .65, .72, 0, duck); duck.position.set(4.6, 0, 2); scene.add(duck); obs.push({ x: 4.6, z: 2, r: .55, g: duck });
+  // the toy tractor (with an antenna — it's radio controlled!)
+  const tr = new THREE.Group(); const body = new THREE.Group(); tr.add(body);
+  box(1.0, .35, .5, '#3a8f4f', .05, .38, 0, body); box(.5, .3, .42, '#3a8f4f', .3, .62, 0, body); const cab = box(.38, .42, .5, '#2b2b2b', -.22, .78, 0, body); cab.material = new THREE.MeshLambertMaterial({ color: '#9ed3ef', transparent: true, opacity: .6 }); box(.44, .05, .56, '#f1c40f', -.22, 1.01, 0, body);
+  const wheels = []; for (const [wx, r, w] of [[-.28, .3, .18], [.38, .18, .12]]) for (const sz of [-.33, .33]) { const wh = new THREE.Group(); cyl(r, w, '#1d1d1d', 0, 0, 0, wh, true); cyl(r * .5, w + .02, '#f1c40f', 0, 0, 0, wh, true); wh.position.set(wx, r, sz * (r > .2 ? 1.05 : .9)); body.add(wh); wheels.push({ g: wh, r }); }
+  cyl(.03, .3, '#444', .42, .8, .1, body); const ant = cyl(.012, .7, '#222', -.3, 1.35, -.18, body); const tip = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); tip.position.set(-.3, 1.72, -.18); body.add(tip);
+  tr.scale.setScalar(1.1); scene.add(tr);
+  // tire tracks in the sand
+  const trackM = new THREE.MeshBasicMaterial({ color: '#c9b27a', transparent: true, opacity: .7 }), trackG = new THREE.PlaneGeometry(.14, .22), tracks = []; let ti = 0, tAcc = 0;
+  for (let k = 0; k < 160; k++) { const m = new THREE.Mesh(trackG, trackM); m.rotation.x = -Math.PI / 2; m.position.y = .005; m.visible = false; scene.add(m); tracks.push(m); }
+  // flag gates, in order
+  const GP = [[0, 4.5, 0], [4.5, 0, Math.PI / 2], [1.5, -5, 0], [-1.5, -1, 0], [-5.4, -.5, Math.PI / 2], [-1.2, 5.2, 0]];
+  const gates = GP.map(([x, z, a], i) => { const g = new THREE.Group(); const flags = [];
+    for (const sx of [-.9, .9]) { cyl(.04, 1.2, '#ffffff', sx, .6, 0, g); const f = new THREE.Mesh(new THREE.PlaneGeometry(.45, .3), new THREE.MeshLambertMaterial({ color: '#e67e22', side: THREE.DoubleSide })); f.position.set(sx + (sx < 0 ? .23 : -.23), 1.05, 0); g.add(f); flags.push(f); }
+    const T0 = textTex([String(i + 1)], { fs: 64, bg: '#2f78c4', color: '#ffffff' }); const n = new THREE.Mesh(new THREE.PlaneGeometry(.5, .5 / T0.a), new THREE.MeshBasicMaterial({ map: T0.t, side: THREE.DoubleSide })); n.position.y = 1.5; g.add(n);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.85, .05, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: .8 })); ring.position.y = .6; g.add(ring);
+    g.position.set(x, 0, z); g.rotation.y = a; scene.add(g); return { x, z, g, flags, ring, n, done: false }; });
+  const I = { kind: 'rc', root, renderer, scene, cam, raf: 0, st: 'ready', x: 0, z: 1.5, a: -Math.PI / 2, sp: 0, next: 0, time: 0, t: 0, msgT: 0, touch: [0, 0], last: performance.now(), paid: false, bumps: 0 };
+  const say = (s, big) => { msgEl.textContent = s; msgEl.className = 'sl-msg on' + (big ? ' big' : ''); I.msgT = big ? 1.1 : 1.3; };
+  const reset = () => { I.st = 'ready'; I.x = 0; I.z = 1.5; I.a = -Math.PI / 2; I.sp = 0; I.next = 0; I.time = 0; I.bumps = 0; I.paid = false; gates.forEach(q => { q.done = false; q.flags.forEach(f => f.material.color.set('#e67e22')); }); endEl.style.display = 'none'; say(isTouch ? 'Tap to start!' : 'Press Space to start!', true); I.msgT = 99; };
+  const finish = () => {
+    I.st = 'done'; const tm = I.time, best = stats.rcBest || 0, rec = !best || tm < best; if (rec) stats.rcBest = tm;
+    const pay = Math.max(50, Math.round((320 - tm * 8) / 10) * 10); money += pay; stats.earned += pay; sfxAlert && sfxAlert(); say('🏁 All 6 gates!', true);
+    endEl.innerHTML = `<h2>🏁 ${tm.toFixed(1)} seconds!</h2><p>${rec ? '⭐ New best time!' : `Best: ${best.toFixed(1)} s`} · you earned <b>${fmt(pay)}</b></p><div><button data-i="again">🚜 Race again</button> <button data-i="free">🏖️ Just play</button> <button data-i="leave">🏠 Back to the yard</button></div>`;
+    setTimeout(() => { if (inside === I) endEl.style.display = ''; }, 700);
+    endEl.querySelector('[data-i="again"]').onclick = reset; endEl.querySelector('[data-i="leave"]').onclick = () => exitHouse();
+    endEl.querySelector('[data-i="free"]').onclick = () => { endEl.style.display = 'none'; I.st = 'free'; say('Free play — drive anywhere! 🏖️'); };
+  };
+  I.use = () => { if (I.st === 'ready') { audio(); I.st = 'count'; I.cd = 3; say('3', true); blip(520, .1, .05); } };
+  root.querySelector('[data-i="out"]').onclick = () => exitHouse();
+  const ptr = new Map();
+  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} ptr.set(e.pointerId, { sx: e.clientX, sy: e.clientY, moved: false }); });
+  cvs.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (Math.hypot(dx, dy) > 8) p.moved = true; I.touch = [clamp(dx / 70, -1, 1), clamp(dy / 70, -1, 1)]; });
+  const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (!ptr.size) I.touch = [0, 0]; if (p && !p.moved) I.use(); };
+  cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  I.resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  I.resize(); addEventListener('resize', I.resize);
+  const camP = new THREE.Vector3(0, 5, 8);
+  I.step = dt => {
+    I.t += dt; if (I.msgT > 0 && I.msgT < 50) { I.msgT -= dt; if (I.msgT <= 0) msgEl.className = 'sl-msg'; }
+    if (I.st === 'count') { const c0 = Math.ceil(I.cd); I.cd -= dt; const c1 = Math.ceil(I.cd); if (I.cd <= 0) { I.st = 'run'; say('GO! 🚜', true); blip(880, .18, .06); } else if (c1 !== c0) { say(String(c1), true); blip(520, .1, .05); } }
+    const drive = I.st === 'run' || I.st === 'free';
+    if (drive) {
+      const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - I.touch[1], turn = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + I.touch[0], -1, 1);
+      I.sp += (clamp(fwd, -1, 1) * 4.2 - I.sp) * Math.min(1, dt * 3);
+      I.a += turn * 2.4 * dt * clamp(I.sp / 2, -1, 1);
+      const ox = I.x, oz = I.z; I.x += Math.cos(I.a) * I.sp * dt; I.z += Math.sin(I.a) * I.sp * dt;
+      if (Math.abs(I.x) > R - .5 || Math.abs(I.z) > R - .5) { I.x = clamp(I.x, -R + .5, R - .5); I.z = clamp(I.z, -R + .5, R - .5); I.sp *= -.3; blip(200, .06, .03); }
+      for (const o of obs) { const d = Math.hypot(I.x - o.x, I.z - o.z); if (d < o.r + .45 && d < Math.hypot(ox - o.x, oz - o.z)) {   /* only block moving INTO a toy, so you can always back away */ I.x = ox; I.z = oz; if (Math.abs(I.sp) > 1.5) { I.bumps++; blip(160, .1, .05); o.wob = 1; if (o.g === duck) say('Quack! 🦆'); } I.sp *= -.35; } }
+      if (I.st === 'run') { I.time += dt; const g = gates[I.next];
+        if (g && Math.hypot(I.x - g.x, I.z - g.z) < 1) { g.done = true; g.flags.forEach(f => f.material.color.set('#2ecc71')); I.next++; blip(700 + I.next * 60, .08, .05);
+          if (I.next >= gates.length) finish(); else say(`Gate ${I.next} ✓`); } }
+      tAcc += Math.abs(I.sp) * dt; if (tAcc > .18) { tAcc = 0; for (const sz of [-.36, .36]) { const m = tracks[ti++ % tracks.length]; m.visible = true; m.position.set(I.x - Math.cos(I.a) * .3 - Math.sin(I.a) * sz, .005, I.z - Math.sin(I.a) * .3 + Math.cos(I.a) * sz); m.rotation.z = -I.a + Math.PI / 2; } }
+    }
+    for (const o of obs) if (o.wob) { o.wob = Math.max(0, o.wob - dt * 2); o.g.rotation.z = Math.sin(o.wob * 20) * .12 * o.wob; }
+    gates.forEach((q, i) => { q.ring.visible = i === I.next && I.st !== 'done' && I.st !== 'free'; q.ring.rotation.y = I.t * 2; q.ring.material.opacity = .5 + Math.sin(I.t * 6) * .3; q.n.lookAt(cam.position); });
+    tr.position.set(I.x, 0, I.z); tr.rotation.y = -I.a; body.rotation.z = clamp(I.sp, -4, 4) * -.012; body.position.y = Math.abs(I.sp) > .3 ? Math.abs(Math.sin(I.t * 18)) * .02 : 0;
+    for (const w of wheels) w.g.rotation.z -= I.sp * dt / w.r; tip.visible = Math.sin(I.t * 6) > -.3;
+    const tgt = new THREE.Vector3(I.x - Math.cos(I.a) * 4.2, 3.4, I.z - Math.sin(I.a) * 4.2); camP.lerp(tgt, Math.min(1, dt * 3)); cam.position.copy(camP); cam.lookAt(I.x + Math.cos(I.a) * 1.5, .3, I.z + Math.sin(I.a) * 1.5);
+    hud.innerHTML = I.st === 'free' ? '🏖️ Free play' : `⏱️ <b>${I.time.toFixed(1)}</b> s · gate ${Math.min(I.next + 1, 6)} / 6${stats.rcBest ? ` · best ${stats.rcBest.toFixed(1)} s` : ''}`;
+    renderer.render(scene, cam);
+  };
+  const loop = now => { if (inside !== I) return; const dt = Math.min(.05, (now - I.last) / 1000); I.last = now; I.step(dt); I.raf = requestAnimationFrame(loop); };
+  reset(); I.raf = requestAnimationFrame(loop); I.step(0);
+  return I;
 }
 async function startSled3D() {
   const classic = () => { mini = startSled(); };
