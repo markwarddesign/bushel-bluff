@@ -1379,6 +1379,7 @@ const VEH_DEFS = {
   tractor:   { name: 'Tractor',        cat: 'tractor', L: 46, W: 26, wb: 30, road: 40, work: 15, acc: 62,  hitch: true, tow: 'all',   color: '#3a8f4f', armor: 1.1, repair: 30, power: 1, price: 22000, desc: 'Trusty 120 hp tractor. Pulls the normal and XL tools.' },
   tractorBig:{ name: 'Big Tractor 300', cat: 'tractor', L: 58, W: 32, wb: 38, road: 42, work: 17, acc: 70, hitch: true, tow: 'all', color: '#1e6b35', armor: 1.4, repair: 40, power: 2, price: 48000, desc: '300 hp with dual rear wheels. Pulls the giant XXL tools.' },
   tractor4wd:{ name: '4WD Titan 620',  cat: 'tractor', L: 74, W: 42, wb: 46, road: 38, work: 18, acc: 66, hitch: true, tow: 'all', color: '#c0392b', armor: 1.8, repair: 60, power: 3, price: 125000, articulated: true, desc: 'Massive articulated monster with 8 wheels. Pulls anything.' },
+  tractorAuto:{ name: 'Autonomous Tractor', cat: 'tractor', L: 64, W: 34, wb: 40, road: 40, work: 19, acc: 70, hitch: true, tow: 'all', color: '#3a7d2c', armor: 1.6, repair: 45, power: 2, price: 350000, auto: true, desc: 'Drives itself! Hitch a tool, drive it into your field and press J — it works the whole field with no driver and no wages.' },
   combine:   { name: 'Combine',        cat: 'combine', L: 66, W: 38, wb: 40, road: 25, work: 12, acc: 42,  front: true, cap: 6000,    color: '#d39a22', armor: 1.2, repair: 45, power: 1, price: 60000, hdr: 'header', desc: '6,000 L tank. Comes with a 6-tile header.' },
   combineBig:{ name: 'Combine X8',     cat: 'combine', L: 82, W: 46, wb: 50, road: 27, work: 14, acc: 46, front: true, cap: 14000, color: '#2f8a3f', armor: 1.5, repair: 60, power: 2, price: 110000, hdr: 'headerXL', desc: '14,000 L tank. Comes with a 9-tile header. Runs XXL headers.' },
   combineMega:{ name: 'Combine X12 Tracks', cat: 'combine', L: 96, W: 52, wb: 56, road: 25, work: 15, acc: 44, front: true, cap: 24000, color: '#c0392b', armor: 1.9, repair: 80, power: 3, price: 190000, hdr: 'headerXXL', tracks: true, desc: 'The biggest combine around: rubber tracks, 24,000 L tank, 13-tile header included.' },
@@ -1426,6 +1427,7 @@ const IMPL_DEFS = {
 const MACHINES = {
   today: {
     pickup: ['Ford F-150', 'The Ford F-Series has been the best-selling pickup truck in America for over 40 years. Farmers use pickups to haul tools, feed and fencing — and to tow the boat to the lake!'],
+    tractorAuto: ['John Deere 8R Autonomous', 'In 2022 John Deere showed a tractor that drives itself. Six pairs of cameras let it “see” all around, GPS keeps it on its lines to within about an inch, and the farmer watches it on a phone app.'],
     pickupHD: ['Ram 3500 Dually', 'A heavy-duty one-ton pickup with “dually” back wheels — two tires on each side — so it can pull huge trailers. A favourite of farmers and ranchers.'],
     pickupMax: ['Ford F-650 Super Duty', 'Not really a pickup — a medium-duty truck! It is as big as a delivery truck, with wheels taller than a kid. Some farmers use them to haul big trailers and equipment.'],
     famcar: ['Subaru Outback', 'A tough station wagon with all-wheel drive, popular with families who live down long gravel roads.'],
@@ -2501,6 +2503,32 @@ function updateXfer(dt) {
   }
 }
 
+// ---------- 🛰️ Machine upgrades (today & 2084): GPS autosteer, turbo, autopilot ----------
+const UPGRADES = [
+  { id: 'gps', e: '🛰️', n: 'GPS AutoSteer', p: 8000, d: 'Shows guidance lines on the field while you drive, and workers drive it 25% faster.' },
+  { id: 'turbo', e: '⚡', n: 'Turbo engine', p: 6000, d: '+15% speed on the road and in the field.' },
+  { id: 'auto', e: '🤖', n: 'Autopilot kit', p: 45000, d: 'Cameras and a computer let it drive itself: press J on a field and it works with no driver and no wages. Needs GPS first.', need: 'gps' },
+];
+const hasUp = (v, id) => !!(v && ((v.up && v.up[id]) || (v.def.auto && (id === 'gps' || id === 'auto'))));
+function applyUpgrades(v) { const d = v.def, k = hasUp(v, 'turbo') ? 1.15 : 1; v.road = d.road * k; v.work = (d.work || d.road) * k; }
+function upgradeRows() {
+  const own = vehicles.filter(v => !v.npc && (v.cat === 'tractor' || v.cat === 'combine'));
+  if (!own.length) return '<p class="muted">Buy a tractor or combine first.</p>';
+  return `<table>${own.map(v => row(`${VEH_ICON[v.cat]} ${v.name}`, UPGRADES.map(u => hasUp(v, u.id) ? `<span class="up">${u.e} ${u.n} ✓</span>` : '').filter(Boolean).join(' · ') || 'No upgrades yet', '',
+    UPGRADES.filter(u => !hasUp(v, u.id)).map(u => u.need && !hasUp(v, u.need) ? '' : `<button data-act="upg" data-arg="${vehicles.indexOf(v)}:${u.id}" ${money < u.p ? 'disabled' : ''} title="${u.d}">${u.e} ${u.n} ${fmt(u.p)}</button>`).join(' '))).join('')}</table>`;
+}
+function buyUpgrade(arg) {
+  const [i, id] = arg.split(':'), v = vehicles[+i], u = UPGRADES.find(q => q.id === id); if (!v || !u || money < u.p || hasUp(v, id)) return;
+  money -= u.p; v.up = Object.assign({}, v.up, { [id]: 1 }); applyUpgrades(v); toast(`${u.e} ${u.n} installed on the ${v.name}!`, null, 'good'); if (id === 'auto') sticker('robot'); saveGame();
+}
+function drawGpsLines(g) {   // GPS guidance: parallel lines across the field, one tool-width apart
+  const v = driving; if (!v || !hasUp(v, 'gps')) return; const f = fieldAt(v.x, v.y); if (f < 0) return; const im = attachedOf(v); const w = im && im.def.work ? im.def.wU : 6 * TS;
+  const F = FIELDS[f], x0 = F.x0 * TS, y0 = F.y0 * TS, x1 = (F.x1 + 1) * TS, y1 = (F.y1 + 1) * TS, a = Math.round(v.angle / (Math.PI / 2)) * Math.PI / 2, horiz = Math.abs(Math.cos(a)) > .5;
+  g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip(); g.lineWidth = 2; g.setLineDash([12, 8]);
+  const base = horiz ? v.y : v.x, lo = horiz ? y0 : x0, hi = horiz ? y1 : x1;
+  for (let k = Math.floor((lo - base) / w); k <= Math.ceil((hi - base) / w); k++) { const c = base + k * w; g.strokeStyle = k === 0 ? 'rgba(80,255,140,.9)' : 'rgba(80,255,140,.6)'; g.beginPath(); if (horiz) { g.moveTo(x0, c); g.lineTo(x1, c); } else { g.moveTo(c, y0); g.lineTo(c, y1); } g.stroke(); }
+  g.restore();
+}
 // ---------- hired workers & neighbour AI ----------
 const crewBusy = () => vehicles.filter(v => v.ai && v.ai.crew && !v.ai.npc).length;
 function hireWorker() {
@@ -2516,6 +2544,9 @@ function hireWorker() {
   let todo = 0;
   for (let y = field.y0; y <= field.y1; y++) for (let x = field.x0; x <= field.x1; x++) if (needsOp(im.def.work, idx(x, y))) todo++;
   if (!todo) { toast(`Nothing to ${im.def.work} in ${field.name} right now`, 'hire'); return; }
+  if (PHONE_ERA() && hasUp(v, 'auto')) { v.speed = 0; if (!exitVehicle()) return; im.folded = false;
+    v.ai = { f, crew: false, auto: true, segs: buildPlan(v, im, field), i: 0, paid: 0, left: null, acc: 0, waiting: false, name: '🤖 Autopilot' };
+    toast(`🤖 The ${v.name} is driving itself in ${field.name} — no wages!`, null, 'good'); sticker('robot'); return; }
   const useCrew = crewBusy() < crewTotal();
   if (!useCrew && money < 50) { toast("You can't afford a day laborer", 'hire', 'bad'); return; }
   v.speed = 0;
@@ -2554,7 +2585,7 @@ function updateAI(v, dt) {
   const ai = v.ai, im = attachedOf(v);
   if (!im || v.wrecked) { v.ai = null; return; }
   const field = FIELDS[ai.f];
-  if (!ai.crew && !ai.npc) { const c = DAY_RATE * dt * 6 / 60;   /* dt already follows the clock */ money -= c; ai.paid += c; }
+  if (!ai.crew && !ai.npc && !ai.auto) { const c = DAY_RATE * dt * 6 / 60;   /* dt already follows the clock */ money -= c; ai.paid += c; }
   v.speed = 0;
   if (im.def.work === 'harvest' && !ai.npc) {
     if (v.fill >= v.cap - 200) { if (!ai.waiting) { ai.waiting = true; if (haulMode === 'off') toast(`${ai.name || 'Worker'}: combine tank full in ${field.name} — press C from a combine or park a trailer on its left side`, null, 'bad'); } v.unloading = true; return; }
@@ -2568,7 +2599,7 @@ function updateAI(v, dt) {
     const dx = s.to.x - v.x, dy = s.to.y - v.y, dd = Math.hypot(dx, dy);
     if (dd < 2) { ai.i++; return; }
     if (!turnToward(v, Math.atan2(dy, dx), dt)) { placeAttached(im); return; }
-    const mv = Math.min(dd, v.work * KMH * dt * (ai.npc ? Math.max(1, tsNow() / 2) : 1));
+    const mv = Math.min(dd, v.work * KMH * dt * (ai.npc ? Math.max(1, tsNow() / 2) : 1) * (hasUp(v, 'gps') ? 1.25 : 1));
     v.x += Math.cos(v.angle) * mv; v.y += Math.sin(v.angle) * mv; v.speed = mv / dt;
     placeAttached(im); workImpl(im, v, dt);
     return;
@@ -2797,7 +2828,7 @@ const CROPS_SHARE = () => CREW_SHARE;
 function openShop(mode) {
   if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
-  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const fm = SHOP_FARM.concat(PHONE_ERA() ? ['tractorAuto'] : []).map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const air = shopAir().map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(vName(t) + (era === 'e1880' ? ' + wagon' : ' + trailer'), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('boat', t, pr(d.price)) + learnBtn(t)); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
@@ -2806,6 +2837,7 @@ function openShop(mode) {
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   const catalogue = `<h2>${era === 'e1880' ? 'Horse teams & threshers' : era === 'dino' ? 'Dinosaurs' : 'Tractors & combines'}</h2><table>${fm}</table>
     ${air ? `<h2>${era === 'e1950' ? 'Crop dusters' : 'Drones & crop dusters'}</h2><p class="muted">Fly over your fields and press <kbd>F</kbd> to spray fertilizer (+50% harvest, $3 a tile).</p><table>${air}</table>` : ''}
+    ${PHONE_ERA() ? `<h2>🛰️ Upgrades for your machines</h2><p class="muted">${UPGRADES.map(u => `${u.e} <b>${u.n}</b> — ${u.d}`).join('<br>')}</p>${upgradeRows()}` : ''}
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
     <h2>Equipment</h2><table>${eq}</table>`;
   const office = `<h2>Grain storage</h2><table>${row(era === 'e1880' ? 'Wooden granary' : era === 'e1950' ? 'Corn crib & grain bin' : 'Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
@@ -2823,6 +2855,7 @@ function openShop(mode) {
     ${office}<h2>Machine shed</h2><div class="row-btns" style="justify-content:flex-start"><button class="sec" data-act="park">🅿️ Park everything neatly in the shed</button></div><p class="muted">Your crew drives every machine that isn't working home and parks it in the bays, nose out, with tractors in front of their tools.</p><h2>Repairs</h2><p class="muted">Phone the mechanic — they come out to you.</p><table>${rep}</table>
     <h2>📞 Phone order — delivered to your shed (+10%)</h2>${catalogue}
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
+    upg: a => { buyUpgrade(a); openShop(); },
     bin: () => { if (money < BIN_PRICE || bins >= BIN_SITES.length) return; money -= BIN_PRICE; const [x, y] = BIN_SITES[bins]; bins++; fillT(x, y, x + 2, y + 2, T.BUILD); invalidateTerrain(x, y); toast('New grain bin built by the road!', null, 'good'); saveGame(); openShop(); },
     veh: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const nv = makeVehicle(t, p.x, p.y, -Math.PI / 2); vehicles.push(nv);
       if (d.hdr) { const h = makeImpl(d.hdr, 0, 0, 0); h.attached = nv; nv.front = h; placeAttached(h); impls.push(h); }
@@ -4417,7 +4450,7 @@ function saveGame() {
       ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
-      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined })),
+      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined, up: v.up || undefined })),
       imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, att: i.attached ? own.indexOf(i.attached) : -1 })),
       drv: driving ? own.indexOf(driving) : -1, px: player.x, py: player.y,
     };
@@ -4466,7 +4499,7 @@ function loadGame() {
   const moved = d.fv !== FIELD_VER, mp = (x, y) => { if (!moved) return [x, y]; const [a, b] = RM(x / TS, y / TS); return [a * TS, b * TS]; };
   for (const o of [...d.veh, ...d.imp]) [o.x, o.y] = mp(o.x, o.y);
   [d.px, d.py] = mp(d.px, d.py);
-  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } o.heir = !!v.hl; return o; });
+  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } o.heir = !!v.hl; if (v.up) { o.up = v.up; applyUpgrades(o); } return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
     const im = makeImpl(s.type, s.x, s.y, s.a); im.folded = s.folded; im.foldT = s.folded || !im.def.fold ? 0 : 1;
     im.fill = s.fill || 0; im.crop = s.crop ?? -1; im.seed = s.seed || 0; im.hasBoat = !!s.hb; im.boatType = s.bt || null; im.boatDamage = s.bd || 0;
@@ -4736,6 +4769,7 @@ const BODY = {
 function drawVehicle(g, v) {
   g.save(); g.translate(v.x, v.y); g.rotate(v.angle + (v.flip > 0 ? v.flip * 9 : 0) + (v.wrecked ? .2 : 0));
   if (era === 'today' || !eraDrawVeh(g, v)) BODY[v.cat](g, v); drawDeco(g, v);
+  if (hasUp(v, 'gps') && PHONE_ERA()) { g.fillStyle = '#f4f4f4'; g.beginPath(); g.arc(-v.L * .12, 0, 3.5, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 1; g.stroke(); if (hasUp(v, 'auto')) { g.fillStyle = Math.sin(performance.now() / 200) > 0 ? '#36e2ff' : '#0a6f85'; g.beginPath(); g.arc(-v.L * .12, 6, 2.5, 0, 7); g.fill(); g.fillRect(v.L * .3, -v.W * .3, 3, 3); g.fillRect(v.L * .3, v.W * .3 - 3, 3, 3); } }
   if (v.damage > 25 || v.wrecked) {
     g.fillStyle = `rgba(30,20,10,${v.wrecked ? .5 : v.damage / 320})`; g.fillRect(-v.L / 2 + 3, -v.W / 2 + 3, v.L - 6, v.W - 6);
     g.strokeStyle = 'rgba(20,10,0,.55)'; g.lineWidth = 1;
@@ -4936,7 +4970,7 @@ function render(now) {
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
-  drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
+  drawGpsLines(g); drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(4, 20), 900)) drawHomestead(g, now);
   drawShedFloors(g, onScreen);
   const pulse = .5 + .5 * Math.sin(now / 300);
@@ -5097,7 +5131,7 @@ function updateHUD() {
     else if (z.id === 'sell') ctxHint = sellable() ? 'E · sell grain' : driving ? 'Bring grain in a combine, trailer or semi' : 'E · check prices';
     else ctxHint = `E · ${eraLabel(z.label)}`;
   } else if (!driving && nearWater(player)) ctxHint = 'F · fish here';
-  else if (driving && (driving.cat === 'tractor' || driving.cat === 'combine') && fieldAt(driving.x, driving.y) >= 0 && attachedOf(driving) && attachedOf(driving).def.work) ctxHint = 'J · hire a worker to finish this field';
+  else if (driving && (driving.cat === 'tractor' || driving.cat === 'combine') && fieldAt(driving.x, driving.y) >= 0 && attachedOf(driving) && attachedOf(driving).def.work) ctxHint = PHONE_ERA() && hasUp(driving, 'auto') ? 'J · 🤖 let it drive itself (no wages)' : 'J · hire a worker to finish this field';
   let base;
   if (driving && driving.cat === 'air') base = `<kbd>W</kbd> ${driving.def.hover ? 'fly' : 'throttle — fast to take off'} · <kbd>S</kbd> ${driving.def.hover ? 'back' : 'slow down / land'} · <kbd>A D</kbd> turn · <kbd>F</kbd> spray ${driving.sprayOn ? 'ON 💧' : 'off'} · <kbd>E</kbd> exit`;
   else if (driving && driving.cat === 'boat') base = '<kbd>WASD</kbd> steer · <kbd>F</kbd> fish · <kbd>E</kbd> get out / load';
@@ -6698,6 +6732,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 42, items: [
+    ['🤖', 'Self-driving tractors', 'Today and in 2084 you can buy a John Deere 8R Autonomous (an AI Robo-Tractor in 2084). Hitch a tool, drive into your field, press J — it works the whole field by itself with no wages.'],
+    ['🛰️', 'Machine upgrades', 'At Valley Farm Equipment, add GPS AutoSteer (guidance lines + faster workers), a Turbo engine, or an Autopilot kit to the tractors and combines you already own.'],
+  ] },
   { v: 41, items: [
     ['📱', 'Your phone', 'Today and in 2084, tap 📱 (or press P) to use your phone: call for help when a machine breaks, order parts, get a ride home, order pizza, text the family and more. In 2084 it\'s a glowing holo-phone!'],
     ['🛻', 'BIG trucks', "Gus's now sells a Ram 3500 dually and a giant Ford F-650 — farmers like them big!"],
@@ -7338,6 +7376,7 @@ const STICKERS = [
   ['drive_boat', '🚤', 'Captain', 'Drive a boat on the lake'],
   ['drive_horse', '🐎', 'Giddy-up!', 'Ride your horse'],
   ['boing', '🧸', 'Boing!', 'Bump into something in Kid mode'],
+  ['robot', '🤖', 'Look, no hands!', 'Let a machine drive itself'],
   ['phonehelp', '📞', 'Help is on the way', 'Call for help on your phone'],
   ['pizza', '🍕', 'Special delivery', 'Order a snack on your phone'],
   ['trip', '🚐', 'Road trip', 'Take the family on a trip'],
@@ -9727,7 +9766,7 @@ function openBlindDate() {
 const ERA_NAMES = {
   e1950: { tractor: 'Little Red Tractor', tractorBig: 'Big Red Tractor', tractor4wd: 'Twin-Engine Giant', combine: 'Pull-Type Combine', combineBig: 'Self-Propelled Combine', combineMega: 'Super Combine', atv: 'Farm Pickup', atvSport: 'Hot Rod Pickup', utv: 'Farm Jeep', utvSport: 'Army Surplus Jeep', semi: 'Grain Truck', semiHeavy: 'Big Rig' },
   e1880: { tractor: 'Horse Team', tractorBig: 'Big Horse Team', tractor4wd: 'Six-Horse Hitch', combine: 'Steam Thresher', combineBig: 'Big Steam Thresher', combineMega: 'Giant Steam Thresher', atv: 'Riding Horse', atvSport: 'Racing Horse', utv: 'Pony Cart', utvSport: 'Fancy Buggy', semi: 'Freight Wagon', semiHeavy: 'Big Freight Wagon' },
-  e2080: { pickupHD: 'Titan Hover Truck', pickupMax: 'Mega Hover Hauler', pickup: 'Hover Pickup', famcar: 'Bubble Car', van: 'Sky Van', drone: 'Swarm Sprayer Drone', tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
+  e2080: { tractorAuto: 'AI Robo-Tractor', pickupHD: 'Titan Hover Truck', pickupMax: 'Mega Hover Hauler', pickup: 'Hover Pickup', famcar: 'Bubble Car', van: 'Sky Van', drone: 'Swarm Sprayer Drone', tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
   dino: { tractor: 'Triceratops', tractorBig: 'Big Triceratops', tractor4wd: 'Ankylosaurus', combine: 'Stegosaurus Harvester', combineBig: 'Big Stego Harvester', combineMega: 'Mega Stego Harvester', atv: 'Raptor', atvSport: 'Speedy Raptor', utv: 'Baby Trike', utvSport: 'Zippy Raptor', semi: 'Brontosaurus', semiHeavy: 'Mega Brontosaurus' },
 };
 const eraName = kind => { const m = machineInfo(kind); return m ? m[0] : (ERA_NAMES[era] || {})[kind] || null; };
