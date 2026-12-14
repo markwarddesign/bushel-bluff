@@ -33,6 +33,7 @@
   body.decor #hud, body.decor #prices, body.decor #hints, body.decor #mmwrap, body.decor #mmshow, body.decor #stick, body.decor #btns, body.decor #topbtns { display: none !important; }
   #decorbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(980px, 96vw); padding: 10px 12px; z-index: 30; }
   #decorbar .dtop { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; } #decorbar .dtop .done { margin-left: auto; }
+  #decorbar .dbtn.lock { opacity: .5; }
   #decorbar .ditems { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
   .dbtn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; min-width: 64px; font-size: 12px; background: rgba(255,255,255,.07); color: #f4ecd0; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; cursor: pointer; }
   .dbtn span { font-size: 22px; } .dbtn small { font-size: 10px; line-height: 1.2; opacity: .85; } .dbtn.on { background: rgba(255,226,122,.25); border-color: #ffe27a; } .dtop .dbtn { flex-direction: row; min-width: 0; font-size: 13px; }
@@ -1632,7 +1633,7 @@ function syncFamily() {
   });
 }
 function familyNewDay(day) {
-  ranchNewDay(day);
+  ranchNewDay(day); buildNewDay();
   if (fam.spouse) {
     const inc = 100 + 20 * fam.kids.filter(k => kidStage(k) !== 'baby').length;
     money += inc; stats.earned += inc;
@@ -1665,12 +1666,12 @@ function openHome() {
   const famRows = (fam.spouse ? `<tr><td>💍 <b>${npcName(fam.spouse)}</b></td><td class="r">married day ${fam.wedDay + 1} · runs the farm stand, counts as a worker</td></tr>` : `<tr><td class="muted" colspan="2">You live alone for now.</td></tr>`)
     + kids + (fam.baby !== null ? `<tr><td>🍼 Baby on the way</td><td class="r">due day ${fam.baby + 1}</td></tr>` : '') + (fam.dog ? `<tr><td>🐕 <b>${fam.dog.name}</b></td><td class="r">good dog</td></tr>` : '');
   openModal(`<h1>🏡 ${fam.farmName}</h1><p>${lvl.name} — ${lvl.desc}</p>
-    <div class="row-btns"><button class="sec" data-act="album">📖 Family album</button><button class="sec" data-act="decor">🎨 Decorate the yard · 🌟 ${styleScore()}</button></div>
+    <div class="row-btns"><button class="sec" data-act="album">📖 Family album</button><button class="sec" data-act="build">🏗️ Build mode · ⭐ Level ${farmLevel()}</button><button class="sec" data-act="decor">🎨 Decorate the yard · 🌟 ${styleScore()}</button></div>
     <h2>Family</h2><table>${famRows}</table>${legacyHTML()}${sweetheartsHTML()}${animalsHTML()}
     ${next ? `<h2>Upgrade the house</h2><table>${row(next.name, next.desc, fmt(next.price), buyBtn('up', 0, next.price, 'Build'))}</table>` : ''}
     <div class="row-btns">${h >= 17 || h < 6 ? '<button data-act="sleep">Sleep until morning</button>' : '<button disabled>Sleep (after 17:00)</button>'}<button class="sec" data-act="name">Rename farm</button><button class="sec" data-act="close">Close</button></div>
     <p class="muted">Game saved.</p>`, {
-    album: () => openAlbum(openHome), decor: openDecor, pen: k => openPen(k),
+    album: () => openAlbum(openHome), decor: openDecor, build: openBuild, pen: k => openPen(k),
     me: () => { if (!fam.spouse) { fam.me = fam.me === 'm' ? 'f' : 'm'; saveGame(); openHome(); } },
     hand: i => openHandDown(+i), tree: openFamilyTree,
     meM: () => { fam.me = 'm'; saveGame(); openHome(); }, meF: () => { fam.me = 'f'; saveGame(); openHome(); },
@@ -3728,6 +3729,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   audio();
   if (decor) { if (e.code === 'Escape' || e.code === 'Enter') closeDecor(); return; }
+  if (bmode) { if (e.code === 'Escape' || e.code === 'Enter') closeBuild(); return; }
   if (modalOpen) { if (e.code === 'Escape') closeModal(); return; }
   if (bigMap) { if (e.code === 'KeyM' || e.code === 'Escape') bigMap = false; return; }
   if (mini) { if (e.code === 'Escape') { mini.exit ? mini.exit() : (mini = null); } else mini.key(e.code); return; }
@@ -3746,6 +3748,7 @@ addEventListener('keydown', e => {
     case 'KeyH': openHelp(false); break;
     case 'Escape': visiting ? openVisitPause() : openPause(); break;
     case 'KeyO': if (!visiting) openFamilyFarms(); break;
+    case 'KeyY': visiting ? toast('You can only build on your own farm!', 'bld') : openBuild(); break;
     case 'KeyN': toggleMinimap(); break;
     case 'KeyB': openJobs(); break;
     case 'KeyP': openPlanner(); break;
@@ -3765,6 +3768,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .4, 1.8); }, { passive: false });
 cv.addEventListener('click', e => {
   if (decor) { decorClick(e.clientX, e.clientY); return; }
+  if (bmode) { if (!bmode.dragged) buildClick(e.clientX, e.clientY); bmode.dragged = false; return; }
   if (bigMap && !mini && !modalOpen) { const wp = bmWorld(e.clientX, e.clientY); tipEl.style.display = 'none'; if (wp) openTravel(...wp); else if (isTouch) bigMap = false; return; }
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
@@ -3903,7 +3907,7 @@ let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
   gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; coll = newColl(); SECRETS = null; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
-  buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
+  buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false)); build = newBuild();
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
   for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
@@ -3926,7 +3930,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined })),
@@ -3952,7 +3956,7 @@ function readSave() {
 function loadGame() {
   const d = readSave(); if (!d) return false;
   bins = d.bins || 1; binStore = d.binStore || [0, 0, 0]; cooler = d.cooler || [];
-  buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
+  buildMap(); computeFieldIndex(); build = normBuild(d.bd); applyBuild(); terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
   money = d.money; gameTime = d.gameTime; prices = d.prices; prevPrices = d.prevPrices;
   stats = Object.assign({ earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 }, d.stats); crew = d.crew || 0;
   FIELDS.forEach((f, i) => f.owned = !f.owner && !!(d.owned[i] || i === 0));
@@ -4362,7 +4366,7 @@ let vignette = null;
 function render(now) {
   const g = ctx;
   const vwW = VW / zoom, vwH = VH / zoom;
-  const focus = mini && mini.focus ? mini.focus() : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
+  const focus = mini && mini.focus ? mini.focus() : bmode ? { x: bmode.cx, y: bmode.cy } : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
   const tgt = driving || player;
   const tx = focus ? focus.x : tgt.x + (driving ? Math.cos(driving.angle) * driving.speed * .5 : 0);
   const ty = focus ? focus.y : tgt.y + (driving ? Math.sin(driving.angle) * driving.speed * .5 : 0);
@@ -4396,7 +4400,7 @@ function render(now) {
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
-  drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawHauler(g, onScreen);
+  drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(10, 20), 700)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -5459,6 +5463,7 @@ function showTip(cx, cy, info, sticky) {
 const toWorld = (cx, cy) => [viewL + cx / zoom, viewT + cy / zoom];
 let hoverAt = null;
 cv.addEventListener('mousemove', e => {
+  if (bmode) { bmode.hover = buildTile(e.clientX, e.clientY); tipEl.style.display = 'none'; cv.style.cursor = 'crosshair'; return; }
   if (decor) { decor.hover = decorTile(e.clientX, e.clientY); tipEl.style.display = 'none'; cv.style.cursor = 'crosshair'; return; }
   if (bigMap && !isTouch && !mini) { const wp = bmWorld(e.clientX, e.clientY), info = wp && whatIsAt(...wp); const plain = !info || /Grass|Snow|Road|Sidewalk|Dirt path/.test(info[0]); cv.style.cursor = plain ? '' : 'help'; showTip(e.clientX, e.clientY, plain ? null : info); return; }
   if (isTouch || mini || bigMap || modalOpen || !started) { tipEl.style.display = 'none'; cv.style.cursor = ''; return; }
@@ -5997,7 +6002,7 @@ function openPause(idle) {
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
       ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('O', 'Family farms', 'ffarms')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('O', 'Family farms', 'ffarms')}${K('Y', 'Build mode', 'bld')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -6017,6 +6022,7 @@ function openPause(idle) {
     stk: () => openStickers(openPause),
     coll: () => openCollections(),
     ffarms: () => openFamilyFarms(),
+    bld: () => openBuild(),
     paint: () => openPaint(),
     decor: openDecor,
     out: signOutProfile,
@@ -6028,6 +6034,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 10, items: [
+    ['🏗️', 'Build mode (Y)', 'Design your own farm and little town! Lay paths and roads, plant trees, dig ponds, and build barns, silos, greenhouses, shops, a chapel — even a Ferris wheel.'],
+    ['⭐', 'Farm levels', 'The more you earn, the higher your farm level — and the more you can build. Shops and stands earn money every day.'],
+    ['🗺️', 'Grow your land', 'You can build on your homestead and around every field you own. Buy more fields to get more land!'],
+  ] },
   { v: 9, items: [
     ['👪', 'Family farms (O)', 'Swap farm codes with family in person, then visit each other\'s farms! Look around, do a chore for them, and send gifts and notes to their mailbox.'],
     ['📬', 'Mail', 'Gifts, notes and visits from family show up when you play.'],
@@ -6624,6 +6635,8 @@ const STICKERS = [
   ['gift', '🎁', 'Generous', 'Send a gift to family'],
   ['helper', '🧹', 'Good helper', 'Do a chore at a family farm'],
   ['mail', '📬', 'You\'ve got mail', 'Get mail from family'],
+  ['builder', '🏗️', 'Builder', 'Build something in Build mode'],
+  ['tycoon', '🏘️', 'Town tycoon', 'Build a shop that earns money every day'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -7256,14 +7269,174 @@ async function checkMail(force) {
   openModal(`<h1>📬 You've got mail!</h1>${rows.map(([e, t]) => `<div class="prow"><span class="pe">${e}</span><div>${t}</div></div>`).join('')}<div class="row-btns"><button data-act="ok">Yay!</button><button class="sec" data-act="farms">👪 Family farms</button></div>`, { ok: closeModal, farms: openFamilyFarms });
 }
 
+// =====================================================================
+//  🏗️ Build mode — design your own farm & little town on your land; earn levels to unlock more
+// =====================================================================
+let build = { e: [], o: [] }, bmode = null;
+const newBuild = () => ({ e: [], o: [] });
+const FARM_LEVELS = [0, 25000, 100000, 250000, 600000];
+const LEVEL_NAMES = ['Homesteader', 'Growing Farm', 'Big Farm', 'Farm Town', 'Valley Legend'];
+const farmLevel = () => { const e = (stats && stats.earned || 0) + 50000 * (fam.gen || 0); let L = 1; FARM_LEVELS.forEach((t, i) => { if (e >= t) L = i + 1; }); return L; };
+// [emoji, name, price, w, h, level, tile (ground) or null, roof colour, daily income, note]
+const BITEMS = {
+  path:    ['🟫', 'Dirt path', 10, 1, 1, 1, 'DIRT'],
+  road:    ['🛣️', 'Gravel road', 25, 1, 1, 1, 'ROAD'],
+  grass:   ['🌱', 'Grass', 5, 1, 1, 1, 'GRASS'],
+  tree:    ['🌳', 'Tree', 40, 1, 1, 1, 'TREE'],
+  fence:   ['🪵', 'Fence', 15, 1, 1, 1, 'FENCE'],
+  patio:   ['⬜', 'Stone patio', 30, 1, 1, 2, 'PAVE'],
+  pond:    ['💧', 'Pond water', 60, 1, 1, 2, 'WATER'],
+  shed:    ['🛖', 'Tool shed', 800, 2, 2, 1, null, '#8a5a3a', 0, 'A handy little shed'],
+  stand:   ['🧺', 'Farm stand', 1500, 2, 2, 1, null, '#c0392b', 50, 'Sells veggies: +$50 a day'],
+  gazebo:  ['⛲', 'Gazebo', 2000, 2, 2, 2, null, '#f3ead2', 0, 'A pretty spot for picnics'],
+  silo:    ['🛢️', 'Grain silo', 3000, 2, 2, 2, null, '#9aa4ac', 0, '+1 grain bin (+40,000 L storage)'],
+  green:   ['🪴', 'Greenhouse', 2500, 3, 2, 2, null, '#bfe6e0', 60, 'Grows flowers: +$60 a day'],
+  play:    ['🛝', 'Playground', 3000, 3, 3, 2, null, '#e67e22', 0, 'The kids love it'],
+  windmill:['🌬️', 'Windmill', 4000, 2, 2, 3, null, '#e8e2d0', 40, 'Makes power: +$40 a day'],
+  barn:    ['🏚️', 'Big red barn', 6000, 4, 3, 3, null, '#b03a2e', 0, 'The classic'],
+  icecream:['🍦', 'Ice cream stand', 5000, 2, 2, 3, null, '#ff9ecb', 90, '+$90 a day'],
+  cabin:   ['🏡', 'Guest cabin', 7000, 3, 3, 3, null, '#7a5a3a', 100, 'Visitors rent it: +$100 a day'],
+  cafe:    ['☕', 'Café', 8000, 3, 2, 4, null, '#6d4c41', 130, '+$130 a day'],
+  bakery:  ['🥖', 'Bakery', 9000, 3, 3, 4, null, '#e0b45c', 150, '+$150 a day'],
+  store:   ['🏪', 'General store', 12000, 3, 3, 4, null, '#2f78c4', 200, '+$200 a day'],
+  clock:   ['🕰️', 'Clock tower', 10000, 2, 2, 5, null, '#8e8e8e', 0, 'Every town needs one'],
+  chapel:  ['⛪', 'Little chapel', 15000, 3, 4, 5, null, '#f3ead2', 0, 'For family weddings'],
+  ferris:  ['🎡', 'Ferris wheel', 20000, 3, 3, 5, null, '#9b59b6', 250, 'The fair comes to you: +$250 a day'],
+};
+const BASE_OK = new Set([T.GRASS, T.DIRT, T.YARD, T.TREE]);
+let LAND = null;
+function myLandBoxes() {
+  const boxes = [];
+  const c = [[0, 10], [20, 10], [0, 30], [20, 30]].map(([x, y]) => HL(x, y).map(v => v / TS));
+  boxes.push([Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))]);
+  FIELDS.forEach(F => { if (F.owned) boxes.push([F.x0 - 5, F.y0 - 5, F.x1 + 5, F.y1 + 5]); });
+  return boxes;
+}
+const onMyLand = (x, y) => (LAND || (LAND = myLandBoxes())).some(([a, b, c, d]) => x >= a && x < c && y >= b && y < d);
+const editAt = (x, y) => build.e.find(q => q[0] === x && q[1] === y);
+const objAt = (x, y) => build.o.find(o => { const I = BITEMS[o.k]; return x >= o.x && x < o.x + I[3] && y >= o.y && y < o.y + I[4]; });
+function origT(x, y) { const e = editAt(x, y); return e ? e[3] : getT(x, y); }
+function canBuildTile(x, y, obj) {
+  if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1 || !onMyLand(x, y)) return false;
+  if (fieldId[idx(x, y)] >= 0 || zoneAt((x + .5) * TS, (y + .5) * TS) || objAt(x, y)) return false;
+  return BASE_OK.has(origT(x, y)) || (!!editAt(x, y) && !obj);
+}
+function applyBuild() {   // re-stamp your edits on a freshly built map
+  for (const e of build.e) setT(e[0], e[1], T[e[2]] ?? T.GRASS);
+  for (const o of build.o) { const I = BITEMS[o.k]; if (I) for (let y = o.y; y < o.y + I[4]; y++) for (let x = o.x; x < o.x + I[3]; x++) setT(x, y, T.BUILD); }
+  LAND = null;
+}
+function normBuild(b) {
+  const out = newBuild(); if (!b) return out;
+  if (Array.isArray(b.e)) out.e = b.e.filter(e => Array.isArray(e) && e.length === 4 && T[e[2]] !== undefined);
+  if (Array.isArray(b.o)) out.o = b.o.filter(o => o && BITEMS[o.k] && Number.isInteger(o.x) && Number.isInteger(o.y));
+  return out;
+}
+function buildIncome() { return build.o.reduce((s, o) => s + (BITEMS[o.k][8] || 0), 0); }
+function buildNewDay() { const inc = buildIncome(); if (!inc) return; money += inc; stats.earned += inc; toast(`🏘️ Your farm town earned ${fmt(inc)} today`, null, 'good'); }
+function openBuild() {
+  closeModal(); if (driving) driving.speed = 0;
+  LAND = null; const p = driving || player;
+  bmode = { sel: 'path', rm: false, hover: null, z0: zoom, cx: p.x, cy: p.y, drag: null };
+  zoom = clamp(Math.min(VW / (34 * TS), (VH - 160) / (26 * TS)), .35, 1.2);
+  document.body.classList.add('decor'); buildBar();
+}
+function closeBuild() {
+  if (!bmode) return; zoom = bmode.z0; bmode = null; document.body.classList.remove('decor');
+  const b = document.getElementById('decorbar'); if (b) b.remove(); LAND = null; updateMinimap(); saveGame();
+}
+function buildBar() {
+  let b = document.getElementById('decorbar'); if (!b) { b = document.createElement('div'); b.id = 'decorbar'; b.className = 'panel'; document.body.appendChild(b); }
+  const L = farmLevel(), next = FARM_LEVELS[L], inc = buildIncome();
+  b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm">🧹 Remove</button><button class="dbtn done" data-d="done">✅ Done</button></div>
+    <div class="ditems">${Object.entries(BITEMS).map(([id, I]) => { const lock = I[5] > L; return `<button class="dbtn ${!bmode.rm && bmode.sel === id ? 'on' : ''} ${lock ? 'lock' : ''}" data-d="${id}" title="${I[1]}${I[9] ? ' — ' + I[9] : ''}"><span>${lock ? '🔒' : I[0]}</span><small>${I[1]}<br>${lock ? 'Level ' + I[5] : fmt(I[2])}</small></button>`; }).join('')}</div>`;
+  b.onclick = e => { const t = e.target.closest('[data-d]'); if (!t) return; const d = t.dataset.d; audio();
+    if (d === 'done') { closeBuild(); return; }
+    if (d === 'rm') bmode.rm = !bmode.rm;
+    else { const I = BITEMS[d]; if (I[5] > farmLevel()) { toast(`🔒 The ${I[1].toLowerCase()} unlocks at farm level ${I[5]} — earn ${fmt(FARM_LEVELS[I[5] - 1])} in total`, 'bld', 'bad'); return; } bmode.sel = d; bmode.rm = false; if (I[9]) toast(`${I[0]} ${I[1]} — ${I[9]}`, 'bld'); }
+    buildBar(); };
+}
+function buildTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), I = BITEMS[bmode.sel]; return !bmode.rm && I && !I[6] ? [Math.round(wx / TS - I[3] / 2), Math.round(wy / TS - I[4] / 2)] : [Math.floor(wx / TS), Math.floor(wy / TS)]; }
+function buildFits(x, y, k) { const I = BITEMS[k]; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) if (!canBuildTile(xx, yy, !I[6])) return false; return true; }
+function buildClick(cx, cy) {
+  const [x, y] = buildTile(cx, cy);
+  if (bmode.rm) {
+    const o = objAt(x, y);
+    if (o) { const I = BITEMS[o.k]; build.o = build.o.filter(q => q !== o); let q = 0; for (let yy = o.y; yy < o.y + I[4]; yy++) for (let xx = o.x; xx < o.x + I[3]; xx++, q++) { const e = editAt(xx, yy); setT(xx, yy, e ? T[e[2]] : (o.u && o.u[q] !== undefined ? o.u[q] : T.GRASS)); invalidateTerrain(xx, yy); } if (o.k === 'silo') bins = Math.max(1, bins - 1); money += I[2]; toast(`Took down the ${I[1].toLowerCase()} (+${fmt(I[2])} back)`, 'bld'); buildBar(); return; }
+    const e = editAt(x, y); if (e) { build.e = build.e.filter(q => q !== e); setT(x, y, e[3]); invalidateTerrain(x, y); const I = Object.values(BITEMS).find(q => q[6] === e[2]); if (I) money += I[2]; buildBar(); }
+    return;
+  }
+  const k = bmode.sel, I = BITEMS[k];
+  if (I[5] > farmLevel()) return;
+  if (!buildFits(x, y, k)) { toast(onMyLand(x, y) ? "Can't build there — try open grass that isn't a field or road" : 'That isn\'t your land — buy more fields to get more land to build on', 'bld', 'bad'); return; }
+  if (money < I[2]) { toast(`You need ${fmt(I[2])} for that`, 'bld', 'bad'); return; }
+  const near = (driving || player); if (Math.abs((x + .5) * TS - near.x) < TS && Math.abs((y + .5) * TS - near.y) < TS && (I[6] && SOLID.has(T[I[6]]) || !I[6])) { toast('You\'re standing there! Build somewhere else', 'bld', 'bad'); return; }
+  money -= I[2];
+  if (I[6]) { const e = editAt(x, y); if (e) { const old = Object.values(BITEMS).find(q => q[6] === e[2]); if (old) money += old[2]; e[2] = I[6]; } else build.e.push([x, y, I[6], origT(x, y)]); setT(x, y, T[I[6]]); invalidateTerrain(x, y); }
+  else { const u = []; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) u.push(getT(xx, yy)); build.o.push({ k, x, y, u, s: Math.floor(Math.random() * 1000) }); for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) { setT(xx, yy, T.BUILD); invalidateTerrain(xx, yy); } if (k === 'silo') bins++; sticker('builder'); if (I[8]) sticker('tycoon'); toast(`${I[0]} Built a ${I[1].toLowerCase()}!${I[8] ? ` It'll earn ${fmt(I[8])} every day.` : ''}`, 'bld', 'good'); sfxDing(); }
+  blip(900, .05, .04); emit((x + I[3] / 2) * TS, (y + I[4] / 2) * TS, '#ffe27a', 10, 16, .5, 60, 2); buildBar();
+}
+function buildLoop(dt) {
+  if (!bmode) return;
+  const sp = 520 * dt / zoom, k = keys;
+  bmode.cx += ((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0)) * sp;
+  bmode.cy += ((k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0)) * sp;
+  bmode.cx = clamp(bmode.cx, 0, MW * TS); bmode.cy = clamp(bmode.cy, 0, MH * TS);
+}
+function drawBuildObj(g, o, now, ghost) {
+  const I = BITEMS[o.k], P = TS, x = o.x * P, y = o.y * P, w = I[3] * P, h = I[4] * P, t = now / 1000, roof = I[7];
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 4, y + 6, w, h);
+  if (o.k === 'windmill') { g.fillStyle = '#d8d2c0'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w * .3, 0, 7); g.fill(); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(t * 1.5); g.fillStyle = '#f5f0e0'; for (let q = 0; q < 4; q++) { g.rotate(Math.PI / 2); g.fillRect(-3, 0, 6, w * .55); } g.restore(); g.fillStyle = '#6b4a2a'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 4, 0, 7); g.fill(); }
+  else if (o.k === 'silo') { for (const [ox, oy] of [[.5, .5]]) { g.fillStyle = '#9aa4ac'; g.beginPath(); g.arc(x + w * ox, y + h * oy, w * .45, 0, 7); g.fill(); g.fillStyle = '#c3cbd1'; g.beginPath(); g.arc(x + w * ox - 4, y + h * oy - 4, w * .25, 0, 7); g.fill(); g.strokeStyle = '#7d868d'; g.lineWidth = 2; g.beginPath(); g.arc(x + w * ox, y + h * oy, w * .45, 0, 7); g.stroke(); } }
+  else if (o.k === 'ferris') { g.save(); g.translate(x + w / 2, y + h / 2); g.strokeStyle = '#9b59b6'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, w * .42, 0, 7); g.stroke(); g.rotate(t * .4); for (let q = 0; q < 8; q++) { g.rotate(Math.PI / 4); g.strokeStyle = '#bbb'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, w * .42); g.stroke(); g.fillStyle = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'][q % 4]; g.fillRect(-5, w * .42 - 5, 10, 10); } g.restore(); }
+  else if (o.k === 'play') { g.fillStyle = '#e8d9a8'; g.fillRect(x, y, w, h); g.fillStyle = '#e67e22'; g.fillRect(x + 8, y + 8, 30, 10); g.fillStyle = '#3498db'; g.fillRect(x + w - 34, y + 10, 8, h - 20); g.strokeStyle = '#555'; g.lineWidth = 2; g.strokeRect(x + 12, y + h - 30, 34, 20); g.fillStyle = '#e74c3c'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 10, 0, 7); g.fill(); }
+  else if (o.k === 'gazebo') { g.fillStyle = roof; g.beginPath(); for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4; g.lineTo(x + w / 2 + Math.cos(a) * w * .46, y + h / 2 + Math.sin(a) * h * .46); } g.fill(); g.strokeStyle = '#b8ab8a'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#c0392b'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 5, 0, 7); g.fill(); }
+  else {
+    g.fillStyle = shade(roof, -25); g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = roof; g.fillRect(x + 1, y + 1, w - 2, h / 2 - 1);
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 1, y + h / 2 - 2, w - 2, 3);
+    if (o.k === 'green') { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; for (let q = x + 8; q < x + w; q += 10) { g.beginPath(); g.moveTo(q, y + 2); g.lineTo(q, y + h - 2); g.stroke(); } }
+    if (o.k === 'barn') { g.strokeStyle = '#f3ead2'; g.lineWidth = 3; g.strokeRect(x + w / 2 - 14, y + h - 26, 28, 24); g.beginPath(); g.moveTo(x + w / 2 - 14, y + h - 26); g.lineTo(x + w / 2 + 14, y + h - 2); g.moveTo(x + w / 2 + 14, y + h - 26); g.lineTo(x + w / 2 - 14, y + h - 2); g.stroke(); }
+    else if (o.k !== 'green') { g.fillStyle = '#4a3018'; g.fillRect(x + w / 2 - 6, y + h - 14, 12, 13); }
+    if (['cafe', 'bakery', 'store', 'icecream', 'stand'].includes(o.k)) { g.fillStyle = ['#e74c3c', '#fff'][0]; for (let q = 0; q < Math.floor(w / 8); q++) { g.fillStyle = q % 2 ? '#fff' : '#e74c3c'; g.fillRect(x + 2 + q * 8, y + h - 20, 8, 5); } }
+    if (o.k === 'chapel' || o.k === 'clock') { g.fillStyle = '#ddd'; g.fillRect(x + w / 2 - 8, y - 6, 16, 18); g.fillStyle = '#f1c40f'; if (o.k === 'chapel') { g.fillRect(x + w / 2 - 1.5, y - 14, 3, 12); g.fillRect(x + w / 2 - 5, y - 10, 10, 3); } else { g.beginPath(); g.arc(x + w / 2, y + 3, 6, 0, 7); g.fill(); g.strokeStyle = '#333'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + w / 2, y + 3); g.lineTo(x + w / 2 + Math.cos(t / 3) * 5, y + 3 + Math.sin(t / 3) * 5); g.stroke(); } }
+    if (o.k === 'cabin' || o.k === 'cafe' || o.k === 'bakery') { g.fillStyle = '#7a5a46'; g.fillRect(x + w - 16, y + 4, 8, 10); if (Math.random() < .15) emit(x + w - 12, y + 2, 'rgba(210,210,210,.5)', 1, 4, 1.5, 6, 3, -16); }
+  }
+  g.font = `${Math.min(26, Math.min(w, h) * .45)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (!['windmill', 'ferris', 'silo'].includes(o.k)) g.fillText(I[0], x + w / 2, y + h / 2 - (h > 2 * P ? 6 : 2)); g.textBaseline = 'alphabetic';
+  if (ghost) { g.strokeStyle = ghost === 'ok' ? '#9df09d' : '#ff6b6b'; g.lineWidth = 3; g.setLineDash([6, 4]); g.strokeRect(x + 1, y + 1, w - 2, h - 2); g.setLineDash([]); }
+}
+function drawBuild(g, now, onScreen) {
+  for (const o of build.o) { const I = BITEMS[o.k]; if (onScreen((o.x + I[3] / 2) * TS, (o.y + I[4] / 2) * TS, 160)) drawBuildObj(g, o, now); }
+  if (!bmode) return;
+  const x0 = Math.floor((bmode.cx - VW / zoom / 2) / TS), x1 = Math.ceil((bmode.cx + VW / zoom / 2) / TS), y0 = Math.floor((bmode.cy - VH / zoom / 2) / TS), y1 = Math.ceil((bmode.cy + VH / zoom / 2) / TS);
+  g.fillStyle = 'rgba(157,240,157,.14)';
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (onMyLand(x, y) && canBuildTile(x, y, false)) g.fillRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2);
+  if (bmode.hover) {
+    const [x, y] = bmode.hover;
+    if (bmode.rm) { const o = objAt(x, y); g.strokeStyle = '#ff6b6b'; g.lineWidth = 3; if (o) { const I = BITEMS[o.k]; g.strokeRect(o.x * TS, o.y * TS, I[3] * TS, I[4] * TS); } else if (editAt(x, y)) g.strokeRect(x * TS, y * TS, TS, TS); }
+    else { const k = bmode.sel, I = BITEMS[k], ok = buildFits(x, y, k) ? 'ok' : 'bad';
+      if (I[6]) { g.strokeStyle = ok === 'ok' ? '#9df09d' : '#ff6b6b'; g.lineWidth = 3; g.strokeRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2); g.font = '18px system-ui'; g.textAlign = 'center'; g.fillText(I[0], (x + .5) * TS, (y + .7) * TS); }
+      else { g.globalAlpha = .7; drawBuildObj(g, { k, x, y }, now, ok); g.globalAlpha = 1; } }
+  }
+}
+
+cv.addEventListener('pointerdown', e => { if (bmode) bmode.drag = { x: e.clientX, y: e.clientY, cx: bmode.cx, cy: bmode.cy, moved: false }; });
+addEventListener('pointermove', e => {
+  if (!bmode || !bmode.drag || !e.buttons) return;
+  const d = bmode.drag, dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.hypot(dx, dy) > 8) d.moved = true;
+  if (d.moved) { const s = (toWorld(100, 0)[0] - toWorld(0, 0)[0]) / 100; bmode.cx = clamp(d.cx - dx * s, 0, MW * TS); bmode.cy = clamp(d.cy - dy * s, 0, MH * TS); }
+});
+addEventListener('pointerup', () => { if (bmode && bmode.drag) { bmode.dragged = bmode.drag.moved; bmode.drag = null; } });
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
-  if (!modalOpen && !bigMap && !decor) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
+  if (bmode && !modalOpen) buildLoop(dt);
+  if (!modalOpen && !bigMap && !decor && !bmode) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); if (!modalOpen && !bigMap && !decor) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
+  endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
