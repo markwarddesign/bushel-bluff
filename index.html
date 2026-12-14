@@ -38,6 +38,10 @@
   #in3d .i3help { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); color: #f4ecd0; font: 13px system-ui; opacity: .75; text-shadow: 0 1px 3px #000; white-space: nowrap; }
   body.inside #toasts { z-index: 25; }
   #in3d .i3talk { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, 94vw); background: rgba(16,22,16,.95); border: 3px solid #e8d48a; border-radius: 14px; padding: 14px 16px 12px; color: #f4ecd0; font: 17px/1.4 system-ui; z-index: 2; }
+  #in3d .sl-hud { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; color: #fff; font: 600 17px system-ui; text-shadow: 0 1px 4px #000; }
+  #in3d .sl-bar { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(420px, 60vw); height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); overflow: hidden; } #in3d .sl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f78c4, #e74c3c); }
+  #in3d .sl-msg { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.9); color: #fff; font: 800 26px system-ui; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; } #in3d .sl-msg.on { opacity: 1; transform: translate(-50%, -50%) scale(1); } #in3d .sl-msg.big { font-size: 52px; }
+  #in3d .sl-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(16,22,30,.94); border: 3px solid #bfdcf2; border-radius: 16px; padding: 18px 22px; color: #f4ecd0; font: 17px system-ui; text-align: center; width: min(420px, 90vw); } #in3d .sl-end h2 { margin: 0 0 8px; color: #ffe27a; } #in3d .sl-end button { margin: 6px 4px 0; }
   #in3d .i3talk .nm { position: absolute; top: -16px; left: 16px; background: #e8c547; color: #1e2a22; font-weight: 700; font-size: 15px; padding: 3px 12px; border-radius: 8px; } #in3d .i3talk .nm span { color: #c0392b; font-size: 12px; margin-left: 6px; }
   #in3d .i3talk p { margin: 8px 0 10px; } #in3d .i3talk .ch { display: flex; flex-wrap: wrap; gap: 8px; } #in3d .i3talk .ch button { background: #2e3b2e; border: 1px solid #e8d48a; font-size: 15px; } #in3d .i3talk kbd { color: #ffe27a; font-size: 12px; }
   body.inside #hud, body.inside #prices, body.inside #hints, body.inside #mmwrap, body.inside #mmshow, body.inside #stick, body.inside #btns, body.inside #topbtns, body.inside #coach { display: none !important; }
@@ -4922,7 +4926,7 @@ function openSled() {
     <div class="grid">${isTouch ? '<span>🕹️ Joystick</span><span>Steer · push up to tuck (faster), down to drag your boots (slower)</span>' : '<span><kbd>A</kbd> <kbd>D</kbd> / arrows</span><span>Steer</span><span><kbd>W</kbd> / <kbd>S</kbd></span><span>Tuck for speed / drag your boots</span>'}</div>
     <p class="muted">Your points are paid in cash.${best ? ` Best run: ${best} points.` : ''} Lift ticket $10.</p>
     <div class="row-btns"><button data-act="go" ${money < 10 ? 'disabled' : ''}>Ride the hill · $10</button><button class="sec" data-act="close">Maybe later</button></div>`,
-    { go: () => { if (money < 10) return; money -= 10; closeModal(); mini = startSled(); }, close: closeModal });
+    { go: () => { if (money < 10) return; money -= 10; closeModal(); startSled3D(); }, close: closeModal });
 }
 function startSled() {
   const W = 520, H = 470, LEN = 9000, SY = H * .27;
@@ -6080,6 +6084,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 17, items: [
+    ['🛷', 'The Sledding Hill is 3D now!', 'In winter, ride the Sledding Hill in 3D: steer through the flags, fly off snow ramps, grab coins and dodge trees and snowmen all the way to the finish line.'],
+  ] },
   { v: 16, items: [
     ['🚜', 'Valley Farm Equipment opened in town', 'The machinery dealer moved to town, next to Gus’s Trucks. Drive over to buy tractors, tools and boats, get repairs and paint your machines — new machines wait on the lot for you to pick up.'],
     ['📋', 'Your Farm Office', 'The old shop by your house is now your Farm Office: hire crew, buy land and grain bins — or phone in an order (10% extra) and it’s delivered straight to your machine shed.'],
@@ -7531,7 +7538,7 @@ async function enterRoom(kind, fallback, arg) {
 function enterHouse() { return enterRoom('house', openHome); }
 function exitHouse() {
   if (!inside) return;
-  const I = inside; inside = null; cancelAnimationFrame(I.raf); removeEventListener('resize', I.resize);
+  const I = inside; if (I.onExit) I.onExit(); inside = null; cancelAnimationFrame(I.raf); removeEventListener('resize', I.resize);
   if (I.talkNpc) I.talkNpc.talking = false;
   I.renderer.dispose(); I.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
   I.root.remove(); document.body.classList.remove('inside'); for (const k in keys) keys[k] = false;
@@ -8212,6 +8219,158 @@ function shedRescue() {   // older farms: a machine parked where a new wall went
     if (!SOLID.has(getT(Math.floor(o.x / TS), Math.floor(o.y / TS)))) continue;
     const p = freeSpot(bays); o.x = p.x; o.y = p.y; o.angle = -Math.PI / 2; if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front);
   }
+}
+
+// =====================================================================
+//  🛷 3D Sledding Hill — ride down the mountain in 3D (falls back to the classic 2D run)
+// =====================================================================
+async function load3D(fallback, what) {
+  if (THREE) return true; if (!hasWebGL) { fallback(); return false; }
+  openModal(`<h1>${what || '🛷 Waxing the sled…'}</h1><p class="muted">Getting it ready (only slow the very first time).</p>`, {});
+  try { THREE = await import(THREE_URL); } catch (e) { THREE = null; closeModal(); fallback(); toast('Couldn\'t load the 3D hill — here\'s the classic one', 'h3d'); return false; }
+  closeModal(); return true;
+}
+async function startSled3D() {
+  const classic = () => { mini = startSled(); };
+  if (inside || mini) return;
+  if (!(await load3D(classic))) return;
+  try { inside = buildSled3D(); } catch (e) { console.error(e); const r = document.getElementById('in3d'); if (r) r.remove(); document.body.classList.remove('inside'); inside = null; classic(); }
+}
+function buildSled3D() {
+  const LEN = 520, HALF = 11, S = .22;
+  const bank = x => Math.abs(x) > HALF + 1 ? (Math.abs(x) - HALF - 1) * .4 : 0;
+  const hY = (x, z) => z * S + Math.sin(x * .45 + z * .21) * Math.sin(z * .13) * .3 + bank(x);   // z < 0 is downhill
+  const root = document.createElement('div'); root.id = 'in3d';
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🏠 Leave the hill</button><b>🛷 Sledding Hill</b></div><div class="sl-hud"></div><div class="sl-bar"><i></i></div><div class="sl-msg"></div><div class="sl-end" style="display:none"></div>
+    <div class="i3help">${isTouch ? 'Drag left / right to steer · drag up to go faster, down to slow down' : '← → or A D steer · ↑ / W tuck (faster) · ↓ / S slow down'}</div>`;
+  document.body.appendChild(root); document.body.classList.add('inside');
+  const cvs = root.querySelector('canvas'), hud = root.querySelector('.sl-hud'), bar = root.querySelector('.sl-bar i'), msgEl = root.querySelector('.sl-msg'), endEl = root.querySelector('.sl-end');
+  const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isTouch }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  const dk = darkness(), night = dk > .5, sky = night ? '#1b2440' : dk > .2 ? '#e9b38a' : '#bfdcf2';
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 35, 130);
+  const cam = new THREE.PerspectiveCamera(62, 1, .1, 220);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#9fb4c8', night ? .6 : 1.05));
+  const sun = new THREE.DirectionalLight('#fff6e0', night ? .25 : .8); sun.position.set(-6, 12, 4); scene.add(sun);
+  const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  // the hill
+  const gw = 64, gl = LEN + 90, geo = new THREE.PlaneGeometry(gw, gl, 48, 240); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, -gl / 2 + 30);
+  const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) pos.setY(i, hY(pos.getX(i), pos.getZ(i))); geo.computeVertexNormals();
+  scene.add(new THREE.Mesh(geo, M('#f4f8fc')));
+  // forest along both sides (instanced so phones stay smooth)
+  const coneG = new THREE.ConeGeometry(1, 2.6, 7), trunkG = new THREE.CylinderGeometry(.18, .22, .8, 6), capG = new THREE.ConeGeometry(.45, .6, 7);
+  const edge = []; for (let z = 24; z > -LEN - 70; z -= 3.4) for (const side of [-1, 1]) for (let k = 0; k < 3; k++) edge.push([side * (HALF + 2.2 + k * 4.5 + Math.random() * 3), z + Math.random() * 2.5, .8 + Math.random() * .8]);
+  const inst = (g, c) => { const m = new THREE.InstancedMesh(g, M(c), edge.length); scene.add(m); return m; }, cones = inst(coneG, '#2f6b45'), trunks = inst(trunkG, '#6b4a2a'), caps = inst(capG, '#ffffff'), mtx = new THREE.Matrix4();
+  edge.forEach(([x, z, s], i) => { const y = hY(x, z); mtx.makeScale(s, s, s).setPosition(x, y + .4 * s, z); trunks.setMatrixAt(i, mtx); mtx.setPosition(x, y + 2.1 * s, z); cones.setMatrixAt(i, mtx); mtx.setPosition(x, y + 3.15 * s, z); caps.setMatrixAt(i, mtx); });
+  // things on the run
+  const place = (g, x, z) => { g.position.set(x, hY(x, z), z); scene.add(g); return g; };
+  const tree = () => { const g = new THREE.Group(); const t = new THREE.Mesh(trunkG, M('#6b4a2a')); t.position.y = .4; const c = new THREE.Mesh(coneG, M('#2f6b45')); c.position.y = 2.1; const s = new THREE.Mesh(capG, M('#ffffff')); s.position.y = 3.15; g.add(t, c, s); return g; };
+  const rock = () => { const g = new THREE.Group(); const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.6), M('#8a8f96')); r.position.y = .25; r.scale.y = .7; const s = new THREE.Mesh(new THREE.SphereGeometry(.45, 10, 6, 0, 7, 0, 1.2), M('#ffffff')); s.position.y = .45; g.add(r, s); return g; };
+  const snowman = () => { const g = new THREE.Group(); [[.5, .5], [.36, 1.2], [.25, 1.72]].forEach(([r, y]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M('#ffffff')); b.position.y = y; g.add(b); });
+    const n = new THREE.Mesh(new THREE.ConeGeometry(.06, .3, 8), M('#e67e22')); n.rotation.x = Math.PI / 2; n.position.set(0, 1.72, .32); g.add(n);
+    for (const sx of [-.09, .09]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 6), M('#222222')); e.position.set(sx, 1.8, .22); g.add(e); }
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .3, 14), M('#2b2b2b')); h.position.y = 2.05; g.add(h); const sc = new THREE.Mesh(new THREE.TorusGeometry(.3, .07, 6, 14), M('#c0392b')); sc.rotation.x = Math.PI / 2; sc.position.y = 1.45; g.add(sc); g.rotation.y = Math.PI; return g; };
+  const flagMat = c => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
+  const gate = () => { const g = new THREE.Group(), flags = []; for (const sx of [-2.2, 2.2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.8, 6), M('#eeeeee')); p.position.set(sx, .9, 0); g.add(p);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(.7, .45), flagMat(sx < 0 ? '#e74c3c' : '#2f78c4')); f.position.set(sx - Math.sign(sx) * .37, 1.55, 0); g.add(f); flags.push(f); } g.userData.flags = flags; return g; };
+  const ramp = () => { const g = new THREE.Group(); const r = new THREE.Mesh(new THREE.BoxGeometry(2.8, .25, 2.6), M('#dff1ff')); r.rotation.x = -.32; r.position.y = .35; g.add(r);
+    for (const sx of [-1.45, 1.45]) { const s = new THREE.Mesh(new THREE.BoxGeometry(.12, .5, 2.4), M('#2f78c4')); s.rotation.x = -.32; s.position.set(sx, .4, 0); g.add(s); } return g; };
+  const coinG = new THREE.CylinderGeometry(.32, .32, .08, 18), coinM = new THREE.MeshLambertMaterial({ color: '#f5c542', emissive: '#7a5a00' });
+  const coin = () => { const g = new THREE.Group(); const c = new THREE.Mesh(coinG, coinM); c.rotation.x = Math.PI / 2; c.position.y = .7; g.add(c); return g; };
+  const obs = []; let z = -30;
+  while (z > -LEN + 25) {
+    const r = Math.random(), x = (Math.random() - .5) * (HALF * 2 - 3);
+    if (r < .28) obs.push({ k: 'tree', x, z, r: .75, g: place(tree(), x, z) });
+    else if (r < .38) obs.push({ k: 'rock', x, z, r: .7, g: place(rock(), x, z) });
+    else if (r < .46) obs.push({ k: 'snowman', x, z, r: .6, g: place(snowman(), x, z) });
+    else if (r < .66) { const gx = (Math.random() - .5) * (HALF * 2 - 7); obs.push({ k: 'gate', x: gx, z, r: 2.2, g: place(gate(), gx, z) }); }
+    else if (r < .8) obs.push({ k: 'ramp', x, z, r: 1.45, g: place(ramp(), x, z) });
+    else for (let k = 0; k < 5; k++) { const cx = clamp(x + Math.sin(k * .9) * 1.2, -HALF + 1, HALF - 1), cz = z - k * 1.6; obs.push({ k: 'coin', x: cx, z: cz, r: .75, g: place(coin(), cx, cz) }); }
+    z -= 8 + Math.random() * 9 - Math.min(4, -z / 150);
+  }
+  // start hut and finish line
+  const banner = (text, c, zz) => { const T = textTex([text], { fs: 64, bg: c, color: '#ffffff' }); const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9 / T.a), new THREE.MeshBasicMaterial({ map: T.t, side: THREE.DoubleSide }));
+    m.position.set(0, hY(0, zz) + 4.6, zz); scene.add(m); for (const sx of [-4.6, 4.6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 4.4, 8), M('#7a5a3a')); p.position.set(sx, hY(sx, zz) + 2.7, zz); p.scale.y = 1.25; scene.add(p); } };
+  banner('🏁 FINISH', '#c0392b', -LEN);
+  for (let k = 0; k < 10; k++) { const p = mkPerson({ shirt: ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6', '#2ecc71'][k % 5], hat: 'beanie', hatColor: ['#c0392b', '#2f78c4', '#27ae60'][k % 3] }, .9); const sx = (k < 5 ? -1 : 1) * (HALF - .5 + (k % 5) * .7), sz = -LEN - 20 - (k % 3); p.position.set(sx, hY(sx, sz), sz); p.rotation.y = 0; scene.add(p); obs.push({ k: 'fan', g: p, x: sx, z: sz, ph: k }); }
+  // you on your sled
+  const rider = new THREE.Group(), sled = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(.75, .1, 1.35), M('#c0392b')); deck.position.y = .18; sled.add(deck);
+  const curl = new THREE.Mesh(new THREE.TorusGeometry(.2, .05, 6, 12, Math.PI), M('#c0392b')); curl.rotation.y = Math.PI / 2; curl.position.set(0, .38, -.68); curl.scale.set(1, 1, 1.8); sled.add(curl);
+  for (const sx of [-.33, .33]) { const run = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 1.5), M('#555555')); run.position.set(sx, .06, -.05); sled.add(run); }
+  rider.add(sled); const me = mkPerson(playerLook(), .78); me.rotation.y = Math.PI; me.position.set(0, -.12, .12); for (const l of me.userData.legs) l.rotation.x = Math.PI / 2; for (const a of me.userData.arms) a.rotation.x = .9; rider.add(me); scene.add(rider);
+  // falling snow
+  const SN = isTouch ? 350 : 700, sp3 = new Float32Array(SN * 3); for (let i = 0; i < SN; i++) { sp3[i * 3] = (Math.random() - .5) * 40; sp3[i * 3 + 1] = Math.random() * 18; sp3[i * 3 + 2] = (Math.random() - .5) * 60; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp3, 3)); const snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: .12 })); scene.add(snow);
+  const I = { kind: 'sled', root, renderer, scene, cam, raf: 0, st: 'ready', x: 0, z: 6, vx: 0, sp: 0, hy: 0, vy: 0, air: false, hearts: kidMode ? 5 : 3, inv: 0, score: 0, t: 0, cd: 0, shake: 0, touch: [0, 0], msgT: 0, last: performance.now(), paid: false };
+  const H0 = I.hearts;
+  const say = (s, big) => { msgEl.textContent = s; msgEl.className = 'sl-msg on' + (big ? ' big' : ''); I.msgT = big ? 1.1 : 1.3; };
+  const pay = finished => { if (I.paid) return; I.paid = true; if (finished) { I.score += 100; stats.sledDone = true; }
+    money += I.score; stats.earned += I.score; stats.sledBest = Math.max(stats.sledBest || 0, I.score); checkBadges && checkBadges(); };
+  const end = finished => {
+    if (I.st === 'done') return; I.st = 'done'; pay(finished);
+    if (finished) { sfxAlert(); say('🏁 You made it down!', true); } else { noiseBurst(.3, .3, 'lowpass', 400); say('💥 Wipeout!', true); }
+    const best = stats.sledBest || 0;
+    endEl.innerHTML = `<h2>${finished ? '🏁 You made it down!' : '💥 Wipeout!'}</h2><p><b>${I.score} points</b> = ${fmt(I.score)}${finished ? ' <span class="muted">(+100 finish bonus)</span>' : ''}</p><p class="muted">${I.score >= best ? '⭐ Your best run yet!' : `Best run: ${best} points`}</p>
+      <div><button data-i="again" ${money < 10 ? 'disabled' : ''}>🛷 Ride again · $10</button> <button data-i="leave">🏠 Back to the hill</button></div>`;
+    setTimeout(() => { if (inside === I) endEl.style.display = ''; }, 900);
+    endEl.querySelector('[data-i="again"]').onclick = () => { if (money < 10) return; money -= 10; exitHouse(); startSled3D(); };
+    endEl.querySelector('[data-i="leave"]').onclick = () => exitHouse();
+  };
+  I.onExit = () => { if (I.st === 'run' || I.st === 'count') pay(false); };
+  I.use = () => { if (I.st === 'ready') { audio(); I.st = 'count'; I.cd = 3; say('3', true); blip(520, .1, .05); } };
+  root.querySelector('[data-i="out"]').onclick = () => exitHouse();
+  // touch / mouse: drag like a joystick, tap to start
+  const ptr = new Map();
+  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} ptr.set(e.pointerId, { sx: e.clientX, sy: e.clientY, moved: false }); });
+  cvs.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.sx, dy = e.clientY - p.sy; if (Math.hypot(dx, dy) > 8) p.moved = true; I.touch = [clamp(dx / 70, -1, 1), clamp(dy / 70, -1, 1)]; });
+  const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (!ptr.size) I.touch = [0, 0]; if (p && !p.moved) I.use(); };
+  cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  I.resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  I.resize(); addEventListener('resize', I.resize);
+  const camP = new THREE.Vector3(0, hY(0, 14) + 4, 14);
+  I.step = dt => {
+    I.t += dt; I.inv = Math.max(0, I.inv - dt); I.shake = Math.max(0, I.shake - dt * 2.5);
+    if (I.msgT > 0) { I.msgT -= dt; if (I.msgT <= 0) msgEl.className = 'sl-msg'; }
+    if (I.st === 'count') { const c0 = Math.ceil(I.cd); I.cd -= dt; const c1 = Math.ceil(I.cd); if (I.cd <= 0) { I.st = 'run'; say('GO! 🛷', true); blip(880, .18, .06); } else if (c1 !== c0) { say(String(c1), true); blip(520, .1, .05); } }
+    if (I.st === 'run') {
+      const turn = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + I.touch[0], -1, 1);
+      const tuck = keys.KeyW || keys.ArrowUp || I.touch[1] < -.45, drag = keys.KeyS || keys.ArrowDown || I.touch[1] > .45;
+      I.sp += (5 + (tuck ? 4 : 0) - (drag ? 8 : 0) - I.sp * .25) * dt; I.sp = clamp(I.sp, 4, 28);
+      I.vx += (turn * 9 - I.vx) * Math.min(1, dt * (I.air ? 1 : 6)); I.x += I.vx * dt;
+      if (Math.abs(I.x) > HALF - .6) { I.x = Math.sign(I.x) * (HALF - .6); I.vx = 0; I.sp *= .985; }
+      const z0 = I.z; I.z -= I.sp * dt;
+      if (I.air) { I.vy -= 18 * dt; I.hy += I.vy * dt; if (I.hy <= 0) { I.hy = 0; I.air = false; I.score += 30; say('Big air! +30'); blip(660, .08, .05); blip(990, .12, .05); } }
+      for (const o of obs) {
+        if (o.done || o.k === 'fan' || Math.abs(o.z - I.z) > 2.5) continue;
+        const dx = Math.abs(o.x - I.x);
+        if (o.k === 'gate') { if (z0 > o.z && I.z <= o.z) { o.done = true; if (dx < o.r) { I.score += 20; say('Through the flags! +20'); blip(780, .08, .05); o.g.userData.flags.forEach(f => f.material = flagMat('#2ecc71')); } } continue; }
+        if (Math.abs(o.z - I.z) > 1) continue;
+        if (o.k === 'coin') { if (dx < o.r && I.hy < 1.6) { o.done = true; o.g.visible = false; I.score += 5; blip(1200, .05, .04); } continue; }
+        if (o.k === 'ramp') { if (dx < o.r && !I.air) { o.done = true; I.air = true; I.vy = 7.5; blip(400, .15, .05); } continue; }
+        if (dx < o.r + .35 && I.hy < 1 && I.inv <= 0) {
+          I.hearts--; I.inv = 1.4; I.sp *= .35; I.vx = (I.x < o.x ? -1 : 1) * 4; I.shake = 1; noiseBurst(.2, .25, 'lowpass', 500);
+          if (o.k === 'snowman') { o.done = true; o.g.visible = false; say('Poof! Sorry, snowman ⛄'); } else say(o.k === 'tree' ? 'Bonk! 🌲' : 'Ouch, a rock!');
+          if (I.hearts <= 0) { end(false); break; }
+        }
+      }
+      if (I.z <= -LEN) end(true);
+    } else if (I.st === 'done' && I.hearts > 0 && I.z > -LEN - 16) { I.sp = Math.max(5, I.sp - 6 * dt); I.z = Math.max(-LEN - 16, I.z - I.sp * dt); } else if (I.st === 'done') I.sp = 0;
+    for (const o of obs) { if (o.k === 'coin' && !o.done) o.g.rotation.y = I.t * 3; else if (o.k === 'fan') { o.g.userData.arms.forEach((a, i) => a.rotation.x = Math.PI + Math.sin(I.t * 8 + o.ph + i) * .5); o.g.position.y = hY(o.x, o.z) + Math.abs(Math.sin(I.t * 6 + o.ph)) * .15; } }
+    // rider + camera
+    const gy = hY(I.x, I.z); rider.position.set(I.x, gy + I.hy, I.z); rider.rotation.set(-Math.atan(S) + (I.air ? -.2 : 0), -I.vx * .03, -I.vx * .035);
+    rider.visible = I.inv <= 0 || Math.floor(I.t * 12) % 2 === 0;
+    const tgt = new THREE.Vector3(I.x * .6, gy + I.hy * .5 + 3.3, I.z + 7.5); camP.lerp(tgt, Math.min(1, dt * 5)); cam.position.copy(camP);
+    if (I.shake) { cam.position.x += (Math.random() - .5) * .35 * I.shake; cam.position.y += (Math.random() - .5) * .25 * I.shake; }
+    cam.lookAt(I.x * .85, hY(I.x, I.z - 8) + .8, I.z - 8); const f = 60 + I.sp * .55; if (Math.abs(cam.fov - f) > .3) { cam.fov += (f - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
+    const a = sg.attributes.position; for (let i = 0; i < SN; i++) { let y = a.getY(i) - 2.5 * dt; if (y < -2) y += 18; a.setY(i, y); a.setZ(i, ((a.getZ(i) - I.z + 30 + I.sp * dt) % 60 + 60) % 60 - 30 + I.z); } a.needsUpdate = true; snow.position.set(I.x, gy, 0);
+    hud.innerHTML = `${'❤️'.repeat(Math.max(0, I.hearts))}${'🤍'.repeat(Math.max(0, H0 - I.hearts))} <b>${I.score}</b> pts · ${Math.round(I.sp * 3.6)} km/h`;
+    bar.style.width = `${clamp((6 - I.z) / (LEN + 6), 0, 1) * 100}%`;
+    if (I.st === 'ready' && !I.msgT) say(isTouch ? 'Tap to start!' : 'Press Space to start!', true), I.msgT = 99;
+    renderer.render(scene, cam);
+  };
+  const loop = now => { if (inside !== I) return; const dt = Math.min(.05, (now - I.last) / 1000); I.last = now; I.step(dt); I.raf = requestAnimationFrame(loop); };
+  I.raf = requestAnimationFrame(loop); I.step(0);
+  return I;
 }
 
 // ---------- main loop ----------
