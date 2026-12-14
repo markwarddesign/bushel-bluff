@@ -50,6 +50,10 @@
   .paintbox { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; } .paintbox canvas { border-radius: 10px; border: 2px solid rgba(255,255,255,.2); max-width: 100%; } .paintbox > div { flex: 1; min-width: 240px; } .paintbox h2 { margin: 8px 0 4px; }
   .swatches { display: flex; flex-wrap: wrap; gap: 6px; } .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); padding: 0; cursor: pointer; } .sw.on { border: 3px solid #ffe27a; box-shadow: 0 0 0 2px #000; }
   .pvrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .pvrow button { padding: 6px 10px; font-size: 13px; } .pvrow button.on { background: rgba(255,226,122,.28); border-color: #ffe27a; }
+  .note { background: #f6edd0; color: #3b2a1a; padding: 12px 14px; border-radius: 6px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; line-height: 1.5; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+  .ccard { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 6px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.18); }
+  .ccard span { font-size: 30px; } .ccard b { font-size: 13px; } .ccard small { font-size: 11px; opacity: .75; line-height: 1.25; } .ccard.got { background: rgba(255,255,255,.09); border: 1px solid rgba(255,226,122,.4); } .ccard.don { border-color: #9df09d; }
   .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
@@ -2291,6 +2295,7 @@ function interact() {
     exitVehicle(); return;
   }
   const n = nearestNPC(); if (n) { talk(n); return; }
+  if (exploreInteract()) return;
   const an = nearAnimal(); if (an) { petAnimal(an); return; }
   if (dog && dist(dog, player) < 30) { dog.pet = 1; toast(`You pet ${fam.dog.name}. Good dog! 🐕`, 'pet', 'good'); sticker('pet_dog'); blip(880, .05, .03); return; }
   const v = nearestVehicle(); if (v && !v.npc) { enterVehicle(v); return; }
@@ -2433,8 +2438,10 @@ function openBoard() {
   const offers = contracts.offers.map((o, k) => row(`${npcName(o.npc)}`, offerText(o) + ` · due day ${o.due + 1}`, '', `<button data-act="acc" data-arg="${k}" ${contracts.active.length >= 3 ? 'disabled' : ''}>Accept</button>`)).join('') || '<tr><td class="muted">No new postings — check back tomorrow.</td></tr>';
   const act = contracts.active.map((c, k) => row(npcName(c.npc), `${contractProgress(c)} · pays ${fmt(c.pay)} · due day ${c.due + 1}`, '', `<button class="sec" data-act="cancel" data-arg="${k}">Cancel</button>`)).join('') || '<tr><td class="muted">No active contracts.</td></tr>';
   openModal(`<h1>Town Hall — Contract Board</h1><p>Neighbours post work here every morning. Field jobs: drive your own gear into their field and get it done (seed & fertilizer supplied). Deliveries: bring the grain to their farm's delivery pit and press <kbd>E</kbd>.</p>
+    <div class="row-btns"><button class="sec" data-act="museum">🏛️ Valley Museum (down the hall) — donate your treasures</button></div>
     <h2>Postings</h2><table>${offers}</table><h2>Your contracts (${contracts.active.length}/3)</h2><table>${act}</table>
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
+    museum: openMuseum,
     acc: k => { const o = contracts.offers[+k]; if (o && acceptOffer(o)) openBoard(); },
     cancel: k => { const c = contracts.active[+k]; if (c) { cancelContract(c); openBoard(); } },
     close: closeModal,
@@ -3100,6 +3107,11 @@ const FISH = [
   { n: 'Pike',        v: 260, d: 2.7, w: dp => 1 + dp * 12 },
   { n: 'Muskie',      v: 480, d: 3.2, w: (dp, b) => dp * 5 + (b ? 2.5 : 0) },
   { n: 'Golden Carp', v: 650, d: 3.5, w: dp => .5 + dp * 2 },
+  { n: 'Rainbow Trout', v: 300, d: 2.5, w: () => 4, when: () => weather.today },
+  { n: 'Moonfish', v: 420, d: 2.8, w: () => 3.5, when: () => { const h = (gameTime % 1440) / 60; return h >= 21 || h < 5; } },
+  { n: 'Sun Gar', v: 350, d: 3, w: dp => 2 + dp * 3, when: () => { const h = (gameTime % 1440) / 60; return season === 1 && h >= 11 && h < 15; } },
+  { n: 'Ghost Catfish', v: 700, d: 3.6, w: dp => dp * 4, when: () => { const h = (gameTime % 1440) / 60; return season === 2 && (h >= 20 || h < 5); } },
+  { n: 'Old Boot', v: 1, d: .3, w: () => 1.6 },
 ];
 function waterDepth(px, py) {
   const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
@@ -3124,7 +3136,7 @@ function startFishing(boat, aim) {
   const src = () => boat ? { x: boat.x, y: boat.y } : { x: player.x, y: player.y };
   const m = { aimable: true, size: [560, 400], st: 'aim', t: 0, aim, power: 0, pdir: 1, charging: false, bob: null, H: 240, zy: 0, zv: 0, fy: 0, ft: 0, ftm: 0, prog: .3, zh: 80, msg: '', caught: 0, depth: 0, win: false, jump: 0, fish: null };
   if (!boat) player.a = aim;
-  const pick = () => { const ws = FISH.map(f => Math.max(0, f.w(m.depth, !!boat))); let r = Math.random() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < FISH.length; i++) if ((r -= ws[i]) < 0) return FISH[i]; return FISH[1]; };
+  const pick = () => { const ws = FISH.map(f => f.when && !f.when() ? 0 : Math.max(0, f.w(m.depth, !!boat))); let r = Math.random() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < FISH.length; i++) if ((r -= ws[i]) < 0) return FISH[i]; return FISH[1]; };
   const reach = () => 50 + m.power * (boat ? 260 : 220);
   const cast = () => { const p = src(), d = reach(); m.from = p; m.to = { x: p.x + Math.cos(m.aim) * d, y: p.y + Math.sin(m.aim) * d }; m.st = 'fly'; m.t = 0; };
   m.key = c => {
@@ -3160,7 +3172,7 @@ function startFishing(boat, aim) {
       m.prog += (inside ? .3 : -.2) * dt;
       if (m.bob && inside) { const p = src(); m.bob.x += (p.x - m.bob.x) * dt * .25; m.bob.y += (p.y - m.bob.y) * dt * .25; }
       if (m.prog >= 1) {
-        m.st = 'res'; m.jump = 1.2; stats.fish++; sfxSplash(.8); if (m.bob) emit(m.bob.x, m.bob.y, 'rgba(235,245,255,.9)', 14, 8, .8, 60);
+        m.st = 'res'; m.jump = 1.2; stats.fish++; logFish(m.fish.n); sfxSplash(.8); if (m.bob) emit(m.bob.x, m.bob.y, 'rgba(235,245,255,.9)', 14, 8, .8, 60);
         if (cooler.length >= COOLER_CAP) { m.win = false; m.msg = `Caught a ${m.fish.n} — but your cooler is full! Sell to Dot at the diner.`; }
         else { m.win = true; cooler.push({ n: m.fish.n, v: m.fish.v }); m.caught++; m.msg = `Caught a ${m.fish.n}! Into the cooler (Dot pays ~${fmt(m.fish.v)}).`; }
       }
@@ -3675,6 +3687,7 @@ function drawBigMap(g) {
     g.fillStyle = '#ffd34d'; g.font = 'bold 18px system-ui'; g.fillText('★', x + px * s, y + py * s + 22);
   }
   { const tg = favourTarget(favour) || (favour && favour.state === 'offer' && npcById(favour.npc) ? { ...npcById(favour.npc), e: '❗' } : null); if (tg) { g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText(tg.e, x + tg.x / TS * s, y + tg.y / TS * s + 7); } }
+  drawExploreMap(g, x, y, s);
   const p = driving || player, t = performance.now() / 300;
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + p.x / TS * s, y + p.y / TS * s, 5 + Math.sin(t) * 1.5, 0, 7); g.fill();
   g.strokeStyle = '#e74c3c'; g.lineWidth = 2; g.stroke();
@@ -3715,6 +3728,7 @@ addEventListener('keydown', e => {
     case 'KeyC': callHauler(); break;
     case 'KeyX': unstick(); break;
     case 'KeyG': openStickers(); break;
+    case 'KeyL': openCollections(); break;
     case 'KeyK': openHelpers(); break;
     case 'Tab': e.preventDefault(); if (lastVeh && vehicles.includes(lastVeh) && lastVeh !== driving && !lastVeh.npc) switchTo(lastVeh); else openSwitcher(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
@@ -3854,7 +3868,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; coll = newColl(); SECRETS = null; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3878,7 +3892,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined })),
@@ -3946,7 +3960,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -4345,7 +4359,7 @@ function render(now) {
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
-  drawFavour(g, now, onScreen); drawHauler(g, onScreen);
+  drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(10, 20), 700)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -4488,6 +4502,7 @@ function updateHUD() {
   const nn = !driving && nearestNPC(), nv = !driving && !nn && nearestVehicle();
   if (cutscene) ctxHint = `${cutscene.n.name} wants a word with you…`;
   else if (stuckT > 2.5) ctxHint = 'X · stuck? get free';
+  else if (exploreHint()) ctxHint = exploreHint();
   else if (driving && driving.cat === 'boat') ctxHint = nearRamp(driving) ? 'E · load the boat onto its trailer' : 'F · cast a line · E at the dock/shore to get out';
   else if (nn) ctxHint = `E · talk to ${nn.name}`;
   else if (nv) ctxHint = nv.npc ? `That's ${npcName(nv.npc)}'s` : `E · ${nv.wrecked ? 'tow & repair' : nv.ai ? 'take over' : 'drive'} ${nv.name}${z && z.id !== 'ramp' ? ` (step away from it to use the ${z.label.split(' ·')[0]})` : ''}`;
@@ -5078,7 +5093,7 @@ function startIceFish() {
       if (Math.random() < dt * 1.5 * str) m.tension += .12 * str;
       m.tension = Math.max(0, m.tension); f.d = m.lure; f.x = HOLE + Math.sin(m.t * 7) * 8;
       if (m.tension >= 1) { say(`SNAP! The ${f.sp.n} got away`); m.fish = m.fish.filter(q => q !== f); m.hooked = null; m.reel = false; noiseBurst(.2, .3, 'highpass', 1500); }
-      else if (m.lure <= .01) { const base = FISH.find(q => q.n === f.sp.n), v = base ? base.v : 40; cooler.push({ n: f.sp.n, v }); m.caught.push({ n: f.sp.n, v }); stats.fish = (stats.fish || 0) + 1; stats.iceFish = (stats.iceFish || 0) + 1; say(`Caught a ${f.sp.n}!`); sfxAlert(); m.fish = m.fish.filter(q => q !== f); m.hooked = null; m.reel = false; m.tension = 0; m.lure = .1; }
+      else if (m.lure <= .01) { const base = FISH.find(q => q.n === f.sp.n), v = base ? base.v : 40; cooler.push({ n: f.sp.n, v }); m.caught.push({ n: f.sp.n, v }); logFish(f.sp.n); stats.fish = (stats.fish || 0) + 1; stats.iceFish = (stats.iceFish || 0) + 1; say(`Caught a ${f.sp.n}!`); sfxAlert(); m.fish = m.fish.filter(q => q !== f); m.hooked = null; m.reel = false; m.tension = 0; m.lure = .1; }
     }
   };
   m.draw = g => {
@@ -5937,7 +5952,7 @@ function openPause() {
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
       ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -5955,6 +5970,7 @@ function openPause() {
     album: () => openAlbum(),
     stuck: () => { closeModal(); unstick(); },
     stk: () => openStickers(openPause),
+    coll: () => openCollections(),
     paint: () => openPaint(),
     decor: openDecor,
     out: signOutProfile,
@@ -5966,6 +5982,12 @@ function openPause() {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 4, items: [
+    ['📘', 'Fish book', 'Every fish you catch goes in your book with its size. New rare fish only bite at night, in the rain, or in certain seasons. Press L.'],
+    ['✨', 'Treasure hunting', 'Look for sparkles on the ground and press E to dig! Coins, fossils, crystals, arrowheads… even a lost crown.'],
+    ['🏛️', 'Valley Museum', 'Donate your treasures at the Town Hall for rewards.'],
+    ['🗺️', 'Secrets', 'Somewhere in the valley: a hidden cave, an old lookout tower, a stone cabin… and four old notes that lead to a time capsule.'],
+  ] },
   { v: 3, items: [
     ['⭐', 'Sticker book', 'Lots of stickers to collect — drive every machine, pet the animals, go to parties, try every game. Press G or tap ⭐.'],
     ['🎨', 'Paint shop', 'At the Farm Shop (or the pause menu): paint your machines any colour, add flames, stars, hearts or cow spots, flashing lights, and give them a name!'],
@@ -6442,7 +6464,7 @@ function judgeYard() {   // last day of fall: the county judges the prettiest fa
   if (s < 80) addMoment(r[0].split(' ')[0], `${r[0].slice(3)} at the county yard contest`, atHome());
 }
 function homeTick(dt) {
-  updateHerd(dt); updatePhotoQ(dt); momentsTick(dt);
+  updateHerd(dt); updatePhotoQ(dt); momentsTick(dt); exploreTick(dt);
   if (fam && fam.jDay !== today() && season === 2 && dayOfSeason(today()) === SEASON_DAYS - 1 && started) { fam.jDay = today(); judgeYard(); }
 }
 
@@ -6516,6 +6538,18 @@ const STICKERS = [
   ['winter', '⛄', 'Winter', 'Play in winter', () => season === 3],
   ['night', '🌙', 'Night owl', 'Stay up past midnight', () => (gameTime % 1440) < 120],
   ['balloon', '🎈', 'Look up!', 'See the balloon festival', () => typeof dayEv === 'function' && dayEv('balloons')],
+  ['fishbook', '📘', 'Fish book', 'Catch 5 different kinds of fish', () => coll && Object.keys(coll.fish).length >= 5],
+  ['rarefish', '🌙', 'Rare catch', 'Catch a fish that only bites at special times'],
+  ['boot', '👢', 'Old boot!', 'Reel in something that isn\'t a fish'],
+  ['dig', '⛏️', 'Treasure hunter', 'Dig up a treasure at a ✨ sparkle'],
+  ['museum', '🏛️', 'Museum helper', 'Donate a treasure at the Town Hall museum'],
+  ['museum10', '🏺', 'Curator', 'Donate 10 treasures to the museum'],
+  ['cave', '🕳️', 'Cave explorer', 'Find the hidden cave'],
+  ['tower', '🗼', 'Lookout', 'Find the old lookout tower'],
+  ['ruin', '🏚️', 'Old homestead', 'Find the old stone cabin'],
+  ['willow', '🌳', 'Carving willow', 'Find the willow by the river'],
+  ['notes', '📜', 'Story finder', 'Find all 4 old notes'],
+  ['capsule', '📦', 'Mystery solved!', 'Dig up the time capsule'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -6596,6 +6630,247 @@ function openPaint(sel) {
   const sc = Math.min(200 / v.L, 110 / v.W, 3.2);
   g.fillStyle = '#5c8a3e'; g.fillRect(0, 0, 260, 170); g.save(); g.translate(130, 85); g.scale(sc, sc);
   drawVehicle(g, Object.assign({}, v, { x: 0, y: 0, angle: 0, speed: 0, flip: 0, damage: 0, wrecked: false })); g.restore();
+}
+
+// =====================================================================
+//  📘 Collections & secrets — fish book, treasure digging, the Valley Museum, and hidden places
+// =====================================================================
+let coll = null;
+const newColl = () => ({ fish: {}, finds: {}, donated: {}, secrets: {}, notes: {}, dig: null, view: -1, capsule: false });
+const FISH_LEN = { Sunfish: 15, Perch: 22, Bass: 38, Catfish: 60, Walleye: 50, Pike: 75, Muskie: 100, 'Golden Carp': 55, 'Rainbow Trout': 45, Moonfish: 40, 'Sun Gar': 70, 'Ghost Catfish': 110, 'Old Boot': 28 };
+const FISH_HINT = { 'Rainbow Trout': 'Only bites in the rain', Moonfish: 'Only bites at night', 'Sun Gar': 'Summer, around midday', 'Ghost Catfish': 'Deep water on fall nights', 'Golden Carp': 'Very rare — deep water', Muskie: 'Deep water, easier from a boat', 'Old Boot': 'Hmm… not really a fish' };
+const FISH_E = { Sunfish: '🐟', Perch: '🐟', Bass: '🐟', Catfish: '🐡', Walleye: '🐟', Pike: '🐊', Muskie: '🦈', 'Golden Carp': '🐠', 'Rainbow Trout': '🌈', Moonfish: '🌙', 'Sun Gar': '☀️', 'Ghost Catfish': '👻', 'Old Boot': '👢' };
+const lenStr = cm => useMph ? `${(cm * .3937).toFixed(1)} in` : `${Math.round(cm)} cm`;
+function logFish(name) {
+  if (!coll) return;
+  const base = FISH_LEN[name] || 30, cm = Math.round(base * (.65 + Math.random() * .75)), e = coll.fish[name];
+  if (!e) { coll.fish[name] = { n: 1, big: cm, d: today() + 1 }; setTimeout(() => toast(`📘 New in your fish book: ${FISH_E[name] || '🐟'} ${name} (${lenStr(cm)})!`, 'fbook', 'good'), 900); }
+  else { e.n++; if (cm > e.big && name !== 'Old Boot') { e.big = cm; setTimeout(() => toast(`🏆 New record: a ${lenStr(cm)} ${name}!`, 'fbook', 'good'), 900); } }
+  if (name === 'Old Boot') sticker('boot');
+  if (FISH_HINT[name] && !['Muskie', 'Golden Carp', 'Old Boot'].includes(name)) sticker('rarefish');
+}
+// ---- treasures ----
+const TREASURES = [
+  ['coin', '🪙', 'Old coin', 1, 'land'], ['key', '🔑', 'Rusty key', 1, 'land'], ['marble', '🔮', 'Glass marble', 1, 'land'],
+  ['spoon', '🥄', 'Silver spoon', 2, 'land'], ['teddy', '🧸', 'Lost teddy bear', 2, 'land'], ['watch', '🕰️', 'Pocket watch', 3, 'land'], ['ring', '💍', 'Gold ring', 4, 'land'],
+  ['shell', '🐚', 'River shell', 1, 'water'], ['arrow', '🏹', 'Arrowhead', 2, 'water'], ['pottery', '⚱️', 'Old pottery', 3, 'water'], ['bugle', '📯', 'Brass bugle', 3, 'water'],
+  ['geode', '🪨', 'Geode', 1, 'mtn'], ['fossil', '🌀', 'Ammonite fossil', 2, 'mtn'], ['crystal', '💎', 'Crystal', 2, 'mtn'], ['tooth', '🦷', 'Dino tooth', 3, 'mtn'], ['bone', '🦴', 'Dino bone', 4, 'mtn'],
+  ['statue', '🗿', 'Tiny stone statue', 4, 'any'], ['crown', '👑', 'Lost crown', 5, 'any'],
+  ['cavecrystal', '✨', 'Glowing cave crystal', 0, 'secret'], ['locket', '📿', 'The Whitfield locket', 0, 'secret'],
+];
+const TR = id => TREASURES.find(t => t[0] === id);
+const RARITY = ['Secret', 'Common', 'Uncommon', 'Rare', 'Very rare', 'Legendary'], MUSEUM_PAY = [500, 40, 100, 250, 600, 1500];
+const walkable = (x, y) => { const t = getT(x, y); return t !== undefined && !SOLID.has(t) && t !== T.WATER; };
+const nearType = (x, y, t, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (getT(x + dx, y + dy) === t) return true; return false; };
+function regionAt(x, y) { return nearType(x, y, T.ROCK, 6) ? 'mtn' : nearType(x, y, T.WATER, 4) ? 'water' : 'land'; }
+function newDigSpots() {
+  const spots = [], [hx, hy] = [HOME_SHIFT[0] + 10, HOME_SHIFT[1] + 20];
+  for (let tries = 0; tries < 4000 && spots.length < 5; tries++) {
+    const x = 2 + Math.floor(Math.random() * (MW - 4)), y = 2 + Math.floor(Math.random() * (MH - 4)), t = getT(x, y);
+    if (t !== T.GRASS && t !== T.DIRT) continue;
+    if (Math.hypot(x - hx, y - hy) < 14 || zoneAt((x + .5) * TS, (y + .5) * TS)) continue;
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => walkable(x + dx, y + dy))) continue;
+    if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 40) || !reachRoad(x, y)) continue;
+    spots.push({ x, y, r: regionAt(x, y) });
+  }
+  if (!spots.some(s => Math.hypot(s.x - hx, s.y - hy) < 90)) {   // always one within reach of the farm for little explorers
+    for (let k = 0; k < 400; k++) { const x = hx + Math.round(rnd(-60, 60)), y = hy + Math.round(rnd(-40, 60)), t = getT(x, y); if ((t === T.GRASS || t === T.DIRT) && Math.hypot(x - hx, y - hy) > 14 && reachRoad(x, y)) { spots[0] = { x, y, r: regionAt(x, y) }; break; } }
+  }
+  return spots;
+}
+function rollTreasure(region) {
+  const pool = TREASURES.filter(t => t[3] > 0), W = pool.map(t => [0, 10, 5, 2, .6, .15][t[3]] * (t[4] === region ? 3 : t[4] === 'any' ? 1 : .35));
+  let r = Math.random() * W.reduce((a, b) => a + b, 0); for (let k = 0; k < pool.length; k++) if ((r -= W[k]) < 0) return pool[k]; return pool[0];
+}
+function gainTreasure(id, quiet) {
+  const t = TR(id), first = !coll.finds[id]; coll.finds[id] = (coll.finds[id] || 0) + 1;
+  if (!quiet) toast(`${t[1]} You found ${/^[aeiou]/i.test(t[2]) ? 'an' : 'a'} ${t[2]}!${first ? ' New for your collection!' : ''} ${coll.donated[id] ? '' : '— take it to the museum at the Town Hall'}`, null, 'good');
+  sticker('dig'); saveGame();
+}
+let digAnim = 0;
+function nearDig() { if (!coll || !coll.dig || driving) return null; return coll.dig.spots.find(s => !s.done && Math.hypot((s.x + .5) * TS - player.x, (s.y + .5) * TS - player.y) < 26) || null; }
+function digHere(s) {
+  s.done = true; digAnim = .8; const wx = (s.x + .5) * TS, wy = (s.y + .5) * TS;
+  emit(wx, wy, '#7a5a3a', 18, 14, .7, 90, 3); blip(220, .08, .05); setTimeout(() => blip(330, .08, .05), 150);
+  setTimeout(() => gainTreasure(rollTreasure(s.r)[0]), 550);
+}
+// ---- secrets ----
+let SECRETS = null;
+function spiralFind(tx, ty, pred, R) {
+  for (let r = 0; r < (R || 60); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+    const x = tx + dx, y = ty + dy; if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) continue;
+    if (pred(x, y) && reachRoad(x, y)) return { x, y };
+  }
+  return null;
+}
+function reachRoad(sx, sy) {   // can you walk from here to a road?
+  if (!walkable(sx, sy)) return false;
+  const seen = new Set([sx + ',' + sy]), q = [[sx, sy]];
+  while (q.length && seen.size < 6000) {
+    const [x, y] = q.shift(); if (getT(x, y) === T.ROAD) return true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (seen.has(k) || !walkable(nx, ny)) continue; seen.add(k); q.push([nx, ny]); }
+  }
+  return false;
+}
+function initSecrets() {
+  if (SECRETS) return SECRETS;
+  const R = T.ROCK, rock = (x, y) => getT(x, y) === R || getT(x, y) === T.TREE;
+  let cave = null;
+  for (const cx of [335, 320, 350, 300, 370]) {   // the forest in front of the southern mountains is thick — clear an old trail up to the cave
+    let ry = -1; for (let y = 436; y < MH - 2; y++) if (getT(cx, y) === R && getT(cx - 1, y) === R && getT(cx + 1, y) === R) { ry = y; break; }
+    if (ry < 0) continue;
+    let y0 = ry - 1; while (y0 > 420 && !(walkable(cx, y0) && walkable(cx - 1, y0) && reachRoad(cx, y0))) y0--;
+    for (let y = y0; y < ry; y++) for (let x = cx - 1; x <= cx; x++) if (!walkable(x, y)) { setT(x, y, T.DIRT); invalidateTerrain(x, y); }
+    if (reachRoad(cx, ry - 1)) { cave = { x: cx, y: ry - 1 }; break; }
+  }
+  const tower = spiralFind(612, 250, (x, y) => walkable(x, y) && walkable(x - 1, y) && walkable(x, y + 1) && walkable(x - 1, y + 1) && rock(x + 1, y));
+  const ruin = spiralFind(16, 440, (x, y) => { for (let dy = -1; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!walkable(x + dx, y + dy)) return false; return true; });
+  const willow = spiralFind(99, 445, (x, y) => walkable(x, y) && walkable(x + 1, y) && nearType(x, y, T.WATER, 2));
+  const capsule = spiralFind(HOME_SHIFT[0] - 2, HOME_SHIFT[1] + 12, (x, y) => getT(x, y) === T.GRASS);
+  SECRETS = { cave, tower, ruin, willow, capsule };
+  return SECRETS;
+}
+const SECRET_INFO = {
+  cave: ['🕳️', 'The hidden cave', 'Somewhere in the southern mountains, the rocks hide an opening…'],
+  tower: ['🗼', 'The old lookout tower', 'On the high ground by the eastern mountains, someone built a tower long ago…'],
+  ruin: ['🏚️', 'The Whitfield homestead', 'Far in the southwest corner of the valley stands an old stone cabin…'],
+  willow: ['🌳', 'The carving willow', 'A big old willow leans over the river\'s south bend…'],
+};
+const NOTES = [
+  ['ruin', 'Dear diary — Pa built this cabin with his own hands. The winters are long, but our valley is beautiful. Pa says the very best view is from the high ground by the eastern mountains.'],
+  ['tower', 'From up here I can see the whole valley! Ma says she met Pa by the old willow on the river\'s south bend. I\'m going to go and find it.'],
+  ['willow', 'We carved our names in the willow bark: E.W. + J.W. Someday our children will farm this land. Pa says he hid something special in a cave in the southern mountains.'],
+  ['cave', 'To whoever finds these notes: we buried a time capsule for the family who would farm this valley next. Look on the grass just west of the farm by the lake, where the sun shines first. — The Whitfields'],
+];
+function readNote(k) {
+  const first = !coll.notes[k]; coll.notes[k] = true; saveGame();
+  const n = Object.keys(coll.notes).length;
+  openModal(`<h1>📜 An old note (${k + 1} of 4)</h1><p class="note">${NOTES[k][1]}</p><p class="muted">${n < 4 ? `You've found ${n} of 4 notes. They're all in your Collections (L).` : '🎉 You found all 4 notes! A time capsule is waiting near your farm…'}</p><div class="row-btns"><button data-act="ok">Keep exploring</button></div>`, { ok: closeModal });
+  if (first && n === 4) { sticker('notes'); toast('✨ A sparkle appeared on the grass west of your farm — the Whitfield time capsule!', null, 'good'); }
+}
+function discover(id) {
+  if (coll.secrets[id]) return; coll.secrets[id] = today() + 1;
+  const [e, name] = SECRET_INFO[id]; sticker(id); sfxDing(); setTimeout(sfxDing, 200);
+  toast(`${e} Secret found: ${name}!`, null, 'good'); saveGame();
+}
+function exploreTick(dt) {
+  if (!coll || !started) return;
+  if (!coll.dig || coll.dig.day !== today()) coll.dig = { day: today(), spots: newDigSpots() };
+  digAnim = Math.max(0, digAnim - dt);
+  const S = initSecrets(), p = driving || player;
+  for (const id of Object.keys(SECRET_INFO)) { const s = S[id]; if (s && !coll.secrets[id] && Math.hypot((s.x + .5) * TS - p.x, (s.y + .5) * TS - p.y) < 3.2 * TS) discover(id); }
+  if (driving || modalOpen || mini) return;
+  for (const [k, at] of [[0, 'ruin'], [2, 'willow']]) { const s = S[at]; if (s && !coll.notes[k] && Math.hypot((s.x + .5) * TS - player.x, (s.y + 1.3) * TS - player.y) < 22) readNote(k); }
+}
+function exploreInteract() {   // on foot, E: dig / enter cave / climb tower / dig up the capsule
+  if (!coll) return false;
+  const d = nearDig(); if (d) { digHere(d); return true; }
+  const S = initSecrets(), near = (s, r) => s && Math.hypot((s.x + .5) * TS - player.x, (s.y + .5) * TS - player.y) < r;
+  if (near(S.capsule, 26) && Object.keys(coll.notes).length >= 4 && !coll.capsule) {
+    coll.capsule = true; money += 1000; stats.earned += 1000; digAnim = .8; emit(player.x, player.y, '#7a5a3a', 20, 14, .7, 90, 3);
+    setTimeout(() => { gainTreasure('locket', true); sticker('capsule'); addMoment && addMoment('📿', 'We found the Whitfield time capsule!', true);
+      openModal(`<h1>📦 The Whitfield time capsule!</h1><p>Inside a rusty tin box: old photographs, a letter, <b>$1,000 in old silver dollars</b>, and a beautiful locket.</p><p class="note">"Take good care of the valley. It took good care of us." — E. &amp; J. Whitfield</p><p class="muted">📿 The Whitfield locket is now in your collection. The museum would love to display it!</p><div class="row-btns"><button data-act="ok">Wow!</button></div>`, { ok: closeModal }); }, 600);
+    return true;
+  }
+  if (near(S.cave, 46)) {
+    discover('cave'); const first = !coll.finds.cavecrystal;
+    if (first) gainTreasure('cavecrystal', true);
+    openModal(`<h1>🕳️ The hidden cave</h1><p>It's cool and quiet inside. Crystals on the walls glow softly blue${first ? ' — and one comes loose in your hand! ✨ <b>Glowing cave crystal</b> added to your collection.' : '.'}</p><p>Tucked in a crack in the rock is a folded paper…</p><div class="row-btns"><button data-act="note">📜 Read the note</button><button class="sec" data-act="ok">Leave</button></div>`, { note: () => readNote(3), ok: closeModal });
+    return true;
+  }
+  if (near(S.tower, 46)) {
+    discover('tower'); coll.view = today(); saveGame();
+    openModal(`<h1>🗼 The old lookout tower</h1><p>You climb the creaky ladder. From up here you can see the whole valley — and today's <b>✨ treasure sparkles</b> glinting all over it! They're marked on your map until tomorrow.</p><p>Someone scratched a message into the railing and left a note tucked under a loose board…</p><div class="row-btns"><button data-act="note">📜 Read the note</button><button class="sec" data-act="map">🗺️ Look at the map</button><button class="sec" data-act="ok">Climb down</button></div>`, { note: () => readNote(1), map: () => { closeModal(); bigMap = true; }, ok: closeModal });
+    return true;
+  }
+  return false;
+}
+function exploreHint() {
+  if (!coll || driving) return '';
+  if (nearDig()) return 'E · dig here ✨';
+  const S = initSecrets(), near = (s, r) => s && Math.hypot((s.x + .5) * TS - player.x, (s.y + .5) * TS - player.y) < r;
+  if (near(S.cave, 46)) return 'E · go into the cave';
+  if (near(S.tower, 46)) return 'E · climb the lookout tower';
+  if (near(S.capsule, 26) && Object.keys(coll.notes).length >= 4 && !coll.capsule) return 'E · dig up the time capsule!';
+  return '';
+}
+function drawExplore(g, now, onScreen) {
+  if (!coll) return;
+  const t = now / 1000, P = TS;
+  if (coll.dig) for (const s of coll.dig.spots) {
+    if (s.done) continue; const x = (s.x + .5) * P, y = (s.y + .5) * P; if (!onScreen(x, y, 40)) continue;
+    g.fillStyle = 'rgba(110,80,50,.35)'; g.beginPath(); g.ellipse(x, y + 3, 9, 5, 0, 0, 7); g.fill();
+    for (let k = 0; k < 4; k++) { const a = t * 1.7 + k * 1.57, r = 6 + Math.sin(t * 3 + k) * 3, sz = 1.5 + Math.max(0, Math.sin(t * 5 + k * 2)) * 2.5; g.fillStyle = `rgba(255,245,170,${.55 + .45 * Math.sin(t * 4 + k)})`; g.save(); g.translate(x + Math.cos(a) * r, y - 4 + Math.sin(a) * r * .6); g.rotate(.785); g.fillRect(-sz / 2, -sz / 2, sz, sz); g.restore(); }
+  }
+  const S = initSecrets();
+  if (S.cave && onScreen((S.cave.x + .5) * P, (S.cave.y + 1) * P, 120)) {
+    const x = (S.cave.x + .5) * P, y = (S.cave.y + 1) * P + 10;
+    g.fillStyle = '#5b5550'; g.beginPath(); g.ellipse(x, y, 24, 18, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#141210'; g.beginPath(); g.ellipse(x, y + 2, 17, 12, 0, 0, Math.PI * 2); g.fill();
+    if (coll.secrets.cave) for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(120,200,255,${.4 + .4 * Math.sin(t * 2 + k)})`; g.beginPath(); g.arc(x - 10 + k * 7, y - 7 + (k % 2) * 4, 1.8, 0, 7); g.fill(); }
+  }
+  if (S.tower && onScreen(S.tower.x * P, (S.tower.y + 1) * P, 120)) {
+    const x = S.tower.x * P, y = (S.tower.y + 1) * P;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 24, y - 20, 52, 52);
+    g.fillStyle = '#6b4a2a'; for (const [ox, oy] of [[-24, -24], [18, -24], [-24, 18], [18, 18]]) g.fillRect(x + ox, y + oy, 6, 6);
+    g.fillStyle = '#9a7448'; g.fillRect(x - 21, y - 21, 42, 42); g.strokeStyle = '#5b3d22'; g.lineWidth = 1; for (let k = -18; k < 21; k += 6) { g.beginPath(); g.moveTo(x - 21, y + k); g.lineTo(x + 21, y + k); g.stroke(); }
+    g.strokeStyle = '#4a3018'; g.lineWidth = 3; g.strokeRect(x - 21, y - 21, 42, 42);
+    g.fillStyle = '#6b4a2a'; for (let k = 0; k < 4; k++) g.fillRect(x - 6, y + 22 + k * 5, 12, 2);
+    g.fillStyle = '#8a6a43'; g.fillRect(x + 14, y - 34, 2, 16); const wv = Math.sin(t * 4) * 2; g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(x + 16, y - 34); g.lineTo(x + 28 + wv, y - 31); g.lineTo(x + 16, y - 28); g.fill();
+  }
+  if (S.ruin && onScreen(S.ruin.x * P, S.ruin.y * P, 160)) {
+    const x = (S.ruin.x - 2) * P, y = (S.ruin.y - 1) * P, w = 5 * P, h = 3 * P;
+    g.fillStyle = 'rgba(90,110,60,.35)'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#8d8a80'; const wall = (a, b, c, d) => g.fillRect(x + a, y + b, c, d);
+    wall(0, 0, w * .55, 8); wall(w * .7, 0, w * .3, 8); wall(0, 0, 8, h * .7); wall(w - 8, 0, 8, h); wall(0, h - 8, w * .3, 8); wall(w * .5, h - 8, w * .5, 8);
+    g.fillStyle = '#6e6b62'; g.fillRect(x + w - 26, y + 6, 18, 18); g.strokeStyle = '#5b3d22'; g.lineWidth = 4; g.beginPath(); g.moveTo(x + 20, y + 20); g.lineTo(x + w * .6, y + h * .55); g.moveTo(x + 30, y + h - 16); g.lineTo(x + w * .45, y + 14); g.stroke();
+    g.fillStyle = '#4c9a2a'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(x + 10 + (k * 37) % (w - 20), y + 12 + (k * 23) % (h - 20), 4 + k % 3, 0, 7); g.fill(); }
+  }
+  if (S.willow && onScreen((S.willow.x + 1) * P, S.willow.y * P, 120)) {
+    const x = (S.willow.x + 1) * P, y = S.willow.y * P;
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + 5, y + 8, 34, 22, 0, 0, 7); g.fill();
+    g.fillStyle = season === 3 ? '#c8d0b8' : season === 2 ? '#c9a640' : '#7fae4a'; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill();
+    g.strokeStyle = season === 3 ? '#a8b098' : season === 2 ? '#a88a2a' : '#5e8f34'; g.lineWidth = 1.5; for (let k = 0; k < 22; k++) { const a = k * .285, sw = Math.sin(t * 1.5 + k) * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); g.quadraticCurveTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22, x + Math.cos(a) * 32 + sw, y + Math.sin(a) * 32 + 6); g.stroke(); }
+    g.fillStyle = '#6b4a2a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+  }
+  const paper = (s, k, oy) => { if (!s || coll.notes[k]) return; const x = (s.x + .5) * P, y = (s.y + oy) * P + Math.sin(t * 3) * 2; if (!onScreen(x, y, 30)) return; g.fillStyle = `rgba(255,240,150,${.3 + .2 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.fillStyle = '#f6edd0'; g.save(); g.translate(x, y); g.rotate(-.2); g.fillRect(-6, -7, 12, 14); g.fillStyle = '#9a8a6a'; for (let q = 0; q < 4; q++) g.fillRect(-4, -4 + q * 3, 8, 1); g.restore(); };
+  paper(S.ruin, 0, 1.3); paper(S.willow, 2, 1.3);
+  if (S.capsule && Object.keys(coll.notes).length >= 4 && !coll.capsule) { const x = (S.capsule.x + .5) * P, y = (S.capsule.y + .5) * P; if (onScreen(x, y, 40)) for (let k = 0; k < 6; k++) { const a = t * 2 + k * 1.05, r = 9 + Math.sin(t * 3 + k) * 3; g.fillStyle = `rgba(255,215,90,${.6 + .4 * Math.sin(t * 5 + k)})`; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * .6, 2.4, 0, 7); g.fill(); } }
+  if (digAnim > 0 && !driving) { const a = Math.sin(digAnim * 20); g.save(); g.translate(player.x + 10, player.y - 8); g.rotate(a * .6); g.fillStyle = '#8a6a43'; g.fillRect(-1.5, -12, 3, 14); g.fillStyle = '#9aa1a6'; g.fillRect(-4, 1, 8, 6); g.restore(); }
+}
+function drawExploreMap(g, x, y, s) {   // big map pins
+  if (!coll) return;
+  const S = initSecrets(); g.textAlign = 'center'; g.font = '16px system-ui';
+  for (const id of Object.keys(SECRET_INFO)) if (coll.secrets[id] && S[id]) g.fillText(SECRET_INFO[id][0], x + (S[id].x + .5) * s, y + (S[id].y + .5) * s + 6);
+  if (coll.view === today() && coll.dig) for (const d of coll.dig.spots) if (!d.done) g.fillText('✨', x + (d.x + .5) * s, y + (d.y + .5) * s + 6);
+  if (S.capsule && Object.keys(coll.notes).length >= 4 && !coll.capsule) g.fillText('📦', x + (S.capsule.x + .5) * s, y + (S.capsule.y + .5) * s + 6);
+}
+// ---- museum & collections screen ----
+function openMuseum() {
+  const have = TREASURES.filter(t => coll.finds[t[0]] && !coll.donated[t[0]]), n = Object.keys(coll.donated).length;
+  openModal(`<h1>🏛️ The Valley Museum</h1><p class="muted">Curator Agnes peers over her glasses: "Ooh, what did you dig up today?" · ${n} of ${TREASURES.length} on display</p>
+    ${have.length ? `<table>${have.map(t => row(`${t[1]} ${t[2]}`, `${RARITY[t[3]]}`, fmt(MUSEUM_PAY[t[3]]), `<button data-act="give" data-arg="${t[0]}">Donate</button>`)).join('')}</table>` : '<p>"Nothing new today? Look for ✨ sparkles on the ground and press E to dig! Climb the lookout tower to see them all."</p>'}
+    ${(() => { const extra = TREASURES.filter(t => coll.donated[t[0]] && coll.finds[t[0]] > 1 && t[3] > 0); return extra.length ? `<h2>Extras</h2><p class="muted">"I already have one of these — but I'll buy your spares."</p><table>${extra.map(t => row(`${t[1]} ${t[2]} ×${coll.finds[t[0]] - 1}`, '', fmt(Math.round(MUSEUM_PAY[t[3]] / 4)) + ' each', `<button class="sec" data-act="sell" data-arg="${t[0]}">Sell spares</button>`)).join('')}</table>` : ''; })()}
+    <div class="row-btns"><button class="sec" data-act="coll">📘 My collections</button><button data-act="close">Close</button></div>`, {
+    give: id => { const t = TR(id); coll.donated[id] = today() + 1; const pay = MUSEUM_PAY[t[3]]; money += pay; stats.earned += pay; sticker('museum'); if (Object.keys(coll.donated).length >= 10) sticker('museum10');
+      const all = Object.keys(coll.donated).length === TREASURES.length; if (all) { money += 5000; stats.earned += 5000; }
+      toast(`🏛️ "Marvellous!" Agnes put the ${t[2].toLowerCase()} on display — +${fmt(pay)}${all ? ' and a $5,000 thank-you for completing the museum!' : ''}`, null, 'good'); sfxDing(); saveGame(); openMuseum(); },
+    sell: id => { const t = TR(id), k = coll.finds[id] - 1, pay = k * Math.round(MUSEUM_PAY[t[3]] / 4); coll.finds[id] = 1; money += pay; stats.earned += pay; toast(`Sold ${k} spare ${t[2].toLowerCase()}${k > 1 ? 's' : ''} for ${fmt(pay)}`, null, 'good'); saveGame(); openMuseum(); },
+    coll: () => openCollections('museum'), close: closeModal,
+  });
+}
+function openCollections(tab) {
+  tab = tab || 'fish';
+  const allFish = FISH.map(f => f.n), caught = allFish.filter(n => coll.fish[n]).length;
+  const nTr = Object.keys(coll.finds).length, nSec = Object.keys(coll.secrets).length;
+  let body = '';
+  if (tab === 'fish') body = `<p class="muted">${caught} of ${allFish.length} kinds caught. Some only bite at certain times…</p><div class="cgrid">${allFish.map(n => { const e = coll.fish[n]; return e ? `<div class="ccard got"><span>${FISH_E[n] || '🐟'}</span><b>${n}</b><small>×${e.n}${n !== 'Old Boot' ? ` · best ${lenStr(e.big)}` : ''}</small></div>` : `<div class="ccard"><span>❔</span><b>???</b><small>${FISH_HINT[n] || 'Keep fishing!'}</small></div>`; }).join('')}</div>`;
+  else if (tab === 'museum') body = `<p class="muted">${nTr} of ${TREASURES.length} treasures found · ${Object.keys(coll.donated).length} in the museum. Dig at ✨ sparkles (E). Mountains hide fossils and crystals; rivers and lakes hide shells and arrowheads.</p><div class="cgrid">${TREASURES.map(t => coll.finds[t[0]] ? `<div class="ccard got ${coll.donated[t[0]] ? 'don' : ''}"><span>${t[1]}</span><b>${t[2]}</b><small>${RARITY[t[3]]}${coll.donated[t[0]] ? ' · 🏛️ in museum' : ' · take to the Town Hall'}</small></div>` : `<div class="ccard"><span>❔</span><b>???</b><small>${RARITY[t[3]]}${t[4] === 'mtn' ? ' · mountains' : t[4] === 'water' ? ' · near water' : ''}</small></div>`).join('')}</div>`;
+  else body = `<p class="muted">${nSec} of 4 secret places found · ${Object.keys(coll.notes).length} of 4 notes.</p>${Object.entries(SECRET_INFO).map(([id, [e, name, hint]]) => `<div class="prow"><span class="pe">${coll.secrets[id] ? e : '❔'}</span><div><b>${coll.secrets[id] ? name : '???'}</b><div class="muted">${coll.secrets[id] ? `Found on day ${coll.secrets[id]}` : hint}</div></div></div>`).join('')}
+    <h2>📜 The Whitfield notes</h2>${NOTES.map((n, k) => coll.notes[k] ? `<p class="note">${k + 1}. ${n[1]}</p>` : `<p class="muted">${k + 1}. ???</p>`).join('')}${coll.capsule ? '<p>📦 You found the time capsule! 📿</p>' : ''}`;
+  openModal(`<h1>📘 Collections</h1><div class="pvrow"><button class="sec ${tab === 'fish' ? 'on' : ''}" data-act="t" data-arg="fish">🐟 Fish book</button><button class="sec ${tab === 'museum' ? 'on' : ''}" data-act="t" data-arg="museum">💎 Treasures</button><button class="sec ${tab === 'secrets' ? 'on' : ''}" data-act="t" data-arg="secrets">🗺️ Secrets</button></div>${body}<div class="row-btns"><button data-act="close">Close</button></div>`,
+    { t: k => openCollections(k), close: closeModal });
 }
 
 // ---------- main loop ----------
