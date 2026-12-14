@@ -485,7 +485,7 @@ const BUILDINGS = [
   { x: 222, y: 52, w: 10, h: 7,  name: "Dot's Diner",       roof: '#d35454' },
   { x: 242, y: 49, w: 11, h: 10, name: 'Town Hall',         roof: '#7a6a5a' },
   { x: 255, y: 44, w: 18, h: 13, name: 'Valley School',     roof: '#b5651d' },
-  { x: 206, y: 67, w: 15, h: 7,  name: "Gus's Trucks & Trailers", roof: '#34495e' },
+  { x: 206, y: 67, w: 15, h: 7,  name: "Gus's Cars & Trucks", roof: '#34495e' },
   { x: 244, y: 68, w: 9,  h: 9,  name: 'Valley Church',     roof: '#e6e2da', church: true },
   { x: 256, y: 68, w: 8,  h: 5,  name: 'Fuel & Go',         roof: '#e67e22' },
   ...[206, 212, 218, 224].map((x, i) => ({ x, y: 36, w: 4, h: 4, name: '', roof: HOUSE_ROOFS[i % 6] })),
@@ -871,8 +871,8 @@ function paintStorefront(g, b) {
     g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(px, fy - 1, w, 2);
   }
   if (b.name === 'First Valley Bank' || b.name === 'Town Hall') { g.fillStyle = '#f5f0e6'; for (let s = 0; s < 6; s++) g.fillRect(px + w / 2 - 50 + s * 20, fy - 4, 5, 16); g.fillStyle = '#d9d0bf'; g.fillRect(px + w / 2 - 56, fy + 10, 112, 6); }
-  if (b.name === "Gus's Trucks & Trailers" && OLD_TOWN) { for (let s = 0; s < 3; s++) { g.fillStyle = '#8a6440'; g.fillRect(px + 20 + s * 140, fy - 2, 70, 14); g.fillStyle = '#2b2b2b'; for (const q of [8, 58]) g.fillRect(px + 20 + s * 140 + q, fy + 10, 8, 4); } }
-  else if (b.name === "Gus's Trucks & Trailers") { g.fillStyle = '#95a5a6'; for (let s = 0; s < 3; s++) { g.fillRect(px + 20 + s * 140, fy - 2, 90, 14); g.fillStyle = '#7f8c8d'; for (let l = 0; l < 14; l += 3) g.fillRect(px + 20 + s * 140, fy - 2 + l, 90, 1); g.fillStyle = '#95a5a6'; } }
+  if (b.name === "Gus's Cars & Trucks" && OLD_TOWN) { for (let s = 0; s < 3; s++) { g.fillStyle = '#8a6440'; g.fillRect(px + 20 + s * 140, fy - 2, 70, 14); g.fillStyle = '#2b2b2b'; for (const q of [8, 58]) g.fillRect(px + 20 + s * 140 + q, fy + 10, 8, 4); } }
+  else if (b.name === "Gus's Cars & Trucks") { g.fillStyle = '#95a5a6'; for (let s = 0; s < 3; s++) { g.fillRect(px + 20 + s * 140, fy - 2, 90, 14); g.fillStyle = '#7f8c8d'; for (let l = 0; l < 14; l += 3) g.fillRect(px + 20 + s * 140, fy - 2 + l, 90, 1); g.fillStyle = '#95a5a6'; } }
   if (b.name === 'Valley Vet') { g.fillStyle = '#fff'; g.fillRect(px + w - 40, py + 12, 26, 26); g.fillStyle = '#00b894'; g.fillRect(px + w - 31, py + 15, 8, 20); g.fillRect(px + w - 37, py + 21, 20, 8); }
   if (b.name === 'Bloom & Book') { for (let s = 8; s < w - 8; s += 10) { g.fillStyle = ['#e84393', '#fdcb6e', '#ff7675'][(s / 10 | 0) % 3]; g.beginPath(); g.arc(px + s, fy + 14, 3, 0, 7); g.fill(); } }
 }
@@ -1382,9 +1382,9 @@ const VEH_DEFS = {
   horse:     { name: 'Horse', cat: 'horse', L: 56, W: 20, wb: 30, road: 46, acc: 95, rider: true, armor: 1, repair: 0, price: 2500, desc: 'Your own horse. Gentle, steady, never breaks down.' },
   drone:     { name: 'Spray Drone', cat: 'air', fly: true, hover: true, L: 26, W: 26, wb: 14, road: 45, acc: 110, spray: 3, color: '#e9edf2', armor: .6, repair: 12, price: 18000, desc: 'Fly it over fences and buildings. Press F over your field to spray fertilizer.' },
   duster:    { name: 'Crop Duster', cat: 'air', fly: true, L: 56, W: 72, wb: 30, road: 160, acc: 70, spray: 6, color: '#f1c40f', armor: 1, repair: 40, price: 75000, desc: 'A spray plane. Speed up to take off, press F over your fields to spray, slow down to land.' },
-  pickup:    { name: 'Work Truck',     cat: 'car', L: 46, W: 22, wb: 29, road: 110, acc: 85, hitch: true, tow: 'light', seats: 3, color: '#e9ecef', armor: 1.3, repair: 20, price: 38000, desc: 'A pickup with a bed for tools and feed. Seats 3 and tows a boat trailer.' },
-  famcar:    { name: 'Family Car',     cat: 'car', L: 38, W: 19, wb: 25, road: 115, acc: 95, seats: 5, color: '#c0392b', armor: 1, repair: 14, price: 24000, desc: 'A comfy car that seats 5.' },
-  van:       { name: 'Family Van',     cat: 'car', L: 46, W: 22, wb: 30, road: 100, acc: 75, seats: 7, color: '#2f6fa3', armor: 1.1, repair: 18, price: 34000, desc: 'Room for the whole family — seats 7.' },
+  pickup:    { name: 'Work Truck',     cat: 'car', L: 46, W: 22, wb: 29, road: 110, acc: 85, hitch: true, tow: 'light', seats: 3, color: '#e9ecef', armor: 1.3, repair: 20, price: 38000, desc: 'A pickup with a bed for tools and feed. Tows a boat trailer.' },
+  famcar:    { name: 'Family Car',     cat: 'car', L: 38, W: 19, wb: 25, road: 115, acc: 95, seats: 5, color: '#c0392b', armor: 1, repair: 14, price: 24000, desc: 'A comfy car for the family.' },
+  van:       { name: 'Family Van',     cat: 'car', L: 46, W: 22, wb: 30, road: 100, acc: 75, seats: 7, color: '#2f6fa3', armor: 1.1, repair: 18, price: 34000, desc: 'Room for the whole family and the dog.' },
   boatJon:   { name: 'Jon Boat',       cat: 'boat', water: true, L: 36, W: 15, wb: 22, road: 22, acc: 35, color: '#7d8a6a', armor: .8, repair: 8,  price: 3500, desc: 'Aluminum boat + trailer. Slow but steady.' },
   boatBass:  { name: 'Bass Boat',      cat: 'boat', water: true, L: 44, W: 17, wb: 26, road: 45, acc: 60, color: '#b8262f', armor: .8, repair: 14, price: 9500, desc: 'Fast fiberglass boat + trailer. Reach the deep water where big fish live.' },
 };
@@ -2780,19 +2780,15 @@ const CROPS_SHARE = () => CREW_SHARE;
 function openShop(mode) {
   if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
-  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const air = shopAir().map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
-  const famv = era === 'dino' ? '' : SHOP_FAMILY.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Seats ${d.seats}. Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(vName(t) + (era === 'e1880' ? ' + wagon' : ' + trailer'), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('boat', t, pr(d.price)) + learnBtn(t)); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
   const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); const a = isAnimal(v); return row(v.name, v.wrecked ? `<span class="down">${a ? 'Hurt — needs the vet' : 'Wrecked — needs a tow'}</span>` : `${Math.round(v.damage)}% ${a ? 'sore' : 'damaged'}`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, a ? '🩺 Call the vet' : v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   const catalogue = `<h2>${era === 'e1880' ? 'Horse teams & threshers' : era === 'dino' ? 'Dinosaurs' : 'Tractors & combines'}</h2><table>${fm}</table>
-    <h2>${era === 'e1880' ? 'Horses & buggies' : era === 'e1950' ? 'Pickups & Jeeps' : era === 'dino' ? 'Little dinos' : '4-wheelers & side-by-sides'}</h2><table>${vh}</table>
     ${air ? `<h2>${era === 'e1950' ? 'Crop dusters' : 'Drones & crop dusters'}</h2><p class="muted">Fly over your fields and press <kbd>F</kbd> to spray fertilizer (+50% harvest, $3 a tile).</p><table>${air}</table>` : ''}
-    ${famv ? `<h2>${era === 'e1880' ? 'Wagons & carriages' : 'Trucks, cars & vans'}</h2><p class="muted">Your own family wheels! Take everyone on a 🚐 Family trip from the pause menu — you need a seat for each person.</p><table>${famv}</table>` : ''}
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
     <h2>Equipment</h2><table>${eq}</table>`;
   const office = `<h2>Grain storage</h2><table>${row(era === 'e1880' ? 'Wooden granary' : era === 'e1950' ? 'Corn crib & grain bin' : 'Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
@@ -2802,7 +2798,7 @@ function openShop(mode) {
     <table>${FIELDS.map((f, i) => { if (!f.owned) return ''; const n = ripeTiles(i).length; return row(f.name, n ? `${n} ripe tiles ready` : 'Nothing ripe yet', '', n ? `<button data-act="crew" data-arg="${i}">Hire them</button>` : ''); }).join('')}</table>
     <h2>Farmland</h2><table>${fl}</table>`;
   openModal(dealer
-    ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Semi trucks are next door at Gus's.</p>
+    ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Cars, vans, ATVs and semis are next door at ${eraLabel("Gus's Cars & Trucks")}.</p>
     <div class="row-btns"><button class="sec" data-act="paint">🎨 Paint shop — colours, flames, lights &amp; names for your machines</button></div>
     ${catalogue}<h2>Repairs</h2><table>${rep}</table>
     <div class="row-btns"><button data-act="close">Close</button></div>`
@@ -2831,11 +2827,15 @@ function openTrucks() {
   const disc = 1 - hearts('gus') * .02;
   const rows = TRUCK_ITEMS.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(p), buyBtn('truck', t, p) + learnBtn(t)); }).join('')
     + (() => { const d = IMPL_DEFS.hopper, p = Math.round(d.price * disc); return row(d.name, eraDesc('hopper', d.desc), fmt(p), buyBtn('hop', 0, p) + learnBtn('hopper')); })();
-  openModal(`<h1>Gus's Trucks & Trailers</h1><p>"Best rigs in the valley! ${hearts('gus') ? `Friends get ${hearts('gus') * 2}% off.` : 'Come back and chat — I give friends a deal.'}" · Cash ${fmt(money)}</p>
+  const sec = list => list.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(vName(t), `${eraDesc(t, d.desc)}${d.seats ? ` Seats ${d.seats}.` : ''} Top speed ${spd(d.road)}.`, fmt(p), buyBtn('truck', t, p) + learnBtn(t)); }).join('');
+  openModal(`<h1>${era === 'e1880' ? '🐴' : '🚗'} ${eraLabel("Gus's Cars & Trucks")}</h1><p>"${era === 'e1880' ? 'Finest horses and carriages in the county!' : 'Best wheels in the valley!'} ${hearts('gus') ? `Friends get ${hearts('gus') * 2}% off.` : 'Come back and chat — I give friends a deal.'}" · Cash ${fmt(money)}</p>
+    ${era === 'dino' ? '' : `<h2>${era === 'e1880' ? '🛞 Wagons & carriages' : '🚙 Family cars, vans & work trucks'}</h2><p class="muted">Take everyone on a 🚐 Family trip from the pause menu — you need a seat for each person.</p><table>${sec(SHOP_FAMILY)}</table>`}
+    <h2>${era === 'e1880' ? '🐎 Riding horses' : era === 'e1950' ? '🛻 Pickups & Jeeps' : era === 'dino' ? '🦖 Little dinos' : '🏍️ 4-wheelers & side-by-sides'}</h2><table>${sec(SHOP_VEHICLES)}</table>
+    <h2>${era === 'e1880' ? '🐴 Freight wagons' : '🚛 Semis & trailers'}</h2>
     <table>${rows}</table><p class="muted">Back the semi under the trailer's front and press <kbd>Q</kbd> to hitch. Rigs are parked on the lot behind the dealership. Only semis can sell at the Rail Terminal (+15%).</p>
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
     learn: k => learnMachine(k, openTrucks),
-    truck: t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); if (money < p) return; money -= p; const s = freeSpot(TRUCK_SPOTS); vehicles.push(makeVehicle(t, s.x, s.y, 0)); friend('gus', 1); toast(`${d.name} is on the lot behind Gus's`, null, 'good'); saveGame(); openTrucks(); },
+    truck: t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); if (money < p) return; money -= p; const s = freeSpot(TRUCK_SPOTS); vehicles.push(makeVehicle(t, s.x, s.y, 0)); friend('gus', 1); toast(`${vName(t)} is on the lot behind Gus's`, null, 'good'); saveGame(); openTrucks(); },
     hop: () => { const p = Math.round(IMPL_DEFS.hopper.price * disc); if (money < p) return; money -= p; const s = freeSpot(TRUCK_SPOTS); impls.push(makeImpl('hopper', s.x, s.y, 0)); toast('Hopper trailer is on the lot behind Gus\'s', null, 'good'); saveGame(); openTrucks(); },
     close: closeModal,
   });
@@ -2950,7 +2950,7 @@ function guideHTML() {
     🔍 Not sure what something is? ${isTouch ? 'Tap it' : 'Point at it with the mouse'} — on the big map too, where every field has its number.<br>
     💡 Stuck? Tap the green <b>Next</b> line under your money for step-by-step help. 🧸 <b>Kid mode</b> (in the Menu) means bumps never damage anything.</p>
     <h2>Around the valley</h2>
-    <p>🏘️ <b>Town</b> (east): Town Hall contract board, Dot's Diner (sells your fish), Gus's Trucks (semis), the school, church and park.<br>
+    <p>🏘️ <b>Town</b> (east): Town Hall contract board, Dot's Diner (sells your fish), Gus's Cars & Trucks (cars, vans, ATVs and semis), the school, church and park.<br>
     🚜 <b>Neighbours</b>: Hank Miller and Rosa Delgado post jobs on the Town Hall board — work their fields or deliver grain for good pay; Big Al Brennan wants to beat you at a tractor pull.<br>
     🎪 <b>County Fair</b>: tractor pull, clay shooting — and tube the river from the rental hut by the bridge.<br>
     🏡 <b>Home</b>: upgrade your house, court one of the singles in town, win over their family, raise kids who grow up to help — and adopt a dog.<br>
@@ -5984,7 +5984,7 @@ const BUILD_INFO = {
   'Grain Elevator': 'Sell your grain here: drive a full combine or trailer into the yellow area.', 'Valley Grain Mill': 'Another place to sell grain — pays extra for wheat.',
   'County Fair': 'Summer fun: tractor pull and clay shooting.', 'First Valley Bank': 'The town bank.', "Dot's Diner": 'Dot cooks here — and buys the fish you catch.',
   'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "The school: history lessons, quizzes and your History Book.",
-  "Gus's Trucks & Trailers": 'Buy a semi truck to haul grain to the Rail Terminal.', 'Valley Church': "Pastor June's church, with a bell tower and a churchyard.",
+  "Gus's Cars & Trucks": 'The car dealer: family cars, vans, work trucks, ATVs, side-by-sides and semis.', 'Valley Church': "Pastor June's church, with a bell tower and a churchyard.",
   'Fuel & Go': 'The gas station.', 'Bloom & Book': "Sam's flower and book shop.", 'Valley Vet': 'Jess the vet looks after the animals here.',
   'Miller Farmhouse': "Hank Miller's house.", 'Miller Barn': "Hank Miller's barn.", 'Miller Bins': "Hank's grain bins.",
   'Delgado House': "Rosa Delgado's house.", 'Delgado Barn': "Rosa Delgado's barn.",
@@ -6639,6 +6639,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 40, items: [
+    ['🚗', 'A real car dealership', "Gus's in town is now Gus's Cars & Trucks: family cars, vans, work trucks, ATVs, side-by-sides and semis. (In the 1880s it's the livery stable, with horses and carriages.) Valley Farm Equipment sells tractors, combines and tools."],
+  ] },
   { v: 39, items: [
     ['🚐', 'Family cars, vans & trucks', 'Buy your own work truck, family car or van at Valley Farm Equipment — a Ford F-150 or Honda Odyssey today, a VW Microbus in the 1950s, a surrey carriage in the 1880s and a Sky Van in 2084.'],
     ['🗺️', 'Family trips', 'Pause → 🚐 Family trip. Load everybody up (you need a seat for each person!), drive them to the diner, school, fair, lake or museum, and earn up to 3 stars for a smooth ride.'],
@@ -9992,7 +9995,7 @@ const PIONEER_EVENTS = [
   { season: 2, game: 'thresh', who: '🚂 Silas Pike, the station agent', say: 'The threshing crew is here with the steam engine! Feed the bundles in — the train for the city leaves tomorrow.' },
   { season: 3, game: 'blizzard', who: '❄️ Blizzard!', say: 'The sky turned white in minutes. The animals in the barn need feeding — hold tight to the rope so you don’t get lost!' },
 ];
-var ERA_LABELS_ = { e2080: [["Dot's Diner", "Dot's Sky Diner"], ['Valley Farm Equipment', 'Valley Robotics'], ["Gus's Trucks & Trailers", "Gus's Hover Garage"], ['Fuel & Go', 'Charge & Go'], ['Valley Vet', 'Valley Bio-Vet'], ['Bloom & Book', 'Bloom & Holo-Books'], ['Grain Elevator', 'Grain Tower'], ['Valley School', 'Valley Learning Dome'], ['Rail Grain Terminal', 'Maglev Grain Terminal'], ['First Valley Bank', 'Valley Credit Hub'], ['Town Hall', 'Town Hall & Drone Port']], e1880: [["Dot's Diner", "Dot's Boarding House"], ['Valley Farm Equipment', 'Blacksmith & Implements'], ["Gus's Trucks & Trailers", "Gus's Livery Stable"], ['Fuel & Go', 'Feed & Seed'], ['Valley Vet', 'Horse Doctor'], ['Bloom & Book', 'General Store'], ['Grain Elevator', 'Railroad Depot & Elevator'], ['Valley School', 'One-Room Schoolhouse'], ['Rail Grain Terminal', 'Railroad Freight Yard'], ['semis & trailers', 'wagons & teams'], ['tractors, tools, boats, repairs', 'horses, plows, wagons, repairs'], ['Fuel & Go', 'Feed & Seed']] };
+var ERA_LABELS_ = { e2080: [["Dot's Diner", "Dot's Sky Diner"], ['Valley Farm Equipment', 'Valley Robotics'], ["Gus's Cars & Trucks", "Gus's Hover Garage"], ['Fuel & Go', 'Charge & Go'], ['Valley Vet', 'Valley Bio-Vet'], ['Bloom & Book', 'Bloom & Holo-Books'], ['Grain Elevator', 'Grain Tower'], ['Valley School', 'Valley Learning Dome'], ['Rail Grain Terminal', 'Maglev Grain Terminal'], ['First Valley Bank', 'Valley Credit Hub'], ['Town Hall', 'Town Hall & Drone Port']], e1880: [["Dot's Diner", "Dot's Boarding House"], ['Valley Farm Equipment', 'Blacksmith & Implements'], ["Gus's Cars & Trucks", "Gus's Livery Stable"], ['Fuel & Go', 'Feed & Seed'], ['Valley Vet', 'Horse Doctor'], ['Bloom & Book', 'General Store'], ['Grain Elevator', 'Railroad Depot & Elevator'], ['Valley School', 'One-Room Schoolhouse'], ['Rail Grain Terminal', 'Railroad Freight Yard'], ['semis & trailers', 'wagons & teams'], ['tractors, tools, boats, repairs', 'horses, plows, wagons, repairs'], ['Fuel & Go', 'Feed & Seed']] };
 function eraLabel(s) { const L = era !== 'today' && typeof ERA_LABELS_ !== 'undefined' && ERA_LABELS_[era]; if (!L || !s) return s; for (const [a, b] of L) if (s.includes(a)) s = s.replace(a, b); return s; }
 // ---- 1950s family farm: real history, people, problems and mini-games ----
 Object.assign(HIST, {
@@ -10101,7 +10104,7 @@ var ERA_HISTORY = {
     lessons: ['consolidated', 'tractor', 'hybrid', 'highway', 'harvesters'], games: FIFTIES_GAMES, gamesTitle: '1950s games', events: FIFTIES_EVENTS,
     chores: { title: '🧺 Farm chores', blurb: '1950s farm kids had chores before the school bus came!', toast: '🥚 Chores today: candle the eggs and mind the party line — Menu (Esc) → 🧺 Chores', list: [['candle', '🥚', 'Candle the eggs', 'Check the eggs before they go to town'], ['phone', '☎️', 'Mind the party line', 'Answer only when it’s your ring']] } },
 };
-ERA_LABELS_.e1950 = [['Fuel & Go', 'Service Station'], ['Bloom & Book', 'Five & Dime'], ["Gus's Trucks & Trailers", "Gus's Garage"], ['Valley Farm Equipment', 'Implement Dealer'], ['Valley School', 'Consolidated School']];
+ERA_LABELS_.e1950 = [['Fuel & Go', 'Service Station'], ['Bloom & Book', 'Five & Dime'], ["Gus's Cars & Trucks", "Gus's Garage"], ['Valley Farm Equipment', 'Implement Dealer'], ['Valley School', 'Consolidated School']];
 const eraHist = () => (typeof ERA_HISTORY !== 'undefined' && ERA_HISTORY[era]) || {};
 let eraPending = null;
 function eraNewDay() {
