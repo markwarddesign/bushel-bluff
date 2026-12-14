@@ -8596,7 +8596,12 @@ function buildShed3D(s) {
       if (!near(o) && !models.has(o)) continue; const g = modelOf(o), [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, fl ? Math.sin(fl * Math.PI) * .9 : 0, z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
       if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
     }
-    me.visible = !driving; if (!driving) { const [x, z] = P(player.x, player.y); me.position.set(x, 0, z); me.rotation.y = -(player.a || 0) + Math.PI / 2; const moving = Object.values(inp()).some(Boolean), sw = moving ? Math.sin(I.t * 9) * .5 : 0; me.userData.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); me.userData.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
+    me.visible = true;
+    if (driving) {   // sit in the seat / cab of whatever you're driving
+      const v = driving, L = v.def.L * k, c = v.cat, [sx, sy] = c === 'tractor' ? [-L * .16, .72] : c === 'atv' || c === 'utv' ? [-L * .08, .42] : c === 'combine' ? [L * .22, 1.4] : [L * .22, 1.05];
+      const [vx, vz] = P(v.x, v.y); me.position.set(vx + Math.cos(v.angle) * sx, sy, vz + Math.sin(v.angle) * sx); me.rotation.y = -v.angle + Math.PI / 2;
+      const turn = clamp(v.steer || 0, -1, 1) * .5; me.userData.legs.forEach(l => l.rotation.x = -Math.PI / 2); me.userData.arms.forEach((a, i) => a.rotation.x = -1.1 + (i ? turn : -turn) * .4);
+    } else { const [x, z] = P(player.x, player.y); me.position.set(x, 0, z); me.rotation.y = -(player.a || 0) + Math.PI / 2; const moving = Object.values(inp()).some(Boolean), sw = moving ? Math.sin(I.t * 9) * .5 : 0; me.userData.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); me.userData.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
     // hitch hint
     const cand = driving && !attachedOf(driving) && findAttachable(driving);
     if (pulse && pulse !== cand) { const g = models.get(pulse); if (g && g.userData.ring) g.userData.ring.scale.setScalar(1); }
