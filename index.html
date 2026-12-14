@@ -1448,8 +1448,8 @@ const NPC_DEFS = [
   { id: 'leo',     name: 'Leo',              title: 'Student',           x: 262, y: 41, area: [255, 35, 272, 42], kid: true, shirt: '#2ecc71', skin: '#ffdbac', hair: '#e0b04a' },
   { id: 'walt',    name: 'Old Walt',         title: 'Retired farmer',    x: 212, y: 60.5, area: [203, 59, 236, 61], shirt: '#95a5a6', hat: 'straw', skin: '#f1c27d', hair: '#dddddd' },
   { id: 'bea',     name: 'Bea',              title: 'Gardener',          x: 270, y: 70, area: [267, 67, 277, 80], shirt: '#27ae60', hat: 'straw', skin: '#c68642', hair: '#555555' },
-  { id: 'jess',    name: 'Jess Carter',      title: 'Veterinarian',      x: 229, y: 65.6, area: [224, 65, 234, 66], shirt: '#1abc9c', skin: '#f1c27d', hair: '#8b4513', romance: true },
-  { id: 'sam',     name: 'Sam Reyes',        title: 'Bookshop owner',    x: 233, y: 43, area: [229, 42, 237, 46], shirt: '#e67e22', skin: '#c68642', hair: '#222222', romance: true },
+  { id: 'jess',    name: 'Jess Carter',      title: 'Veterinarian',      x: 229, y: 65.6, area: [224, 65, 234, 66], shirt: '#1abc9c', skin: '#f1c27d', hair: '#8b4513', romance: true, sex: 'f' },
+  { id: 'sam',     name: 'Sam Reyes',        title: 'Bookshop owner',    x: 233, y: 43, area: [229, 42, 237, 46], shirt: '#e67e22', skin: '#c68642', hair: '#222222', romance: true, sex: 'm' },
   { id: 'rick',    name: 'Rookie Rick',     title: 'Tractor puller',    x: 35.5, y: 26.3, face: Math.PI / 2, sight: 5, rival: 0, shirt: '#c0392b', hat: 'cap', hatColor: '#222222', skin: '#ffdbac', hair: '#8b4513' },
   { id: 'sue',     name: 'Steady Sue',       title: 'Tractor puller',    x: 46, y: 21.5, area: [45, 19, 47, 23], rival: 1, shirt: '#2f78c4', hat: 'cap', hatColor: '#ecf0f1', skin: '#e0ac69', hair: '#b5651d' },
   { id: 'chet',    name: 'Champion Chet',    title: 'Pull champion',     x: 46.5, y: 24.5, rival: 2, shirt: '#8e44ad', hat: 'cowboy', hatColor: '#222222', skin: '#f0c8a0', hair: '#222222' },
@@ -1598,7 +1598,7 @@ const HOUSE_LEVELS = [
 const KID_NAMES = { girl: ['Lily', 'Rose', 'June', 'Hazel', 'Clara', 'Ivy', 'Mae', 'Nora'], boy: ['Wyatt', 'Eli', 'Owen', 'Jack', 'Levi', 'Gus', 'Hank Jr.', 'Theo'] };
 const KID_SHIRTS = ['#e74c3c', '#f39c12', '#9b59b6', '#16a085', '#2980b9', '#d35400'];
 let fam = null;
-function newFamily() { return { farmName: 'Your Farm', house: 0, spouse: null, wedDay: -1, kids: [], baby: null, lastBirth: -99, dog: null, bouquets: 0, dated: -1 }; }
+function newFamily() { return { farmName: 'Your Farm', house: 0, spouse: null, wedDay: -1, kids: [], baby: null, lastBirth: -99, dog: null, bouquets: 0, dated: -1, me: null }; }
 const kidAge = k => today() - k.born;
 const kidStage = k => kidAge(k) < 3 ? 'baby' : kidAge(k) < 10 ? 'child' : 'teen';
 const teens = () => fam.kids.filter(k => kidStage(k) === 'teen').length;
@@ -1650,7 +1650,8 @@ function openNameModal(title, text, def, cb) {
 function openHome() {
   const h = (gameTime % 1440) / 60, lvl = HOUSE_LEVELS[fam.house], next = HOUSE_LEVELS[fam.house + 1];
   const kids = fam.kids.map(k => `<tr><td>${k.girl ? '👧' : '👦'} <b>${k.name}</b></td><td class="r">${kidStage(k) === 'baby' ? 'baby — in the crib' : kidStage(k) === 'child' ? `${kidAge(k)} days · playing in the yard` : `${kidAge(k)} days · helps on the farm (free worker)`}</td></tr>`).join('');
-  const famRows = (fam.spouse ? `<tr><td>💍 <b>${npcName(fam.spouse)}</b></td><td class="r">married day ${fam.wedDay + 1} · runs the farm stand, counts as a worker</td></tr>` : `<tr><td class="muted" colspan="2">You live alone for now. Folks in town say Jess at the vet clinic and Sam at Bloom & Book are both single…</td></tr>`)
+  const famRows = (fam.spouse ? `<tr><td>💍 <b>${npcName(fam.spouse)}</b></td><td class="r">married day ${fam.wedDay + 1} · runs the farm stand, counts as a worker</td></tr>` : `<tr><td class="muted" colspan="2">You live alone for now. ${fam.me === 'm' ? 'Folks in town say Jess at the vet clinic is single…' : fam.me === 'f' ? 'Folks in town say Sam at Bloom & Book is single…' : 'Folks in town say Jess at the vet clinic and Sam at Bloom & Book are both single…'}</td></tr>`
+      + (fam.me ? `<tr><td colspan="2">${fam.me === 'm' ? '👨‍🌾 You\'re a farmer guy' : '👩‍🌾 You\'re a farmer gal'} <button class="sec" data-act="me">Change</button></td></tr>` : ''))
     + kids + (fam.baby !== null ? `<tr><td>🍼 Baby on the way</td><td class="r">due day ${fam.baby + 1}</td></tr>` : '') + (fam.dog ? `<tr><td>🐕 <b>${fam.dog.name}</b></td><td class="r">good dog</td></tr>` : '');
   openModal(`<h1>🏡 ${fam.farmName}</h1><p>${lvl.name} — ${lvl.desc}</p>
     <div class="row-btns"><button class="sec" data-act="album">📖 Family album</button><button class="sec" data-act="decor">🎨 Decorate the yard · 🌟 ${styleScore()}</button></div>
@@ -1659,6 +1660,7 @@ function openHome() {
     <div class="row-btns">${h >= 17 || h < 6 ? '<button data-act="sleep">Sleep until morning</button>' : '<button disabled>Sleep (after 17:00)</button>'}<button class="sec" data-act="name">Rename farm</button><button class="sec" data-act="close">Close</button></div>
     <p class="muted">Game saved.</p>`, {
     album: () => openAlbum(openHome), decor: openDecor, pen: k => openPen(k),
+    me: () => { if (!fam.spouse) { fam.me = fam.me === 'm' ? 'f' : 'm'; saveGame(); openHome(); } },
     ranch: w => { if (buyRanch(w) && w !== 'horse') openHome(); },
     up: () => { if (!next || money < next.price) return; money -= next.price; fam.house++; toast(`🏡 The ${next.name} is finished!`, null, 'good'); saveGame(); openHome(); },
     sleep: () => { const day = today(); gameTime = (h < 6 ? day : day + 1) * 1440 + 360; closeModal(); toast(fam.spouse ? `Good morning! ☀ ${npcName(fam.spouse).split(' ')[0]} made coffee.` : 'Good morning! ☀', null, 'good'); saveGame(); },
@@ -1749,6 +1751,14 @@ function romanceScript(n) {
   if (id === 'jess' && !fam.dog) ch.push({ t: 'Adopt a dog ($150)', f: adoptDog });
   if (id === 'sam') ch.push({ t: 'Buy a bouquet ($50)', f: () => { if (money < 50) return { lines: ['Fifty for a bouquet, sorry!'] }; money -= 50; fam.bouquets++; return { lines: ['Lovely choice. Somebody\'s lucky.'] }; } });
   if (fam.spouse) return { lines: [`Hi! How's ${npcName(fam.spouse).split(' ')[0]} doing? Tell them I said hello.`], choices: ch.concat([{ t: 'See you', f: () => null }]) };
+  if (!fam.me) return { lines: [`Hi there! I'm ${first}.`, '(Before you get to know the folks in town — tell us about your farmer!)'], choices: [
+    { t: '👨‍🌾 I\'m a farmer guy', f: () => { fam.me = 'm'; saveGame(); return romanceScript(n); } },
+    { t: '👩‍🌾 I\'m a farmer gal', f: () => { fam.me = 'f'; saveGame(); return romanceScript(n); } }] };
+  if (n.sex === (fam.me === 'm' ? 'm' : 'f')) {   // a good friend, not a sweetheart
+    if (cooler.length) ch.push({ t: `Give a ${cooler[0].n}`, f: () => { cooler.shift(); friend(id, 1); return { lines: [id === 'jess' ? 'The clinic cat is going to love you.' : 'Fish? Ha — thanks, friend!'] }; } });
+    ch.push({ t: 'Just chat', f: () => ({ lines: [pickOne(id === 'jess' ? ['I grew up on a dairy farm two valleys over.', 'Hank\'s old dog Buster still thinks he\'s a puppy.'] : ['I\'m reading about crop rotation. Fascinating stuff!', 'The canola fields are gorgeous in bloom.'])] }) }, { t: 'See you', f: () => null });
+    return { lines: [h >= 2 ? `Hey, good to see you, friend!` : id === 'jess' ? `Hi! Jess Carter — I'm the vet. If any of your critters get sick, come see me.` : `Welcome to Bloom & Book! I'm Sam.`, `(${first} is a good friend of yours.)`], choices: ch };
+  }
   if (fam.bouquets > 0 && !(id === 'sam' && h < 1)) ch.push({ t: `Give a bouquet (${fam.bouquets})`, f: () => { fam.bouquets--; friend(id, 2); return { lines: [h >= 3 ? 'For me? You\'re sweet.' : 'Oh! These are beautiful. Thank you.'] }; } });
   if (cooler.length) ch.push({ t: `Give a ${cooler[0].n}`, f: () => { cooler.shift(); friend(id, 1); return { lines: [id === 'jess' ? 'The clinic cat is going to love you.' : 'Fish? Well… it\'s the thought that counts. Thank you!'] }; } });
   if (h >= 3 && fam.dated !== today()) ch.push({ t: 'Dinner at Dot\'s? ($80)', f: () => { if (money < 80) return { lines: ['Maybe when payday comes around.'] }; money -= 80; fam.dated = today(); friend(id, 2); return { lines: ['I\'d love that.', '…Dot gave us the corner booth. The pie was perfect.', `That was really nice. Let's do it again, ${h >= 4 ? 'soon' : 'sometime'}.`] }; } });
@@ -2520,7 +2530,7 @@ function guideHTML() {
     <p>🏘️ <b>Town</b> (east): Town Hall contract board, Dot's Diner (sells your fish), Gus's Trucks (semis), the school, church and park.<br>
     🚜 <b>Neighbours</b>: Hank Miller and Rosa Delgado post jobs on the Town Hall board — work their fields or deliver grain for good pay; Big Al Brennan wants to beat you at a tractor pull.<br>
     🎪 <b>County Fair</b>: tractor pull, clay shooting — and tube the river from the rental hut by the bridge.<br>
-    🏡 <b>Home</b>: upgrade your house, court Jess (the vet) or Sam (Bloom &amp; Book), raise kids who grow up to help — and adopt a dog.<br>
+    🏡 <b>Home</b>: upgrade your house, court Jess (the vet) if you're a farmer guy or Sam (Bloom &amp; Book) if you're a farmer gal, raise kids who grow up to help — and adopt a dog.<br>
     🌾 <b>Grain</b>: store it in your roadside bins, sell at the Elevator or Mill, or haul a semi load to the Rail Terminal for +15%.<br>
     ⚠️ Crashes damage vehicles, unfolded gear is too wide for bridges and gets you fined on roads, and watch out for traffic.</p>`;
 }
@@ -5992,6 +6002,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 6, items: [
+    ['💍', 'Farmer guy or gal', 'Next time you visit Jess or Sam, tell them if you\'re a farmer guy or a farmer gal. Guys can court Jess; gals can court Sam. You can change it on the Home screen until you marry.'],
+  ] },
   { v: 5, items: [
     ['😴', 'Auto-pause', 'If nobody plays for 3 minutes, or you switch to another tab or app, the farm pauses and saves — no more coming back to a surprise wage bill.'],
   ] },
