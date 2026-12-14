@@ -400,7 +400,7 @@ const idx = (x, y) => y * MW + x;
 const getT = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? T.FENCE : tiles[idx(x, y)];
 function setT(x, y, t) { if (x >= 0 && y >= 0 && x < MW && y < MH) tiles[idx(x, y)] = t; }
 function fillT(x0, y0, x1, y1, t) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) setT(x, y, t); }
-function solidAt(px, py, water) { const t = getT(Math.floor(px / TS), Math.floor(py / TS)); return water ? t !== T.WATER : SOLID.has(t); }
+function solidAt(px, py, water) { const t = getT(Math.floor(px / TS), Math.floor(py / TS)); return water === 'hover' ? t !== T.WATER && SOLID.has(t) : water ? t !== T.WATER : SOLID.has(t); }
 function fieldAt(px, py) { const tx = Math.floor(px / TS), ty = Math.floor(py / TS); return (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? -1 : fieldId[idx(tx, ty)]; }
 
 const CROPS = [
@@ -2083,12 +2083,13 @@ function updateVehicle(v, dt, inp) {
   const old = { x: v.x, y: v.y, a: v.angle }, oi = im ? { x: im.x, y: im.y, a: im.angle } : null;
   const ign = [v, im];
   if (v.cat === 'semi' && !im) for (const i of impls) if (i.def.semi && !i.attached) ign.push(i);   // back under a trailer to hitch
-  const c0v = contacts(vehBody(v), ign, W), c0i = im && contacts(implBody(im), ign, false);
+  const wf = W || (zt ? 'hover' : false), wi = zt ? 'hover' : false;   // hover machines glide over water
+  const c0v = contacts(vehBody(v), ign, wf), c0i = im && contacts(implBody(im), ign, wi);
   const sa = v.steer * .55 / (1 + Math.abs(v.speed / KMH) / 45);
   v.angle += zt ? v.steer * 2.2 * dt : v.speed / v.wb * Math.tan(sa) * dt;
   v.x += Math.cos(v.angle) * v.speed * dt; v.y += Math.sin(v.angle) * v.speed * dt;
   if (im) placeAttached(im);
-  const hv = blockedBy(c0v, contacts(vehBody(v), ign, W)), hi = !hv && im ? blockedBy(c0i, contacts(implBody(im), ign, false)) : null;
+  const hv = blockedBy(c0v, contacts(vehBody(v), ign, wf)), hi = !hv && im ? blockedBy(c0i, contacts(implBody(im), ign, wi)) : null;
   if (hv || hi) {
     v.x = old.x; v.y = old.y; v.angle = old.a; if (im) { im.x = oi.x; im.y = oi.y; im.angle = oi.a; }
     const kmh = Math.abs(v.speed) / KMH;
@@ -6409,6 +6410,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 33, items: [
+    ['🌊', 'Hover over water', 'In the 2080s your hover machines (and what they pull) can glide right across the lake.'],
+  ] },
   { v: 32, items: [
     ['🛸', 'Spray drones', 'Buy a drone at the dealer, fly it right over fences and buildings, and press F over your field to spray fertilizer.'],
     ['✈️', 'Crop dusters', 'Speed down a straight stretch to take off, spray from the sky, then slow down to land. A Stearman biplane in the 1950s, an Air Tractor today. (No planes in the 1880s — they weren’t invented until 1903!)'],
