@@ -1346,12 +1346,15 @@ const VEH_DEFS = {
   semi:      { name: 'Highway Semi',   cat: 'semi', L: 58, W: 25, wb: 38, road: 95, acc: 40, hitch: true, hitchOff: 13, tow: 'semi', color: '#c0392b', armor: 1.6, repair: 40, price: 42000, desc: 'Day cab semi tractor. Pulls hopper trailers at highway speed.' },
   semiHeavy: { name: 'Heavy Hauler',   cat: 'semi', L: 64, W: 26, wb: 42, road: 110, acc: 52, hitch: true, hitchOff: 15, tow: 'semi', color: '#1f3a93', armor: 1.8, repair: 50, price: 65000, desc: 'Sleeper cab, big engine — the fastest way across the valley.' },
   horse:     { name: 'Horse', cat: 'horse', L: 56, W: 20, wb: 30, road: 46, acc: 95, rider: true, armor: 1, repair: 0, price: 2500, desc: 'Your own horse. Gentle, steady, never breaks down.' },
+  drone:     { name: 'Spray Drone', cat: 'air', fly: true, hover: true, L: 26, W: 26, wb: 14, road: 45, acc: 110, spray: 3, color: '#e9edf2', armor: .6, repair: 12, price: 18000, desc: 'Fly it over fences and buildings. Press F over your field to spray fertilizer.' },
+  duster:    { name: 'Crop Duster', cat: 'air', fly: true, L: 56, W: 72, wb: 30, road: 160, acc: 70, spray: 6, color: '#f1c40f', armor: 1, repair: 40, price: 75000, desc: 'A spray plane. Speed up to take off, press F over your fields to spray, slow down to land.' },
   boatJon:   { name: 'Jon Boat',       cat: 'boat', water: true, L: 36, W: 15, wb: 22, road: 22, acc: 35, color: '#7d8a6a', armor: .8, repair: 8,  price: 3500, desc: 'Aluminum boat + trailer. Slow but steady.' },
   boatBass:  { name: 'Bass Boat',      cat: 'boat', water: true, L: 44, W: 17, wb: 26, road: 45, acc: 60, color: '#b8262f', armor: .8, repair: 14, price: 9500, desc: 'Fast fiberglass boat + trailer. Reach the deep water where big fish live.' },
 };
 const SHOP_VEHICLES = ['atv', 'atvSport', 'utv', 'utvSport'];
 const SHOP_FARM = ['tractor', 'tractorBig', 'tractor4wd', 'combine', 'combineBig', 'combineMega'];
 const SHOP_BOATS = ['boatJon', 'boatBass'];
+const shopAir = () => ({ today: ['drone', 'duster'], e1950: ['duster'], e2080: ['drone'] })[era] || [];   // no airplanes before 1903!
 const TRUCK_ITEMS = ['semi', 'semiHeavy'];
 
 const IMPL_DEFS = {
@@ -1384,6 +1387,8 @@ const MACHINES = {
     utv: ['Kubota RTV-X1100C', 'A side-by-side utility vehicle with a cab and a small dump bed. Kubota is a Japanese company that also makes small tractors popular on farms around the world.'],
     utvSport: ['Can-Am Maverick X3', 'A fast side-by-side built for rough trails, with long-travel suspension that soaks up bumps. Made by BRP in Canada.'],
     semi: ['Peterbilt 579', 'A semi truck. Farmers and grain haulers use semis to carry big loads of grain to elevators and rail terminals. Peterbilt started in California in 1939.'],
+    drone: ['DJI Agras T50', 'A big farm drone with eight spinning rotors. It carries about 40 liters of liquid and can spray a field by itself, following a GPS map. Drones can reach wet or hilly spots where a big sprayer would get stuck. Only licensed pilots may fly spray drones.'],
+    duster: ['Air Tractor AT-502B', 'A crop-dusting airplane built in Olney, Texas. A big tank sits in front of the pilot and a spray bar runs under the wings. Ag pilots fly just a few feet above the crops — one of the trickiest kinds of flying there is!'],
     boatJon: ['Jon Boat', 'A flat-bottomed aluminum boat — tough, cheap and great for quiet fishing on ponds and rivers.'],
     boatBass: ['Tracker Pro Team 175', 'A bass boat made for fishing, with a fast outboard motor, live wells to keep fish fresh and a trolling motor for creeping along the shore.'],
     semiHeavy: ['Kenworth W900', 'A classic “long-nose” semi truck first built in 1961. Truckers love it for its big chrome grille and its long hood.'],
@@ -1402,6 +1407,7 @@ const MACHINES = {
     hopper: ['Wilson Pacesetter Hopper', 'A hopper trailer for semis. Its bottom opens like a funnel so the grain pours out at the elevator.'],
   },
   e1950: {
+    duster: ['Boeing-Stearman Model 75', 'After World War II, thousands of Stearman biplanes that had trained Army and Navy pilots were sold off cheap. Pilots turned them into crop dusters by adding a hopper for dust or spray. Two wings let them fly slow and low over the fields.'],
     tractor: ['Farmall H', 'Farmall tractors from International Harvester were painted bright red. The Farmall H was made from 1939 to 1953 and was one of the most popular tractors ever — it pulled two-row plows and cultivators.'],
     tractorBig: ['Farmall M', 'The big brother of the Farmall H, made 1939–1954. Its tall rear wheels and narrow front wheels were made for driving between rows of corn.'],
     tractor4wd: ['Steiger No. 1', 'In 1957 the Steiger brothers built a huge four-wheel-drive tractor in their barn in Minnesota because no tractor was strong enough for their farm. It was the start of the giant tractors farmers use today.'],
@@ -2037,9 +2043,32 @@ function workImpl(im, v, dt) {
 
 // ---------- vehicles ----------
 let shake = 0, shakeAmp = 3;
+function updateAir(v, dt, inp) {   // ✈️ drones hover and spin in place; planes need speed to take off
+  const d = v.def, max = d.road * KMH * (1 - v.damage / 200), drone = !!d.hover;
+  if (inp.up) v.speed = Math.min(max, v.speed + d.acc * dt);
+  else if (inp.down) v.speed = Math.max(drone ? -max * .5 : (v.alt > .3 ? 30 * KMH : -6 * KMH), v.speed - d.acc * 1.4 * dt);
+  else { const dd = (drone ? 70 : v.alt > .3 ? 8 : 30) * dt; v.speed = Math.abs(v.speed) < dd ? 0 : v.speed - Math.sign(v.speed) * dd; }
+  const want = drone ? (v === driving ? 1 : 0) : (v.speed > 38 * KMH ? 1 : v.speed < 28 * KMH ? 0 : (v.alt > .5 ? 1 : 0));
+  v.alt = (v.alt || 0) + clamp(want - (v.alt || 0), -.7 * dt, .7 * dt);
+  const st = (inp.left ? -1 : 0) + (inp.right ? 1 : 0); v.steer += clamp(st - v.steer, -4 * dt, 4 * dt);
+  const old = { x: v.x, y: v.y, a: v.angle }, low = v.alt < .3, c0 = low && contacts(vehBody(v), [v], false);
+  v.angle += drone ? v.steer * 2.6 * dt : low ? v.speed / v.wb * Math.tan(v.steer * .5) * dt : v.steer * 1.1 * dt;
+  v.x = clamp(v.x + Math.cos(v.angle) * v.speed * dt, TS, (MW - 1) * TS); v.y = clamp(v.y + Math.sin(v.angle) * v.speed * dt, TS, (MH - 1) * TS);
+  if (low) { const hv = blockedBy(c0, contacts(vehBody(v), [v], false)); if (hv) { v.x = old.x; v.y = old.y; v.angle = old.a; const kmh = Math.abs(v.speed) / KMH; v.speed = -v.speed * .2; if (kmh > 18) crash(v, kmh, hv, v.speed); } }
+  if (v.sprayOn && v.alt > .7 && Math.abs(v.speed) > 3) {
+    const c = Math.cos(v.angle), s = Math.sin(v.angle), w = d.spray * TS, done = new Set(), fake = { seed: 0 };
+    for (let t = -w / 2 + 4; t <= w / 2 - 4; t += 8) {
+      const px = v.x - s * t, py = v.y + c * t, tx = Math.floor(px / TS), ty = Math.floor(py / TS), k = tx * 1000 + ty;
+      if (done.has(k)) continue; done.add(k); applyOp('fertilize', tx, ty, fake, v, true);
+      if (Math.random() < dt * 6) emit(px - c * v.L * .3, py - s * v.L * .3, 'rgba(225,240,255,.8)', 1, 10, 1, 18, 3);
+    }
+  }
+}
 function updateVehicle(v, dt, inp) {
   const im = attachedOf(v), d = v.def, W = !!d.water;
   if (v.flip > 0) { v.speed = 0; return; }
+  if (d.fly) return updateAir(v, dt, inp);
+  const zt = era === 'e2080' && !W && v.cat !== 'horse';   // hover vehicles turn on the spot
   const working = im && im.def.fold && im.foldT > 0;
   const dmgF = 1 - v.damage / 200;
   const maxF = (working ? v.work : v.road) * KMH * dmgF, maxR = (W ? 6 : 10) * KMH;
@@ -2050,13 +2079,13 @@ function updateVehicle(v, dt, inp) {
   const st = (inp.left ? -1 : 0) + (inp.right ? 1 : 0);
   v.steer += clamp(st - v.steer, -(W ? 2 : 3.2) * dt, (W ? 2 : 3.2) * dt);
   if (W && Math.abs(v.speed) > 8 && Math.random() < dt * 30) { const c = Math.cos(v.angle), s = Math.sin(v.angle); emit(v.x - c * v.L / 2, v.y - s * v.L / 2, 'rgba(235,245,255,.9)', 1, 6, 1.1, 12); }
-  if (Math.abs(v.speed) < .01) return;
+  if (Math.abs(v.speed) < .01 && !(zt && Math.abs(v.steer) > .02)) return;
   const old = { x: v.x, y: v.y, a: v.angle }, oi = im ? { x: im.x, y: im.y, a: im.angle } : null;
   const ign = [v, im];
   if (v.cat === 'semi' && !im) for (const i of impls) if (i.def.semi && !i.attached) ign.push(i);   // back under a trailer to hitch
   const c0v = contacts(vehBody(v), ign, W), c0i = im && contacts(implBody(im), ign, false);
   const sa = v.steer * .55 / (1 + Math.abs(v.speed / KMH) / 45);
-  v.angle += v.speed / v.wb * Math.tan(sa) * dt;
+  v.angle += zt ? v.steer * 2.2 * dt : v.speed / v.wb * Math.tan(sa) * dt;
   v.x += Math.cos(v.angle) * v.speed * dt; v.y += Math.sin(v.angle) * v.speed * dt;
   if (im) placeAttached(im);
   const hv = blockedBy(c0v, contacts(vehBody(v), ign, W)), hi = !hv && im ? blockedBy(c0i, contacts(implBody(im), ign, false)) : null;
@@ -2187,6 +2216,7 @@ function enterVehicle(v) {
 }
 function exitVehicle() {
   const v = driving; if (!v) return false;
+  if (v.def.fly && !v.def.hover && v.alt > .3) { toast('Land first — slow down and glide down to the ground', 'exit'); return false; }
   if (Math.abs(v.speed) > 8) { toast('Slow down before getting out', 'exit'); return false; }
   v.speed = 0; v.steer = 0; if (v.cat === 'combine') v.unloading = false;
   if (placePlayerNear(v)) { driving = null; lastVeh = v; return true; }
@@ -2240,6 +2270,7 @@ function findAttachable(v) {
   return best;
 }
 function toggleFold() {
+  if (driving && driving.def.fly) { driving.sprayOn = !driving.sprayOn; toast(driving.sprayOn ? '💧 Sprayer ON — fly low over your field' : 'Sprayer off', 'fold'); return; }
   const im = attachedOf(driving);
   if (!im) { toast('No implement attached', 'fold'); return; }
   if (!im.def.fold) { toast(`The ${im.def.name} doesn't fold`, 'fold'); return; }
@@ -2622,6 +2653,7 @@ function openShop(mode) {
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
   const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const air = shopAir().map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(vName(t) + (era === 'e1880' ? ' + wagon' : ' + trailer'), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('boat', t, pr(d.price)) + learnBtn(t)); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
@@ -2629,6 +2661,7 @@ function openShop(mode) {
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   const catalogue = `<h2>${era === 'e1880' ? 'Horse teams & threshers' : era === 'dino' ? 'Dinosaurs' : 'Tractors & combines'}</h2><table>${fm}</table>
     <h2>${era === 'e1880' ? 'Horses & buggies' : era === 'e1950' ? 'Pickups & Jeeps' : era === 'dino' ? 'Little dinos' : '4-wheelers & side-by-sides'}</h2><table>${vh}</table>
+    ${air ? `<h2>${era === 'e1950' ? 'Crop dusters' : 'Drones & crop dusters'}</h2><p class="muted">Fly over your fields and press <kbd>F</kbd> to spray fertilizer (+50% harvest, $3 a tile).</p><table>${air}</table>` : ''}
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
     <h2>Equipment</h2><table>${eq}</table>`;
   const office = `<h2>Grain storage</h2><table>${row(era === 'e1880' ? 'Wooden granary' : era === 'e1950' ? 'Corn crib & grain bin' : 'Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
@@ -4318,6 +4351,7 @@ function update(dt) {
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
   const inp = cutscene ? {} : touchVec ? touchInput() : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
   if (driving) updateVehicle(driving, dt, inp); else updatePlayer(dt, inp);
+  for (const a of vehicles) if (a.def.fly && a !== driving && a.alt > 0) updateAir(a, dt, {});
   { const pushing = inp.up || inp.down || inp.left || inp.right, moved = driving ? Math.abs(driving.speed) > 4 : Math.hypot(player.x - (stuckP.x || 0), player.y - (stuckP.y || 0)) > 1;   // stuck detector
     stuckT = pushing && !moved ? stuckT + dt : Math.max(0, stuckT - dt * 3); stuckP.x = player.x; stuckP.y = player.y;
     if (stuckT > 2.5 && !stuckTold) { stuckTold = true; toast(`🆘 Stuck? ${isTouch ? 'Tap 🆘 Free me' : 'Press X'} to get free`, 'stuck'); } if (stuckT === 0) stuckTold = false; }
@@ -4387,6 +4421,29 @@ function rider(g, x, y) {
 }
 const beacon = () => `rgba(255,170,0,${Math.sin(performance.now() / 120) > 0 ? .95 : .3})`;
 const BODY = {
+  air(g, v) {
+    const t = performance.now() / 1000, alt = v.alt || 0, L = v.L, W = v.W, fut = era === 'e2080';
+    g.save(); g.translate(alt * 22, alt * 22); g.fillStyle = `rgba(0,0,0,${.3 - alt * .12})`;   // the shadow on the ground
+    if (v.def.hover) { g.beginPath(); g.arc(0, 0, L * .45, 0, 7); g.fill(); } else { g.fillRect(-L / 2, -4, L, 8); g.fillRect(-L * .05, -W / 2, L * .2, W); }
+    g.restore(); g.scale(1 + alt * .22, 1 + alt * .22);
+    if (v.def.hover) {
+      g.strokeStyle = '#2b2f36'; g.lineWidth = 3; g.beginPath(); for (const a of [.785, 2.356, 3.927, 5.498]) { g.moveTo(0, 0); g.lineTo(Math.cos(a) * L * .45, Math.sin(a) * L * .45); } g.stroke();
+      for (const a of [.785, 2.356, 3.927, 5.498]) { const x = Math.cos(a) * L * .45, y = Math.sin(a) * L * .45; g.fillStyle = alt > .1 ? 'rgba(200,210,220,.35)' : '#333'; g.beginPath(); g.arc(x, y, alt > .1 ? 7 : 6, 0, 7); g.fill(); if (alt <= .1) { g.fillRect(x - 6, y - 1, 12, 2); } }
+      g.fillStyle = fut ? '#f4fbff' : v.color; g.beginPath(); g.arc(0, 0, L * .22, 0, 7); g.fill(); g.fillStyle = fut ? '#00e5ff' : '#4a90d9'; g.beginPath(); g.arc(0, 0, L * .1, 0, 7); g.fill();
+      if (fut) { g.fillStyle = `rgba(0,240,255,${.3 + Math.sin(t * 6) * .2})`; g.beginPath(); g.arc(0, 0, L * .3, 0, 7); g.fill(); }
+      if (v === driving) { g.fillStyle = '#ff4d4d'; g.fillRect(L * .18, -1.5, 3, 3); }
+      return;
+    }
+    const bi = era === 'e1950', body = bi ? '#2f5fa8' : '#f1c40f', wing = '#f1c40f';
+    g.fillStyle = wing; g.fillRect(-L * .05, -W / 2, L * .2, W);   // main wing
+    if (bi) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(L * .05, -W / 2, 2, W); g.fillStyle = '#e8b923'; g.fillRect(L * .04, -W / 2 + 2, L * .17, W - 4); g.strokeStyle = '#3b2a1a'; g.lineWidth = 1; for (const y of [-W * .32, W * .32]) { g.beginPath(); g.moveTo(L * .02, y); g.lineTo(L * .16, y); g.stroke(); } }   // upper wing + struts
+    else { g.fillStyle = '#c0392b'; g.fillRect(-L * .05, -W / 2, L * .2, 3); g.fillRect(-L * .05, W / 2 - 3, L * .2, 3); g.fillStyle = '#666'; g.fillRect(-L * .08, -W * .45, 2, W * .9); }   // red tips + spray boom
+    g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, L / 2, W * .08, 0, 0, 7); g.fill();
+    g.fillStyle = wing; g.fillRect(-L / 2, -W * .18, L * .14, W * .36); g.fillStyle = bi ? '#c0392b' : '#333'; g.fillRect(-L / 2 - 2, -2, L * .14, 4);   // tail
+    g.fillStyle = '#1d2a3a'; g.beginPath(); g.arc(-L * .08, 0, W * .05, 0, 7); g.fill();   // the pilot's cockpit
+    g.fillStyle = '#444'; g.beginPath(); g.arc(L / 2 - 2, 0, W * .07, 0, 7); g.fill();
+    g.fillStyle = Math.abs(v.speed) > 1 || alt > 0 ? 'rgba(220,220,220,.35)' : '#2b2b2b'; if (Math.abs(v.speed) > 1 || alt > 0) { g.beginPath(); g.ellipse(L / 2 + 1, 0, 2, W * .18, 0, 0, 7); g.fill(); } else g.fillRect(L / 2, -W * .16, 2, W * .32);   // propeller
+  },
   horse(g, v) { drawHorse(g, 0, 0, 0, performance.now() / 1000, Math.min(1, Math.abs(v.speed) / 30), v.color, v !== driving); },
   tractor(g, v) {
     const L = v.L, W = v.W, d = v.def || {}, k = L / 46, m = W / 26, beaconOn = v === driving || v.ai;
@@ -4726,7 +4783,7 @@ function render(now) {
   for (const v of vehicles) if (v.cat === 'boat' && onScreen(v.x, v.y, 80)) drawVehicle(g, v);
   for (const im of impls) if (!im.def.rigid && !im.def.semi && onScreen(im.x, im.y, 200)) drawImpl(g, im);
   for (const c of cars) if (onScreen(c.x, c.y, 60)) drawCar(g, c);
-  for (const v of vehicles) if (v.cat !== 'boat' && onScreen(v.x, v.y, 120)) drawVehicle(g, v);
+  for (const v of vehicles) if (v.cat !== 'boat' && !(v.alt > .3) && onScreen(v.x, v.y, 120)) drawVehicle(g, v);
   for (const im of impls) if ((im.def.rigid || im.def.semi) && onScreen(im.x, im.y, 200)) drawImpl(g, im);
   if (critters.length) drawCritters(g);
   for (const p of parts) { g.globalAlpha = clamp(p.life / p.max, 0, 1) * .85; g.fillStyle = p.color; g.fillRect(p.x, p.y, p.s, p.s); }
@@ -4746,6 +4803,7 @@ function render(now) {
       g.fillStyle = gr; g.fillRect(cx + ox - R, cy + oy - R, R * 2, R * 2);
     }
   }
+  for (const v of vehicles) if (v.alt > .3 && onScreen(v.x, v.y, 160)) drawVehicle(g, v);   // aircraft fly above everything
   if (mini && mini.drawWorld) mini.drawWorld(g);
   // NPC names, markers and alerts
   const me = driving || player;
@@ -4867,7 +4925,8 @@ function updateHUD() {
   } else if (!driving && nearWater(player)) ctxHint = 'F · fish here';
   else if (driving && (driving.cat === 'tractor' || driving.cat === 'combine') && fieldAt(driving.x, driving.y) >= 0 && attachedOf(driving) && attachedOf(driving).def.work) ctxHint = 'J · hire a worker to finish this field';
   let base;
-  if (driving && driving.cat === 'boat') base = '<kbd>WASD</kbd> steer · <kbd>F</kbd> fish · <kbd>E</kbd> get out / load';
+  if (driving && driving.cat === 'air') base = `<kbd>W</kbd> ${driving.def.hover ? 'fly' : 'throttle — fast to take off'} · <kbd>S</kbd> ${driving.def.hover ? 'back' : 'slow down / land'} · <kbd>A D</kbd> turn · <kbd>F</kbd> spray ${driving.sprayOn ? 'ON 💧' : 'off'} · <kbd>E</kbd> exit`;
+  else if (driving && driving.cat === 'boat') base = '<kbd>WASD</kbd> steer · <kbd>F</kbd> fish · <kbd>E</kbd> get out / load';
   else if (driving) {
     base = '<kbd>WASD</kbd> drive · <kbd>E</kbd> exit · <kbd>Q</kbd> hitch';
     if (driving.cat === 'tractor' || driving.cat === 'combine') base += ' · <kbd>F</kbd> fold';
@@ -5942,7 +6001,7 @@ function openTravel(wx, wy) {
 // =====================================================================
 //  🚜 Vehicle switcher — V (or the 🚜 button) lists every machine you own; hop straight into one
 // =====================================================================
-const VEH_ICON = { tractor: '🚜', combine: '🌾', semi: '🚛', boat: '🚤', atv: '🏍️', utv: '🛻', horse: '🐎' };
+const VEH_ICON = { air: '✈️', tractor: '🚜', combine: '🌾', semi: '🚛', boat: '🚤', atv: '🏍️', utv: '🛻', horse: '🐎' };
 function whereIs(o) {
   const f = fieldAt(o.x, o.y); if (f >= 0) return FIELDS[f].name;
   const tx = o.x / TS, ty = o.y / TS; let best = null, bd = 30;
@@ -6350,6 +6409,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 32, items: [
+    ['🛸', 'Spray drones', 'Buy a drone at the dealer, fly it right over fences and buildings, and press F over your field to spray fertilizer.'],
+    ['✈️', 'Crop dusters', 'Speed down a straight stretch to take off, spray from the sky, then slow down to land. A Stearman biplane in the 1950s, an Air Tractor today. (No planes in the 1880s — they weren’t invented until 1903!)'],
+    ['🔄', 'Hover tractors float and spin', 'In the 2080s, machines float on a glowing cushion in the 3D shed and turn right on the spot.'],
+  ] },
   { v: 31, items: [
     ['📏', 'Tools sized for their time', 'Horse-drawn harrows, drills and reapers are now about as wide as the real ones (around 10 feet), and 1950s tools fit a Farmall.'],
     ['🐴', 'Horse & buggy traffic', 'The 1880s buggies in town now have a driver holding the reins.'],
@@ -8776,8 +8840,10 @@ function horse3D(g, bx, x, z, coat, s) {   // a horse facing +x, with legs that 
   for (const [dx, dz, o] of [[-.5, -.13, 0], [-.5, .13, Math.PI], [.5, -.13, Math.PI], [.5, .13, 0]]) { const leg = piv(x + dx * s, .9 * s, z + dz * s); part(leg, .13 * s, .85 * s, .13 * s, shade(coat, -15), 0, -.43 * s, 0); part(leg, .15 * s, .1 * s, .15 * s, '#1d1d1d', 0, -.86 * s, 0); A.push({ o: leg, k: 'leg', ph: ph + o }); }
   const tail = piv(x - .65 * s, 1.3 * s, z); part(tail, .1 * s, .55 * s, .1 * s, '#2a1a10', 0, -.25 * s, 0); tail.rotation.z = .5; A.push({ o: tail, k: 'tail', ph });
 }
+const hoverLift = (o, t) => !o || o.kind === 'impl' ? 0 : o.def && o.def.fly ? (o.alt || 0) * 2.4 : era === 'e2080' && o.cat && o.cat !== 'boat' && o.cat !== 'horse' ? .55 + Math.sin(t * 2.2 + (o.x || 0) * .01) * .08 : 0;
 function animEra3D(g, o, t) {   // horses walk when the team moves and swish their tails when they stand
-  const A = g.userData.anim; if (!A) return; const sp = Math.abs(o.speed || 0), run = Math.min(1, sp / 25), f = t * (2 + run * 7);
+  const A = g.userData.anim; if (!A) return;
+  if (A.spin) { for (const r of A.spin) r.rotation[r.userData.ax] = t * (o.alt > 0 || Math.abs(o.speed || 0) > 1 ? 40 : 0); if (!A.length) return; } const sp = Math.abs(o.speed || 0), run = Math.min(1, sp / 25), f = t * (2 + run * 7);
   for (const a of A) {
     if (a.k === 'leg') a.o.rotation.z = Math.sin(f + a.ph) * .55 * run;
     else if (a.k === 'head') a.o.rotation.z = Math.sin(f * 2 + a.ph) * .08 * run + (run < .05 ? Math.sin(t * .7 + a.ph) * .12 - .05 : 0);
@@ -8867,13 +8933,36 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
 // what you ride ON (a horse, a dinosaur) vs. what you get IN — the words follow the era
 const rideOn = v => v.cat === 'horse' || (era === 'e1880' && (v.cat === 'atv' && !/utv/.test(v.kind))) || era === 'dino';
 function getInWords(v) {
-  const e = v.cat === 'horse' || (era === 'e1880' && v.cat === 'atv' && !/utv/.test(v.kind)) ? '🐴' : era === 'dino' ? '🦕' : era === 'e1880' ? (v.cat === 'combine' ? '⚙️' : '🐎') : v.cat === 'boat' ? '🚤' : v.cat === 'atv' || v.cat === 'utv' ? (era === 'e1950' ? '🛻' : '🏍️') : v.cat === 'semi' ? '🚚' : '🚜';
+  const e = v.cat === 'horse' || (era === 'e1880' && v.cat === 'atv' && !/utv/.test(v.kind)) ? '🐴' : era === 'dino' ? '🦕' : era === 'e1880' ? (v.cat === 'combine' ? '⚙️' : '🐎') : v.cat === 'boat' ? '🚤' : v.cat === 'air' ? (v.def.hover ? '🛸' : '✈️') : v.cat === 'atv' || v.cat === 'utv' ? (era === 'e1950' ? '🛻' : '🏍️') : v.cat === 'semi' ? '🚚' : '🚜';
   return rideOn(v) ? `${e} Get on the ${v.name}` : era === 'e1880' && v.cat !== 'combine' ? `${e} Drive the ${v.name}` : `${e} Get in the ${v.name}`;
 }
 function vehModel3D(v, k, M) {
   const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = v.paint || (ERA_COLORS[era] || {})[v.cat] || v.color || v.def.color || '#c0392b', cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
-  const wheel = (r, w, x, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), M('#1d1d1d')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .45, r * .45, w + .02, 10), M('#f1c40f')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); };
+  const wheel = (r, w, x, z) => { if (era === 'e2080') return; const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), M('#1d1d1d')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .45, r * .45, w + .02, 10), M('#f1c40f')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); };
   const glass = new THREE.MeshLambertMaterial({ color: '#9ed3ef', transparent: true, opacity: .55 });
+  if (cat === 'air') {   // drone or crop duster
+    const A = []; A.spin = []; g.userData.anim = A; const fut = era === 'e2080';
+    if (v.def.hover) {
+      bx(L * .4, .35, L * .4, fut ? '#f4fbff' : '#e9edf2', 0, .5, 0); bx(L * .25, .3, L * .25, '#4a90d9', 0, .2, 0);
+      for (const a of [.785, 2.356, 3.927, 5.498]) { const x = Math.cos(a) * L * .45, z = Math.sin(a) * L * .45; const arm = bx(L * .5, .08, .1, '#2b2f36', x / 2, .55, z / 2); arm.rotation.y = -a;
+        bx(.08, .25, .08, '#2b2f36', x, .65, z); const r = bx(L * .4, .03, .08, '#222', x, .8, z); r.userData.ax = 'y'; A.spin.push(r); }
+      for (const sx of [-1, 1]) bx(L * .5, .06, .06, '#2b2f36', 0, .02, sx * L * .2);
+      if (fut) { const ring = new THREE.Mesh(new THREE.TorusGeometry(L * .3, .05, 8, 24), new THREE.MeshBasicMaterial({ color: '#00e5ff' })); ring.rotation.x = Math.PI / 2; ring.position.y = .3; g.add(ring); }
+      return g;
+    }
+    const bi = era === 'e1950', body = bi ? '#2f5fa8' : '#f1c40f', wing = '#f1c40f', fy = 1.1;
+    const fus = new THREE.Mesh(new THREE.CylinderGeometry(.42, .22, L * .95, 12), M(body)); fus.rotation.z = Math.PI / 2; fus.position.set(0, fy, 0); g.add(fus);
+    bx(L * .2, .08, W, wing, L * .05, bi ? .8 : .85, 0); if (bi) { bx(L * .2, .08, W * .95, '#e8b923', L * .1, 2.0, 0); for (const z of [-W * .32, W * .32]) bx(.06, 1.2, .06, '#3b2a1a', L * .08, 1.4, z); }
+    else { bx(.08, .08, W * .9, '#666', -L * .06, .7, 0); bx(L * .2, .09, .3, '#c0392b', L * .05, .86, W / 2 - .15); bx(L * .2, .09, .3, '#c0392b', L * .05, .86, -W / 2 + .15); }
+    bx(L * .14, .07, W * .34, wing, -L * .44, 1.25, 0); bx(L * .14, .9, .07, bi ? '#c0392b' : wing, -L * .44, 1.6, 0);   // tail
+    const ck = bx(L * .12, .35, .55, '#1d2a3a', -L * .06, 1.55, 0); ck.material = glass;
+    bx(.3, .6, .6, '#444', L * .47, fy, 0); const pr = bx(.06, 1.9, .2, '#2b2b2b', L * .49 + .2, fy, 0); pr.userData.ax = 'x'; A.spin.push(pr);
+    for (const z of [-.7, .7]) { bx(.06, .8, .06, '#333', L * .2, .55, z); wheel3D(g, M, .3, .14, L * .2, z); } wheel3D(g, M, .14, .08, -L * .45, 0);
+    return g;
+  }
+  if (era === 'e2080' && cat !== 'boat' && cat !== 'horse') {   // hover machines: no wheels, a glowing cushion underneath
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(L, W) * .42, Math.max(L, W) * .42, .05, 24), new THREE.MeshBasicMaterial({ color: '#00e5ff', transparent: true, opacity: .45 })); ring.scale.z = W / Math.max(L, W) * 1.1; ring.scale.x = L / Math.max(L, W); ring.position.y = -.5; g.add(ring);   /* glow sits on the floor under the floating machine */
+  }
   if (eraModel3D(g, v, L, W, col, bx, M, glass)) return g;
   if (cat === 'combine') {
     bx(L * .8, 1.3, W * .9, col, -L * .05, 1.2, 0); bx(L * .45, .8, W * .8, shade(col, -20), -L * .2, 2.2, 0);
@@ -9010,13 +9099,13 @@ function buildShed3D(s) {
     if (!inShed(s, m.x, m.y, 0) ) { exitHouse(); return; }   // out the door: back to 2D
     // models
     for (const o of [...vehicles.filter(v => !v.npc || near(v)), ...impls]) {
-      if (!near(o) && !models.has(o)) continue; const g = modelOf(o); animEra3D(g, o, performance.now() / 1000); const [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, fl ? Math.sin(fl * Math.PI) * .9 : 0, z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
+      if (!near(o) && !models.has(o)) continue; const g = modelOf(o); animEra3D(g, o, performance.now() / 1000); const [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, (fl ? Math.sin(fl * Math.PI) * .9 : 0) + hoverLift(o, performance.now() / 1000), z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
       if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
     }
     me.visible = true;
     if (driving) {   // sit in the seat / cab of whatever you're driving
-      const v = driving, L = v.def.L * k, c = v.cat, [sx, sy] = era === 'e1880' ? (c === 'combine' && v.kind !== 'combineMega' ? [L * .02, .8] : c === 'atv' && !/utv/.test(v.kind) ? [-.05, 1.05] : [-L / 2 + L * .5 * .85, .95]) : era === 'dino' ? [0, c === 'atv' || c === 'utv' ? .9 : 1.65] : era === 'e1950' && (c === 'atv' || c === 'utv') ? [-L * .05, .65] : c === 'tractor' ? [-L * .16, .72] : c === 'atv' || c === 'utv' ? [-L * .08, .42] : c === 'combine' ? [L * .22, 1.4] : [L * .22, 1.05];
-      const [vx, vz] = P(v.x, v.y); me.position.set(vx + Math.cos(v.angle) * sx, sy, vz + Math.sin(v.angle) * sx); me.rotation.y = -v.angle + Math.PI / 2;
+      const v = driving, L = v.def.L * k, c = v.cat, [sx, sy] = era === 'e1880' ? (c === 'combine' && v.kind !== 'combineMega' ? [L * .02, .8] : c === 'atv' && !/utv/.test(v.kind) ? [-.05, 1.05] : [-L / 2 + L * .5 * .85, .95]) : era === 'dino' ? [0, c === 'atv' || c === 'utv' ? .9 : 1.65] : era === 'e1950' && (c === 'atv' || c === 'utv') ? [-L * .05, .65] : c === 'air' ? (v.def.hover ? [0, .75] : [-L * .06, 1.2]) : c === 'tractor' ? [-L * .16, .72] : c === 'atv' || c === 'utv' ? [-L * .08, .42] : c === 'combine' ? [L * .22, 1.4] : [L * .22, 1.05];
+      const [vx, vz] = P(v.x, v.y); me.position.set(vx + Math.cos(v.angle) * sx, sy + hoverLift(v, performance.now() / 1000), vz + Math.sin(v.angle) * sx); me.rotation.y = -v.angle + Math.PI / 2;
       const turn = clamp(v.steer || 0, -1, 1) * .5; me.userData.legs.forEach(l => l.rotation.x = -Math.PI / 2); me.userData.arms.forEach((a, i) => a.rotation.x = -1.1 + (i ? turn : -turn) * .4);
     } else { const [x, z] = P(player.x, player.y); me.position.set(x, 0, z); me.rotation.y = -(player.a || 0) + Math.PI / 2; const moving = Object.values(inp()).some(Boolean), sw = moving ? Math.sin(I.t * 9) * .5 : 0; me.userData.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); me.userData.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
     // hitch hint
@@ -9149,7 +9238,7 @@ function openBlindDate() {
 const ERA_NAMES = {
   e1950: { tractor: 'Little Red Tractor', tractorBig: 'Big Red Tractor', tractor4wd: 'Twin-Engine Giant', combine: 'Pull-Type Combine', combineBig: 'Self-Propelled Combine', combineMega: 'Super Combine', atv: 'Farm Pickup', atvSport: 'Hot Rod Pickup', utv: 'Farm Jeep', utvSport: 'Army Surplus Jeep', semi: 'Grain Truck', semiHeavy: 'Big Rig' },
   e1880: { tractor: 'Horse Team', tractorBig: 'Big Horse Team', tractor4wd: 'Six-Horse Hitch', combine: 'Steam Thresher', combineBig: 'Big Steam Thresher', combineMega: 'Giant Steam Thresher', atv: 'Riding Horse', atvSport: 'Racing Horse', utv: 'Pony Cart', utvSport: 'Fancy Buggy', semi: 'Freight Wagon', semiHeavy: 'Big Freight Wagon' },
-  e2080: { tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
+  e2080: { drone: 'Swarm Sprayer Drone', tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
   dino: { tractor: 'Triceratops', tractorBig: 'Big Triceratops', tractor4wd: 'Ankylosaurus', combine: 'Stegosaurus Harvester', combineBig: 'Big Stego Harvester', combineMega: 'Mega Stego Harvester', atv: 'Raptor', atvSport: 'Speedy Raptor', utv: 'Baby Trike', utvSport: 'Zippy Raptor', semi: 'Brontosaurus', semiHeavy: 'Mega Brontosaurus' },
 };
 const eraName = kind => { const m = machineInfo(kind); return m ? m[0] : (ERA_NAMES[era] || {})[kind] || null; };
@@ -9209,7 +9298,7 @@ function drawDino(g, L, W, color, kind, t, run) {
 }
 function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
   const c = v.cat, t = performance.now() / 1000, run = Math.min(1, Math.abs(v.speed) / 25), col = v.paint || (ERA_COLORS[era] || {})[c] || v.color;
-  if (c === 'boat' || c === 'horse') return false;
+  if (c === 'boat' || c === 'horse' || c === 'air') return false;
   if (era === 'e1880') {
     const L = v.L, W = v.W, coat = ['#6d4c2f', '#3b2616', '#8a6a4a'][(v.kind.length) % 3];
     if (c === 'atv' && !/utv/.test(v.kind)) { drawHorse(g, 0, 0, 0, t, run, coat, false); return true; }
