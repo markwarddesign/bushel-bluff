@@ -203,13 +203,13 @@
   .badge b { display: block; font-size: 13px; color: #ffe27a; } .badge span { display: block; font-size: 11.5px; color: #cfc7a8; line-height: 1.3; }
   .badge.off { opacity: .45; filter: grayscale(1); border-style: dashed; }
   .card.start .mb { padding: 18px 20px 20px; text-align: center; }
-  .hero { position: relative; border-radius: 18px; padding: 24px 12px 0; overflow: hidden; background: linear-gradient(180deg, #7cc3ea 0%, #bfe4f3 70%, #e6f4ec 100%); }
-  .hero .sun { position: absolute; top: 16px; right: 28px; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #fff6c4 30%, #ffd76a 70%); box-shadow: 0 0 30px rgba(255,220,110,.8); }
-  .hero .cloud { position: absolute; top: 26px; left: 30px; width: 70px; height: 18px; border-radius: 20px; background: rgba(255,255,255,.85); box-shadow: 22px -8px 0 -2px rgba(255,255,255,.85); }
-  .hero .logo { position: relative; font-size: 40px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.2)); }
-  .hero h1 { position: relative; margin: 2px 0 14px; font-size: 46px; line-height: 1.05; font-weight: 900; color: #6b3410; letter-spacing: -.5px; text-shadow: 0 2px 0 #fff2c2, 0 3px 0 rgba(107,52,16,.25); }
-  .hero .land { position: relative; height: 64px; margin: 0 -12px; background: linear-gradient(180deg, #6aa23a 0 7px, transparent 7px), repeating-linear-gradient(172deg, #e4be56 0 9px, #d2a640 9px 18px); display: flex; align-items: center; justify-content: center; }
-  .hero .tag { display: inline-block; padding: 6px 14px; border-radius: 99px; background: rgba(60,36,12,.78); color: #fff3c4; font-size: 14px; font-weight: 600; }
+  .hero { position: relative; border-radius: 18px; overflow: hidden; height: 250px; background: #9bd5f0; isolation: isolate; container-type: inline-size; }
+  .hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .hero .hero-t { position: absolute; left: 0; right: 0; top: 18px; text-align: center; padding: 0 10px; }
+  @container (min-width: 560px) { .hero .hero-t { right: 34%; top: 30px; } }
+  .hero h1 { margin: 0; font-size: clamp(34px, 12.5cqw, 58px); line-height: 1; font-weight: 900; color: #6b3410; letter-spacing: -1px; text-shadow: 0 2px 0 #fff2c2, 0 4px 0 #f3c95a, 0 7px 10px rgba(60,30,8,.35); }
+  .hero .bylo { margin-top: 6px; font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #2f5d2a; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+  .hero .tag { display: inline-block; margin-top: 10px; white-space: nowrap; padding: 6px 16px; border-radius: 99px; background: rgba(70,38,10,.86); color: #fff3c4; font-size: clamp(12px, 3.6cqw, 15px); font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
   .start .prof { text-align: left; }
   .start-btns { display: grid; gap: 10px; margin-top: 16px; }
   .start-btns button { min-height: 54px; font-size: 18px; border-radius: 14px; }
@@ -240,9 +240,9 @@
     .card td[colspan] { grid-column: 1 / -1; }
     .card .grid { grid-template-columns: 1fr; gap: 2px; } .card .grid > span:nth-child(odd) { margin-top: 10px; font-weight: 700; color: #ffe27a; }
     .card p { font-size: 15px; }
-    .card.start .mb { padding: 14px 14px 18px; } .hero h1 { font-size: 36px; } .hero { padding: 18px 10px 0; } .hero .land { height: 54px; }
+    .card.start .mb { padding: 14px 14px 18px; } .hero { height: 210px; } .hero .hero-t { right: 0; top: 16px; } .hero h1 { font-size: 40px; } 
   }
-  @media (max-height: 520px) and (min-width: 641px) { .card { width: min(680px, 100%); } .card.start .hero { padding-top: 10px; } .card.start .hero .logo, .hero .sun, .hero .cloud { display: none; } }
+  @media (max-height: 520px) and (min-width: 641px) { .card { width: min(680px, 100%); } .card.start .hero { height: 170px; } .hero .hero-t { top: 14px; } .hero h1 { font-size: 40px; } }
   @keyframes sheet { from { transform: translateY(60px); opacity: 0; } }
   /* ---------- touch / phone ---------- */
   html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -3049,6 +3049,38 @@ function openGuide(back) {
     lesson: () => { closeModal(); if (!started) { if (readSave() && !confirm('The lesson starts a fresh farm. Your saved farm will be replaced — continue?')) { if (back) back(); return; } newGame(); started = true; saveGame(); } startTutorial(); },
   });
 }
+// ---------- title art: the bluff the farm is named for — a sandstone cliff over the river, your barn on top, wheat below ----------
+const HERO_ART = `<svg viewBox="0 -120 1000 520" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs>
+  <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4e3"/><stop offset=".7" stop-color="#bfe6f5"/><stop offset="1" stop-color="#f3ead0"/></linearGradient>
+  <radialGradient id="hsun"><stop offset=".35" stop-color="#fff7cf"/><stop offset=".7" stop-color="#ffd86a"/><stop offset="1" stop-color="#ffd86a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="hcliff" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b5713a"/><stop offset=".35" stop-color="#d4945a"/><stop offset="1" stop-color="#c6844b"/></linearGradient>
+  <linearGradient id="hwheat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0cf6a"/><stop offset="1" stop-color="#d9a73c"/></linearGradient>
+  <linearGradient id="hriver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7cc4e6"/><stop offset="1" stop-color="#3f93c8"/></linearGradient>
+  <pattern id="hrows" width="26" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)"><rect width="26" height="12" fill="url(#hwheat)"/><rect y="8" width="26" height="4" fill="#c9952f" opacity=".45"/></pattern>
+</defs>
+<rect y="-120" width="1000" height="520" fill="url(#hsky)"/>
+<circle cx="110" cy="40" r="70" fill="url(#hsun)"/>
+<g fill="#fff" opacity=".92"><ellipse cx="330" cy="62" rx="52" ry="15"/><ellipse cx="362" cy="50" rx="34" ry="18"/><ellipse cx="560" cy="34" rx="40" ry="11"/><ellipse cx="585" cy="26" rx="24" ry="12"/></g>
+<path d="M0 262 Q120 214 250 240 T520 232 T700 250 L700 300 L0 300Z" fill="#a9cfb0"/>
+<path d="M0 286 Q150 250 300 272 T600 268 L640 300 L0 312Z" fill="#86b862"/>
+<g fill="#5f9a3c"><circle cx="120" cy="272" r="13"/><circle cx="138" cy="268" r="10"/><circle cx="470" cy="262" r="12"/><circle cx="486" cy="266" r="9"/></g>
+<path d="M600 330 L628 284 L652 238 L668 196 L688 168 L1000 160 L1000 330Z" fill="url(#hcliff)"/>
+<g fill="none" stroke="#a5652f" stroke-width="3" opacity=".55" stroke-linecap="round"><path d="M640 262 Q800 250 1000 256"/><path d="M660 220 Q820 210 1000 214"/><path d="M622 298 Q820 290 1000 296"/><path d="M680 186 Q830 180 1000 184"/></g>
+<g fill="#8f532a" opacity=".35"><path d="M700 196 l10 40 l-14 -6z"/><path d="M790 230 l8 34 l-12 -4z"/><path d="M900 200 l9 46 l-13 -8z"/><path d="M960 262 l8 30 l-12 -4z"/></g>
+<path d="M684 172 Q840 146 1000 154 L1000 172 Q840 166 690 182Z" fill="#6aa23a"/>
+<g fill="#4f8a30"><circle cx="712" cy="166" r="11"/><circle cx="728" cy="160" r="14"/><circle cx="800" cy="156" r="13"/><circle cx="816" cy="152" r="9"/></g>
+<g transform="translate(848 98)"><rect x="0" y="22" width="76" height="46" fill="#b83a2b"/><path d="M-6 24 L38 -4 L82 24Z" fill="#7a2418"/><rect x="28" y="40" width="20" height="28" fill="#f3e6c8"/><path d="M28 40 L48 68 M48 40 L28 68" stroke="#b83a2b" stroke-width="3"/><rect x="31" y="6" width="14" height="10" fill="#f3e6c8"/>
+  <rect x="88" y="0" width="24" height="68" rx="3" fill="#cfd6dc"/><path d="M88 2 Q100 -14 112 2Z" fill="#9aa4ac"/><g stroke="#aeb7be" stroke-width="2"><path d="M88 20 H112 M88 38 H112 M88 54 H112"/></g></g>
+<path d="M0 352 Q180 318 380 336 T700 330 Q820 326 1000 318 L1000 352 Q820 352 700 354 T380 360 T0 372Z" fill="url(#hriver)"/>
+<g stroke="#fff" stroke-width="2" opacity=".55" stroke-linecap="round"><path d="M200 340 h30 M520 342 h24 M820 336 h28"/></g>
+<path d="M0 368 Q250 340 520 356 T1000 352 L1000 400 L0 400Z" fill="url(#hrows)"/>
+<g stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"><path d="M40 360 v-18 M90 356 v-18 M140 352 v-18 M190 350 v-18"/><path d="M36 348 H196" stroke-width="3"/></g>
+<g transform="translate(560 352)"><rect x="-62" y="14" width="46" height="18" rx="3" fill="#8a5a2b"/><circle cx="-52" cy="34" r="6" fill="#333"/><circle cx="-24" cy="34" r="6" fill="#333"/>
+  <g fill="#e5b648" stroke="#a7772a" stroke-width="2"><path d="M-60 14 l4 -12 h12 l4 12z"/><path d="M-40 14 l4 -12 h12 l4 12z"/></g><path d="M-16 24 H-4" stroke="#555" stroke-width="3"/>
+  <rect x="-2" y="6" width="44" height="20" rx="4" fill="#c0392b"/><rect x="18" y="-14" width="20" height="22" rx="3" fill="#c0392b"/><rect x="21" y="-11" width="14" height="10" fill="#bfe6f5"/><rect x="4" y="0" width="5" height="8" fill="#444"/>
+  <circle cx="30" cy="28" r="12" fill="#2b2b2b"/><circle cx="30" cy="28" r="5" fill="#f1c40f"/><circle cx="2" cy="31" r="7" fill="#2b2b2b"/><circle cx="2" cy="31" r="3" fill="#f1c40f"/></g>
+<g stroke="#b98a2e" stroke-width="2" fill="#f1cd62"><path d="M680 400 q-4 -26 2 -40 M710 400 q4 -24 -2 -42 M880 400 q-3 -22 3 -38 M930 400 q3 -26 -1 -40" fill="none"/><ellipse cx="682" cy="358" rx="4" ry="9"/><ellipse cx="708" cy="356" rx="4" ry="9"/><ellipse cx="883" cy="360" rx="4" ry="9"/><ellipse cx="929" cy="358" rx="4" ry="9"/></g>
+</svg>`;
 function openHelp(first) {
   if (first) return openStart();
   nextTip = nextStep();
@@ -3119,7 +3151,7 @@ function openStart() {
     return;
   }
   const E = ERAS[era];
-  openModal(`<div class="hero"><div class="sun"></div><div class="cloud"></div><div class="logo">🌾</div><h1>Bushel Bluff</h1><div class="land"><div class="tag">Big fields · good neighbours · your farm</div></div></div>
+  openModal(`<div class="hero">${HERO_ART}<div class="hero-t"><h1>Bushel Bluff</h1><div class="tag">🌾 Plant it · Grow it · Haul it home!</div></div></div>
     ${profileRow(true)}
     <div class="start-btns">${hasSave ? `<button data-act="cont">▶ Continue your farm${era !== 'today' ? `<br><small>${E.e} ${E.n}</small>` : ''}</button><button class="sec" data-act="new">Start a new farm</button>` : '<button data-act="new">▶ Start farming</button>'}<button class="sec" data-act="tm">🕰️ Time Machine — farm in other eras</button></div>
     <button class="link" data-act="howto">Controls &amp; how to play</button>`, {
@@ -6769,6 +6801,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 50, items: [
+    ['🏞️', 'A new look for Bushel Bluff', 'The title screen now shows the bluff your farm is named for — a sandstone cliff over the river with your barn on top. Plant it · Grow it · Haul it home!'],
+  ] },
   { v: 49, items: [
     ['🏆', 'Leaderboard', 'See who has earned the most money, collected the most stickers, caught the most fish and farmed the most days! Find it in the pause menu under Collect & learn. You only show up if you tick “Show me on the leaderboard” — you need a free profile.'],
   ] },
