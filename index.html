@@ -30,6 +30,14 @@
   .pbig button { flex: 1; } .pkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .pk { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; font-size: 13px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.12); } .pk kbd { flex: none; } @media (max-width: 560px) { .pkeys { grid-template-columns: repeat(2, 1fr); } }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
   body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
+  #in3d { position: fixed; inset: 0; z-index: 15; background: #1a1512; touch-action: none; } #in3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #in3d .i3top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 12px; align-items: center; color: #ffe27a; font: 15px system-ui; text-shadow: 0 1px 3px #000; }
+  #in3d button { font: 600 15px system-ui; padding: 9px 14px; border-radius: 12px; border: 0; background: rgba(30,24,18,.85); color: #f4ecd0; box-shadow: 0 2px 8px rgba(0,0,0,.4); cursor: pointer; }
+  #in3d .i3use { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 18px; padding: 12px 22px; background: #ffe27a; color: #2a1d10; }
+  #in3d .i3use kbd { background: #2a1d10; color: #ffe27a; border-radius: 5px; padding: 1px 6px; font-size: 14px; }
+  #in3d .i3help { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); color: #f4ecd0; font: 13px system-ui; opacity: .75; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  body.inside #toasts { z-index: 25; }
+  body.inside #hud, body.inside #prices, body.inside #hints, body.inside #mmwrap, body.inside #mmshow, body.inside #stick, body.inside #btns, body.inside #topbtns, body.inside #coach { display: none !important; }
   body.decor #hud, body.decor #prices, body.decor #hints, body.decor #mmwrap, body.decor #mmshow, body.decor #stick, body.decor #btns, body.decor #topbtns { display: none !important; }
   #decorbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(980px, 96vw); padding: 10px 12px; z-index: 30; }
   #decorbar .dtop { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; } #decorbar .dtop .done { margin-left: auto; }
@@ -462,7 +470,7 @@ const ZONES = [
   { id: 'fair',  x0: 37,  y0: 23, x1: 44,  y1: 25, label: 'Tractor Pull', foot: true },
   { id: 'clay',  x0: 30,  y0: 22, x1: 34,  y1: 25, label: 'Clay Shooting', foot: true },
   { id: 'float', x0: 52,  y0: 25, x1: 55,  y1: 28, label: 'River Float · tubes', foot: true },
-  { id: 'house', x0: 4,   y0: 23, x1: 8,   y1: 24, label: 'Home · family, sleep, upgrades', foot: true },
+  { id: 'house', x0: 4,   y0: 23, x1: 8,   y1: 24, label: 'Home · go inside', foot: true },
   { id: 'trucks',   x0: 206, y0: 65, x1: 220, y1: 66, label: "Gus's · semis & trailers", foot: true },
   { id: 'townhall', x0: 242, y0: 59, x1: 252, y1: 61, label: 'Town Hall · contract board', foot: true },
   { id: 'diner',    x0: 222, y0: 59, x1: 231, y1: 61, label: "Dot's Diner · sell fish", foot: true },
@@ -2339,7 +2347,7 @@ function doZone(z) {
   else if (z.id === 'rodeo') inSeason('barrels') && openRodeo();
   else if (z.id === 'sled') inSeason('sled') && openSled();
   else if (z.id === 'snowmo') inSeason('snowmo') && openSnowmo();
-  else if (z.id === 'house') openHome();
+  else if (z.id === 'house') enterHouse();
   else if (z.id === 'coop') openPen('hens');
   else if (z.id === 'barn') openPen('cows');
   else if (z.id === 'trucks') openTrucks();
@@ -2574,6 +2582,7 @@ function openHelp(first) {
   drawProfCv();
 }
 function openStart() {
+  if (inside) exitHouse();
   if (visiting) { visiting = null; saveOverride = null; photos = null; visitBar(); }
   const hasSave = !!readSave();
   openModal(`<div class="hero"><div class="sun"></div><div class="cloud"></div><div class="logo">🌾</div><h1>Bushel Bluff</h1><div class="land"><div class="tag">Big fields · good neighbours · your farm</div></div></div>
@@ -3728,6 +3737,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   audio();
+  if (inside) { if (modalOpen) { if (e.code === 'Escape') closeModal(); return; } if (e.code === 'Escape') exitHouse(); else if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') inside.use(); return; }
   if (decor) { if (e.code === 'Escape' || e.code === 'Enter') closeDecor(); return; }
   if (bmode) { if (e.code === 'Escape' || e.code === 'Enter') closeBuild(); return; }
   if (modalOpen) { if (e.code === 'Escape') closeModal(); return; }
@@ -3852,7 +3862,7 @@ function updateTouchUI() {
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
   else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
-  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Home', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
+  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', trucks: 'Trucks', townhall: 'Board', diner: 'Diner', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
@@ -6034,6 +6044,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 11, items: [
+    ['🏠', 'Walk inside your house — in 3D!', 'Press E at your front door to step inside. Walk around, sleep in your bed, grab a snack, warm up by the fire, pet your dog and look at the family album. The house grows when you upgrade it.'],
+  ] },
   { v: 10, items: [
     ['🏗️', 'Build mode (Y)', 'Design your own farm and little town! Lay paths and roads, plant trees, dig ponds, and build barns, silos, greenhouses, shops, a chapel — even a Ferris wheel.'],
     ['⭐', 'Farm levels', 'The more you earn, the higher your farm level — and the more you can build. Shops and stands earn money every day.'],
@@ -6637,6 +6650,7 @@ const STICKERS = [
   ['mail', '📬', 'You\'ve got mail', 'Get mail from family'],
   ['builder', '🏗️', 'Builder', 'Build something in Build mode'],
   ['tycoon', '🏘️', 'Town tycoon', 'Build a shop that earns money every day'],
+  ['inside', '🏠', 'Home sweet home', 'Walk inside your house'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -7428,15 +7442,184 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => { if (bmode && bmode.drag) { bmode.dragged = bmode.drag.moved; bmode.drag = null; } });
 
+// =====================================================================
+//  🏠 3D interiors (Phase 1: the farmhouse). Three.js is fetched only the first time you step inside.
+// =====================================================================
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+let THREE = null, inside = null;
+const hasWebGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
+async function enterHouse() {
+  if (!hasWebGL) { openHome(); return; }
+  if (!THREE) {
+    openModal(`<h1>🚪 Opening the door…</h1><p class="muted">Getting the house ready (only slow the very first time).</p>`, {});
+    try { THREE = await import(THREE_URL); } catch (e) { THREE = null; closeModal(); openHome(); toast('Couldn\'t load the 3D house — showing the menu instead', 'h3d'); return; }
+    closeModal();
+  }
+  try { inside = buildHouse3D(); } catch (e) { console.error(e); inside = null; openHome(); return; }
+  sticker('inside');
+}
+function exitHouse() {
+  if (!inside) return;
+  const I = inside; inside = null; cancelAnimationFrame(I.raf);
+  I.renderer.dispose(); I.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); });
+  I.root.remove(); document.body.classList.remove('inside'); for (const k in keys) keys[k] = false;
+  saveGame();
+}
+function mkPerson(look, s) {
+  const g = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c || '#888' });
+  const legs = []; for (const sx of [-.09, .09]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.13, .5, .14), M(look.pants || '#2c3e66')); l.position.set(sx, .25, 0); l.geometry.translate(0, -.25, 0); l.position.y = .5; g.add(l); legs.push(l); }
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .55, 12), M(look.shirt)); body.position.y = .78; g.add(body);
+  const arms = []; for (const sx of [-.27, .27]) { const a = new THREE.Mesh(new THREE.BoxGeometry(.1, .45, .1), M(look.shirt)); a.geometry.translate(0, -.2, 0); a.position.set(sx, 1.02, 0); g.add(a); arms.push(a); }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.19, 16, 12), M(look.skin || '#e8c27a')); head.position.y = 1.25; g.add(head);
+  const eyes = new THREE.MeshBasicMaterial({ color: '#222' }); for (const sx of [-.07, .07]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 6), eyes); e.position.set(sx, 1.28, .17); g.add(e); }
+  if (look.hat === 'straw' || look.hat === 'cowboy') { const hc = look.hat === 'straw' ? '#e3c16f' : (look.hatColor || '#5d4037'); const b = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .03, 20), M(hc)); b.position.y = 1.37; g.add(b); const c = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .16, 16), M(hc)); c.position.y = 1.45; g.add(c); }
+  else if (look.hat === 'cap' || look.hat === 'beanie') { const c = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 8, 0, 7, 0, 1.6), M(look.hatColor || '#c0392b')); c.position.y = 1.27; g.add(c); if (look.hat === 'cap') { const v = new THREE.Mesh(new THREE.BoxGeometry(.24, .02, .16), M(look.hatColor || '#c0392b')); v.position.set(0, 1.3, .2); g.add(v); } }
+  else { const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 8, 0, 7, 0, 1.5), M(look.hair || '#5a3a1a')); h.position.y = 1.27; h.rotation.x = -.25; g.add(h);
+    if (look.hairStyle === 'long' || look.hairStyle === 'pigtails') { const b = new THREE.Mesh(new THREE.BoxGeometry(.34, .36, .12), M(look.hair || '#5a3a1a')); b.position.set(0, 1.12, -.14); g.add(b); }
+    if (look.hairStyle === 'bun') { const b = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), M(look.hair)); b.position.set(0, 1.42, -.12); g.add(b); } }
+  g.scale.setScalar(s || 1); g.userData = { legs, arms }; return g;
+}
+function buildHouse3D() {
+  const lvl = fam.house || 0, W = [7, 10, 13][lvl], D = [6, 8, 10][lvl], H = 2.8;
+  const root = document.createElement('div'); root.id = 'in3d';
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🚪 Go outside</button><b>🏡 ${HOUSE_LEVELS[lvl].name}</b></div><button class="i3use" style="display:none"></button><div class="i3help">${isTouch ? 'Left side: walk · right side: look around' : 'WASD walk · drag or ←/→ to look · E to use · Esc to go outside'}</div>`;
+  document.body.appendChild(root); document.body.classList.add('inside');
+  const cvs = root.querySelector('canvas'), useBtn = root.querySelector('.i3use');
+  const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isTouch }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  const scene = new THREE.Scene(), dk = darkness();
+  scene.background = new THREE.Color(dk > .5 ? '#151a24' : '#2a2320');
+  const cam = new THREE.PerspectiveCamera(58, 1, .1, 60);
+  const M = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+  const colliders = [], spots = [];
+  const box = (w, h, d, c, x, y, z, solid, parent) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? M(c) : c); m.position.set(x, y + h / 2, z); (parent || scene).add(m); if (solid) colliders.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]); return m; };
+  const cyl = (r, h, c, x, y, z, solid) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 18), M(c)); m.position.set(x, y + h / 2, z); scene.add(m); if (solid) colliders.push([x - r, x + r, z - r, z + r]); return m; };
+  const spot = (x, z, r, label, act) => spots.push({ x, z, r, label, act });
+  // lights
+  scene.add(new THREE.HemisphereLight('#fff4e0', '#5a4632', dk > .5 ? .7 : 1.1));
+  const sun = new THREE.DirectionalLight('#ffffff', dk > .5 ? .15 : .7); sun.position.set(-4, 8, 6); scene.add(sun);
+  const fireLight = new THREE.PointLight('#ffb060', dk > .5 ? 2.2 : 1.1, 9, 1.6); scene.add(fireLight);
+  // floor, rug, walls
+  const floorTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = ['#a8784a', '#9c6e43', '#b07f50', '#a27347'][i % 4]; g.fillRect(0, i * 16, 128, 16); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, i * 16 + 15, 128, 1); g.fillRect((i * 47) % 128, i * 16, 1, 16); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 2, D / 2); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const wallC = ['#e9dcc0', '#e6d3b0', '#dfe6e8'][lvl], trimC = '#7a5a3a';
+  const wall = (w, x, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, .2), M(wallC)); m.position.set(x, H / 2, z); m.rotation.y = ry; scene.add(m); const t = new THREE.Mesh(new THREE.BoxGeometry(w, .14, .24), M(trimC)); t.position.set(x, .07, z); t.rotation.y = ry; scene.add(t); return m; };
+  const backWall = wall(W, 0, -D / 2, 0), leftWall = wall(D, -W / 2, 0, Math.PI / 2), rightWall = wall(D, W / 2, 0, Math.PI / 2);
+  const fw = (W - 1.2) / 2; const fl = wall(fw, -W / 2 + fw / 2, D / 2, 0), fr = wall(fw, W / 2 - fw / 2, D / 2, 0); const lintel = box(1.2, .6, .2, wallC, 0, H - .6, D / 2);
+  const fadeWalls = [backWall, leftWall, rightWall, fl, fr, lintel]; fadeWalls.forEach(w => { w.material.transparent = true; });
+  // door + windows (sky colour follows the time of day)
+  const door = box(1.1, 2.1, .08, '#6b4a2a', 0, 0, D / 2 + .02); door.material.transparent = true; fadeWalls.push(door);
+  const skyC = dk > .6 ? '#1d2a4a' : dk > .2 ? '#e8945a' : season === 3 ? '#cfe3f2' : '#9fd3f5';
+  const win = (x, z, ry) => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, .06), M('#f3ead2')); g.add(f); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.04, .84), new THREE.MeshBasicMaterial({ color: skyC })); gl.position.z = .04; g.add(gl); const bar = new THREE.Mesh(new THREE.BoxGeometry(.05, .84, .07), M('#f3ead2')); bar.position.z = .05; g.add(bar); const bar2 = bar.clone(); bar2.rotation.z = Math.PI / 2; bar2.scale.y = 1.24; g.add(bar2); g.position.set(x, 1.55, z); g.rotation.y = ry; scene.add(g); };
+  win(-W / 2 + .12, -D / 4, Math.PI / 2); win(W / 2 - .12, D / 5, -Math.PI / 2); win(W / 4, -D / 2 + .12, 0); if (lvl) win(-W / 4 - .6, D / 2 - .12, Math.PI);
+  // kitchen (back-left)
+  const kx = -W / 2 + .4;
+  box(.7, .9, Math.min(3, D - 2), '#c9b28a', kx + .05, 0, -D / 2 + Math.min(3, D - 2) / 2 + .1, true); box(.74, .05, Math.min(3, D - 2), '#efe8d8', kx + .05, .9, -D / 2 + Math.min(3, D - 2) / 2 + .1);
+  box(.8, 1.9, .7, '#eef3f5', kx + .9, 0, -D / 2 + .45, true); box(.04, .5, .04, '#999', kx + 1.25, 1.1, -D / 2 + .82);
+  box(.7, .9, .7, '#3d3d3d', kx + 1.8, 0, -D / 2 + .45, true); for (const dx of [-.15, .15]) cyl(.1, .02, '#c0392b', kx + 1.8 + dx, .91, -D / 2 + .35);
+  spot(kx + 1.2, -D / 2 + 1.2, .9, '🥪 Grab a snack', () => { toast(pickOne(['Yum! A peanut butter sandwich 🥪', 'Fresh milk from your own cows 🥛', 'Mmm, leftover pie 🥧', 'An apple a day 🍎']), 'snack', 'good'); });
+  // table + chairs
+  const tx = -W / 2 + Math.min(3.4, W * .32), tz = lvl ? .4 : .8;
+  box(1.4, .08, .9, '#8a5a3a', tx, .74, tz, false); for (const [lx, lz] of [[-.6, -.35], [.6, -.35], [-.6, .35], [.6, .35]]) box(.07, .74, .07, '#6b4a2a', tx + lx, 0, tz + lz); colliders.push([tx - .75, tx + .75, tz - .5, tz + .5]);
+  for (const [cx, cz] of [[-.4, -.75], [.4, -.75], [-.4, .75], [.4, .75]]) { box(.42, .45, .42, '#a0703f', tx + cx, 0, tz + cz); box(.42, .5, .06, '#a0703f', tx + cx, .45, tz + cz + (cz < 0 ? -.18 : .18)); }
+  box(.3, .2, .3, '#f4e4c1', tx, .82, tz); cyl(.12, .1, '#c0392b', tx + .3, .82, tz);
+  // fireplace / wood stove (right wall) + couch + rug
+  const fx = W / 2 - .45, fz = -D / 2 + Math.max(1.6, D * .3);
+  if (lvl) { box(.5, 1.3, 1.6, '#9a8a7a', fx, 0, fz, true); box(.3, .7, .9, '#1c1410', fx - .12, 0, fz); box(.6, .1, 1.8, '#6b4a2a', fx, 1.3, fz); box(.4, 1.5, .8, '#8a7a6a', fx + .05, 1.4, fz); }
+  else { cyl(.35, .9, '#2a2a2a', fx - .2, 0, fz, true); cyl(.07, 1.9, '#2a2a2a', fx - .2, .9, fz); }
+  const flames = []; for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.1 + k * .02, .35, 8), new THREE.MeshBasicMaterial({ color: ['#ffb030', '#ff7a1a', '#ffd34d'][k] })); f.position.set(fx - (lvl ? .15 : .2), lvl ? .2 : .5, fz - .15 + k * .15); scene.add(f); flames.push(f); }
+  fireLight.position.set(fx - .8, 1, fz);
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.3, 28), M('#a33b3b')); rug.rotation.x = -Math.PI / 2; rug.position.set(fx - 1.9, .01, fz); rug.scale.x = 1.3; scene.add(rug);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.15, 28), M('#e8c95a')); ring.rotation.x = -Math.PI / 2; ring.position.set(fx - 1.9, .015, fz); ring.scale.x = 1.3; scene.add(ring);
+  box(.8, .45, 2, '#3f6e8c', fx - 3.1, 0, fz, true); box(.25, .5, 2, '#3f6e8c', fx - 3.45, .45, fz); for (const dz of [-.95, .95]) box(.8, .25, .15, '#3f6e8c', fx - 3.1, .45, fz + dz);
+  spot(fx - 2, fz, 1.1, '🔥 Warm up by the fire', () => toast(pickOne(['Ahh, toasty! 🔥', 'The fire crackles and pops.', 'Perfect spot for a story.']), 'fire'));
+  // the bed (back-right) + kids' beds
+  const bx = W / 2 - 1.2, bz = -D / 2 + 1.1;
+  if (lvl === 0) { /* little cabin: bed in the back corner on the right */ }
+  box(1.5, .45, 2, '#6b4a2a', bx, 0, bz + .2, true); box(1.4, .15, 1.9, '#f3ead2', bx, .45, bz + .25); box(1.42, .12, 1.3, fam.spouse ? '#c0392b' : '#2f5d9a', bx, .58, bz + .55); for (const dx of [-.35, .35]) box(.5, .12, .3, '#ffffff', bx + (fam.spouse ? dx : 0), .58, bz - .5); box(1.5, .9, .1, '#6b4a2a', bx, .45, bz - .8);
+  spot(bx - 1, bz + .6, 1.1, '🛏️ Sleep', () => { const h = (gameTime % 1440) / 60; if (h >= 17 || h < 6) { const day = today(); gameTime = (h < 6 ? day : day + 1) * 1440 + 360; flashNight(); toast(fam.spouse ? `Good morning! ☀ ${npcName(fam.spouse).split(' ')[0]} made coffee.` : 'Good morning! ☀', null, 'good'); saveGame(); } else toast('Not sleepy yet — come back to bed after 5 PM', 'slp'); });
+  if (lvl) fam.kids.slice(0, 4).forEach((k, i) => { const x = -W / 2 + 1 + i * 1.3, z = D / 2 - 1.3; if (x > tx - 1 && x < tx + 1) return; box(.8, .35, 1.4, '#a0703f', x, 0, z, true); box(.76, .14, 1.36, KID_SHIRTS[i % KID_SHIRTS.length], x, .35, z); box(.4, .1, .22, '#fff', x, .49, z + .5); spot(x, z - 1, .7, `🧸 ${k.name}'s bed`, () => toast(`${k.name} made the bed… sort of 😄`, 'kb')); });
+  // family desk (left wall, near the door) + the album frame on the back wall
+  const dx = -W / 2 + .45, dz = D / 2 - 1.6;
+  box(.7, .75, 1.3, '#8a5a3a', dx, 0, dz, true); box(.05, .35, .5, '#f3ead2', dx + .1, .75, dz - .2); box(.3, .02, .4, '#e74c3c', dx + .05, .76, dz + .3);
+  spot(dx + 1, dz, 1, '📋 Family & house', () => openHome());
+  const frame = box(1.1, .8, .06, '#6b4a2a', 0, 1.3, -D / 2 + .13); const pic = new THREE.Mesh(new THREE.PlaneGeometry(.94, .64), new THREE.MeshBasicMaterial({ color: '#d9c7a0' })); pic.position.set(0, 1.7, -D / 2 + .17); scene.add(pic);
+  const pc = document.createElement('canvas'); pc.width = 128; pc.height = 88; const pg = pc.getContext('2d'); pg.fillStyle = '#9fd3f5'; pg.fillRect(0, 0, 128, 50); pg.fillStyle = '#5aa04a'; pg.fillRect(0, 50, 128, 38); pg.fillStyle = '#b5502f'; pg.fillRect(40, 28, 46, 30); pg.font = '22px system-ui'; pg.textAlign = 'center'; pg.fillText('👨‍👩‍👧', 64, 80); const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pic.material.map = pt; pic.material.color.set('#ffffff');
+  spot(0, -D / 2 + 1.1, 1, '📖 Family album', () => openAlbum(closeModal));
+  // the front door
+  spot(0, D / 2 - .7, .9, '🚪 Go outside', () => exitHouse());
+  // family: spouse in the kitchen, the dog by the fire
+  const extras = [];
+  if (fam.spouse) { const d = NPC_DEFS.find(q => q.id === fam.spouse); if (d) { const p = mkPerson(d, 1); p.position.set(kx + 1.4, 0, -D / 2 + 1.5); p.rotation.y = .4; scene.add(p); extras.push(p); colliders.push([p.position.x - .3, p.position.x + .3, p.position.z - .3, p.position.z + .3]);
+    spot(p.position.x + .2, p.position.z + .6, .9, `💬 Talk to ${firstName(fam.spouse)}`, () => toast(`${firstName(fam.spouse)}: "${pickOne(['Welcome home, love! Dinner\'s almost ready.', 'The kids drew you something — it\'s on the fridge.', 'Farm stand did great today!', 'Wipe your boots, farmer! 😄'])}"`, 'sp', 'good')); } }
+  if (fam.dog) { const dg = new THREE.Group(), C = M('#8a5a3a'); const b = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .22), C); b.position.y = .3; dg.add(b); const h = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .2), C); h.position.set(.3, .45, 0); dg.add(h); for (const [lx, lz] of [[-.18, -.08], [-.18, .08], [.18, -.08], [.18, .08]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.06, .2, .06), C); l.position.set(lx, .1, lz); dg.add(l); } const tail = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .04), C); tail.position.set(-.32, .4, 0); dg.add(tail); dg.userData.tail = tail;
+    const bedR = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .1, 20), M('#c0392b')); bedR.position.set(fx - 1.3, .05, fz + 1.4); scene.add(bedR); dg.position.set(fx - 1.3, .08, fz + 1.4); scene.add(dg); extras.push(dg);
+    spot(fx - 1.3, fz + 2.1, .8, `🐕 Pet ${fam.dog.name}`, () => { toast(`${fam.dog.name} wags happily! 🐾`, 'dog', 'good'); sticker('pet_dog'); dg.userData.wag = 2; }); }
+  // you
+  const me = mkPerson(playerLook(), 1); me.position.set(0, 0, D / 2 - 1.1); me.rotation.y = Math.PI; scene.add(me);
+  const I = { root, renderer, scene, cam, me, W, D, colliders, spots, flames, fireLight, extras, fadeWalls, yaw: 0, pitch: .42, vel: 0, t: 0, raf: 0, near: null, touch: { move: null, look: null }, last: performance.now() };
+  // input: drag to look, touch joystick on the left
+  const ptr = new Map();
+  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, left: isTouch && e.clientX < innerWidth / 2 }); });
+  cvs.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (p.left) I.touch.move = [clamp((e.clientX - p.sx) / 50, -1, 1), clamp((e.clientY - p.sy) / 50, -1, 1)];
+    else { I.yaw -= dx * .008; I.pitch = clamp(I.pitch + dy * .004, .15, .9); } });
+  const up = e => { const p = ptr.get(e.pointerId); if (p && p.left) I.touch.move = null; ptr.delete(e.pointerId); };
+  cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  root.querySelector('[data-i="out"]').onclick = () => exitHouse();
+  useBtn.onclick = () => I.use();
+  I.use = () => { if (I.near && !modalOpen) { audio(); blip(700, .05, .03); I.near.act(); } };
+  I.useBtn = useBtn;
+  const resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 70 : 58; cam.updateProjectionMatrix(); };
+  resize(); I.resize = resize; addEventListener('resize', resize);
+  const loop = now => { if (inside !== I) { removeEventListener('resize', resize); return; } const dt = Math.min(.05, (now - I.last) / 1000); I.last = now; step3D(I, dt); I.raf = requestAnimationFrame(loop); };
+  I.raf = requestAnimationFrame(loop); step3D(I, 0);
+  return I;
+}
+function flashNight() { const f = document.createElement('div'); f.className = 'flash'; f.style.background = '#000'; document.body.appendChild(f); setTimeout(() => f.remove(), 600); }
+function step3D(I, dt) {
+  I.t += dt;
+  if (!modalOpen) {
+    let mx = 0, mz = 0;
+    if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA) mx -= 1; if (keys.KeyD) mx += 1;
+    if (keys.ArrowLeft) I.yaw += 2.2 * dt; if (keys.ArrowRight) I.yaw -= 2.2 * dt;
+    if (I.touch.move) { mx += I.touch.move[0]; mz += I.touch.move[1]; }
+    const len = Math.hypot(mx, mz);
+    if (len > .1) {
+      const n = Math.min(1, len), a = Math.atan2(mx, mz) + I.yaw, sp = 2.6 * n * dt;
+      let nx = I.me.position.x + Math.sin(a) * sp, nz = I.me.position.z + Math.cos(a) * sp; const r = .28;
+      nx = clamp(nx, -I.W / 2 + .15 + r, I.W / 2 - .15 - r); nz = clamp(nz, -I.D / 2 + .15 + r, I.D / 2 - .15 - r);
+      for (const [x0, x1, z0, z1] of I.colliders) { if (nx > x0 - r && nx < x1 + r && nz > z0 - r && nz < z1 + r) { const ox = I.me.position.x, oz = I.me.position.z; if (!(ox > x0 - r && ox < x1 + r)) nx = ox; else if (!(oz > z0 - r && oz < z1 + r)) nz = oz; else { nx = ox; nz = oz; } } }
+      I.me.position.x = nx; I.me.position.z = nz;
+      const want = a; let d = want - I.me.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); I.me.rotation.y += d * Math.min(1, dt * 12);
+      I.vel = n;
+    } else I.vel = Math.max(0, I.vel - dt * 6);
+  }
+  const sw = Math.sin(I.t * 9) * .6 * I.vel; const { legs, arms } = I.me.userData; legs[0].rotation.x = sw; legs[1].rotation.x = -sw; arms[0].rotation.x = -sw; arms[1].rotation.x = sw;
+  for (const e of I.extras) if (e.userData.tail) { const w = e.userData.wag = Math.max(0, (e.userData.wag || 0) - dt); e.userData.tail.rotation.y = Math.sin(I.t * (w ? 25 : 4)) * (w ? .8 : .3); } else if (e.userData.arms) { e.rotation.y += Math.sin(I.t * .7) * .002; }
+  I.flames.forEach((f, k) => { f.scale.y = .8 + .35 * Math.sin(I.t * 11 + k * 2); });
+  I.fireLight.intensity = (darkness() > .5 ? 2.2 : 1.1) * (.85 + .15 * Math.sin(I.t * 13));
+  // camera: behind and above, kept inside the room
+  const p = I.me.position, tall = innerHeight > innerWidth, dist = tall ? 4.6 : 3.4, cx = p.x + Math.sin(I.yaw) * dist * Math.cos(I.pitch), cz = p.z + Math.cos(I.yaw) * dist * Math.cos(I.pitch), cy = 1.2 + Math.sin(I.pitch) * dist + .4;
+  I.cam.position.set(clamp(cx, -I.W / 2 - 2, I.W / 2 + 2), cy, clamp(cz, -I.D / 2 - 2, I.D / 2 + 2)); I.cam.lookAt(p.x, 1, p.z);
+  // walls between the camera and you turn see-through (dollhouse view)
+  for (const w of I.fadeWalls) { const wp = w.position, c = I.cam.position, front = Math.abs(wp.z) >= I.D / 2 - .01;
+    const behind = front ? (wp.z < 0 ? c.z < wp.z + .3 : c.z > wp.z - .3) : (wp.x < 0 ? c.x < wp.x + .3 : c.x > wp.x - .3);
+    const o = behind ? .15 : 1; w.material.opacity += (o - w.material.opacity) * Math.min(1, dt * 8 || 1); w.material.depthWrite = w.material.opacity > .9; }
+  // what can you use?
+  let near = null, best = 9; for (const s of I.spots) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < best) { best = d; near = s; } }
+  if (near !== I.near) { I.near = near; I.useBtn.style.display = near ? '' : 'none'; if (near) I.useBtn.innerHTML = `${isTouch ? '' : '<kbd>E</kbd> '}${near.label}`; }
+  I.renderer.render(I.scene, I.cam);
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (bmode && !modalOpen) buildLoop(dt);
-  if (!modalOpen && !bigMap && !decor && !bmode) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
-  render(now);
-  endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
+  if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
+  if (!inside) render(now);
+  endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
