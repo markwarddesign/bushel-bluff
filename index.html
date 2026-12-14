@@ -428,10 +428,10 @@ FIELDS.forEach((f, i) => {
 const HOUSE_ROOFS = ['#8e5a3a', '#4f6d7a', '#a3442f', '#6b8e23', '#7d5ba6', '#c27c2c'];
 const BUILDINGS = [
   { x: 4,   y: 19, w: 5,  h: 4,  name: '',                  roof: '#a3442f' },   // your house — labelled live by drawHomestead
-  { x: 24,  y: 24, w: 5,  h: 4,  name: 'Farm Shop',         roof: '#2f6fa3' },
+  { x: 24,  y: 24, w: 5,  h: 4,  name: 'Farm Office',       roof: '#2f6fa3' },
   { x: 83,  y: 18, w: 6,  h: 8,  name: 'Grain Elevator',    roof: '#9aa3ab', silo: true },
   { x: 166, y: 83, w: 8,  h: 9,  name: 'Valley Grain Mill', roof: '#a89a86', silo: true },
-  { x: 65,  y: 19, w: 6,  h: 4,  name: 'County Fair',       roof: '#c0392b', tent: true },   // out on the fairgrounds, away from the Farm Shop
+  { x: 65,  y: 19, w: 6,  h: 4,  name: 'County Fair',       roof: '#c0392b', tent: true },   // out on the fairgrounds, away from your farm
   // town
   { x: 206, y: 50, w: 10, h: 8,  name: 'First Valley Bank', roof: '#6d5a4b' },
   { x: 222, y: 52, w: 10, h: 7,  name: "Dot's Diner",       roof: '#d35454' },
@@ -462,7 +462,7 @@ const BUYERS = [
   { name: 'Rail Grain Terminal', mult: [1.15, 1.15, 1.15], semiOnly: true },
 ];
 const ZONES = [
-  { id: 'shop',  x0: 23,  y0: 28, x1: 29,  y1: 29, label: 'Shop · gear, vehicles, boats, crew, bins', foot: true },
+  { id: 'shop',  x0: 23,  y0: 28, x1: 29,  y1: 29, label: 'Farm Office · crew, land, bins, phone orders', foot: true },
   { id: 'sell',  x0: 78,  y0: 26, x1: 89,  y1: 33, label: 'Sell Grain (Elevator)', buyer: 0 },
   { id: 'sell',  x0: 163, y0: 93, x1: 177, y1: 97, label: 'Sell Grain (Mill)', buyer: 1 },
   { id: 'sell',  x0: 283, y0: 22, x1: 298, y1: 29, label: 'Rail Terminal · semis only +15%', buyer: 2 },
@@ -515,12 +515,16 @@ for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 +
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
 { const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
 const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles: the fairgrounds (fair tent, pull, clay, bales, maze)
-{   // the County Fair lives on the fairgrounds with the bales and maze, not beside the Farm Shop (world tiles)
+{   // the County Fair lives on the fairgrounds with the bales and maze, not beside your farm (world tiles)
   Object.assign(BUILDINGS.find(b => b.name === 'County Fair'), { x: 85, y: 49 });
   Object.assign(ZONES.find(z => z.id === 'fair'), { x0: 84, y0: 53, x1: 91, y1: 55 });
   Object.assign(ZONES.find(z => z.id === 'clay'), { x0: 76, y0: 52, x1: 80, y1: 55 });
   const p = PLACES.find(q => q[0] === 'County Fair'); p[1] = 88; p[2] = 51;
 }
+const DEALER_LOT = [409, 128, 444, 155], DEALER_SPOTS = [412, 418, 424, 430, 436, 442].flatMap(x => [[x, 141], [x, 149]]);   // Valley Farm Equipment, in town next to Gus's (world tiles)
+BUILDINGS.push({ x: 420, y: 130, w: 14, h: 6, name: 'Valley Farm Equipment', roof: '#2e8b57', town: false });
+ZONES.push({ id: 'dealer', x0: 420, y0: 136, x1: 433, y1: 137, label: 'Valley Farm Equipment · tractors, tools, boats, repairs', foot: true });
+PLACES.push(['Valley Farm Equipment', 427, 133]);
 ZONES.push({ id: 'maze', x0: 79, y0: 48, x1: 83, y1: 49, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70, y0: 52, x1: 74, y1: 55, label: 'Hay Bale Stack-Off', foot: true });
 { const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
 const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
@@ -610,6 +614,7 @@ function buildMap() {
   fR(34, 11, 35, 14, T.BRIDGE);
   fR(40, 12, 42, 17, T.RAMP);
   fillT(FAIR_LOT[0], FAIR_LOT[1], FAIR_LOT[2], FAIR_LOT[3], T.DIRT);
+  fillT(DEALER_LOT[0], DEALER_LOT[1], DEALER_LOT[2], DEALER_LOT[3], T.YARD);
   fillT(MAZE_PATCH[0], MAZE_PATCH[1], MAZE_PATCH[2], MAZE_PATCH[3], T.BUILD);
   // fields
   FIELDS.forEach((f, id) => {
@@ -1832,7 +1837,7 @@ function applyOp(op, tx, ty, im, v, quiet) {
       if (!c || c.op !== op) { if (!quiet) toast(`That's ${npcName(F.owner)}'s field — look for work contracts at the Town Hall`, 'own', 'bad'); return false; }
       free = true; if (c.crop >= 0) crop = c.crop;
     }
-  } else if (!F.owned) { if (!quiet) toast(`You don't own ${F.name} — buy it at the Farm Shop`, 'own', 'bad'); return false; }
+  } else if (!F.owned) { if (!quiet) toast(`You don't own ${F.name} — buy it at your Farm Office`, 'own', 'bad'); return false; }
   const s = fState[i];
   switch (op) {
     case 'cultivate': if (s === 0 || s === 4) { fState[i] = 1; return true; } break;
@@ -2113,7 +2118,7 @@ function openBins() {
   openModal(`<h1>Grain Bins</h1><p>${bins} bin${bins > 1 ? 's' : ''} · ${fmtL(binTotal())} stored of ${fmtL(cap)}. Store grain now, haul it when prices are good.</p>
     <table>${rows}</table>
     <div class="row-btns">${src && src.fill > 0 ? `<button data-act="in" ${free <= 0 ? 'disabled' : ''}>Unload ${fmtL(Math.min(src.fill, free))} ${CROPS[src.crop].name} into bins</button>` : ''}<button class="sec" data-act="close">Close</button></div>
-    <p class="muted">Buy more bins at the Farm Shop (up to ${BIN_SITES.length}).</p>`, {
+    <p class="muted">Buy more bins at your Farm Office (up to ${BIN_SITES.length}).</p>`, {
     in: () => { closeModal(); xfer = { dir: 'in', src }; toast('Auger running — stay put', 'aug'); },
     out: c => { closeModal(); xfer = { dir: 'out', src: recv, crop: +c }; toast('Auger running — stay put', 'aug'); },
     close: closeModal,
@@ -2345,7 +2350,8 @@ function interact() {
   toast('Nothing to interact with here', 'none');
 }
 function doZone(z) {
-  if (z.id === 'shop') openShop();
+  if (z.id === 'shop') openShop('office');
+  else if (z.id === 'dealer') openShop('dealer');
   else if (z.id === 'sell') openSell(z.buyer);
   else if (z.id === 'fish') startFishingOnFoot();
   else if (z.id === 'fair') inSeason('pull') && openFair();
@@ -2403,32 +2409,45 @@ function freeSpot(list) {
 }
 function row(name, desc, price, btn) { return `<tr><td><b>${name}</b>${desc ? `<br><span class="muted">${desc}</span>` : ''}</td><td class="r">${price}</td><td class="r">${btn || ''}</td></tr>`; }
 function buyBtn(act, arg, price, label) { return `<button data-act="${act}" data-arg="${arg}" ${money < price ? 'disabled' : ''}>${label || 'Buy'}</button>`; }
-function openShop() {
-  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
-  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(d.price), buyBtn('veh', t, d.price)); }).join('');
-  const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(d.price), buyBtn('boat', t, d.price)); }).join('');
-  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(d.price), buyBtn('buy', t, d.price)); }).join('');
+let shopMode = 'dealer';
+const PHONE_FEE = 1.1;   // ordering from the Farm Office costs 10% more but arrives in your machine shed
+function shopDrop() {   // where a purchase shows up: the dealer lot in town, or a free bay in your shed
+  return shopMode === 'dealer' ? freeSpot(DEALER_SPOTS) : freeSpot(shedRects().flatMap(shedBays).concat(LOT_SPOTS));
+}
+const dropWhere = p => shopMode === 'dealer' ? 'on the Valley Farm Equipment lot — go pick it up!' : shedRects().some(s => inShed(s, p.x, p.y, 1)) ? 'in your machine shed' : 'by your Farm Office (your shed is full)';
+function openShop(mode) {
+  if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
+  const where = dealer ? 'on the lot out front' : 'in your machine shed';
+  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price))); }).join('');
+  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price))); }).join('');
+  const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(pr(d.price)), buyBtn('boat', t, pr(d.price))); }).join('');
+  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(pr(d.price)), buyBtn('buy', t, pr(d.price))); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
-  const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); return row(v.name, v.wrecked ? '<span class="down">Wrecked — needs a tow</span>' : `${Math.round(v.damage)}% damaged`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : '<tr><td class="muted">Everything is running fine.</td></tr>';
+  const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); return row(v.name, v.wrecked ? '<span class="down">Wrecked — needs a tow</span>' : `${Math.round(v.damage)}% damaged`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
-  openModal(`<h1>Farm Shop</h1><p>Cash: <b>${fmt(money)}</b>. Purchases are delivered to the dealer lot east of the shop. Semi trucks are sold at Gus's in town.</p>
-    <div class="row-btns"><button class="sec" data-act="paint">🎨 Paint shop — colours, flames, lights &amp; names for your machines</button></div>
-    <h2>Grain storage</h2><table>${row('Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the shop · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
-    <h2>Tractors & combines</h2><table>${fm}</table>
+  const catalogue = `<h2>Tractors & combines</h2><table>${fm}</table>
     <h2>4-wheelers & side-by-sides</h2><table>${vh}</table>
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
-    <h2>Equipment</h2><table>${eq}</table>
+    <h2>Equipment</h2><table>${eq}</table>`;
+  const office = `<h2>Grain storage</h2><table>${row('Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
     <h2>Farm crew</h2><p class="muted">In a tractor or combine with a working implement on your field, press <kbd>J</kbd> to hand it to a worker. Full-time crew work for their salary; when they're all busy you get a day laborer at ${fmt(DAY_RATE)}/hour.</p>
     <table>${row(`Full-time crew member`, `${crew} on staff · ${fmt(CREW_SALARY)}/day each, paid every morning`, `${fmt(CREW_HIRE)} signing`, buyBtn('hire', 0, CREW_HIRE, 'Hire') + (crew > 0 ? ' <button class="sec" data-act="fire">Let one go</button>' : ''))}</table>
-    <h2>Repairs</h2><table>${rep}</table>
-    <h2>Farmland</h2><table>${fl}</table>
+    <h2>Farmland</h2><table>${fl}</table>`;
+  openModal(dealer
+    ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Semi trucks are next door at Gus's.</p>
+    <div class="row-btns"><button class="sec" data-act="paint">🎨 Paint shop — colours, flames, lights &amp; names for your machines</button></div>
+    ${catalogue}<h2>Repairs</h2><table>${rep}</table>
+    <div class="row-btns"><button data-act="close">Close</button></div>`
+    : `<h1>📋 Farm Office</h1><p>Cash: <b>${fmt(money)}</b>. Run your farm from here: crew, land and grain bins. You can also phone in an order — it's 10% more than at Valley Farm Equipment in town, but they deliver it ${where}.</p>
+    ${office}<h2>Repairs</h2><p class="muted">Phone the mechanic — they come out to you.</p><table>${rep}</table>
+    <h2>📞 Phone order — delivered to your shed (+10%)</h2>${catalogue}
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
     bin: () => { if (money < BIN_PRICE || bins >= BIN_SITES.length) return; money -= BIN_PRICE; const [x, y] = BIN_SITES[bins]; bins++; fillT(x, y, x + 2, y + 2, T.BUILD); invalidateTerrain(x, y); toast('New grain bin built by the road!', null, 'good'); saveGame(); openShop(); },
-    veh: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); const nv = makeVehicle(t, p.x, p.y, 0); vehicles.push(nv);
+    veh: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const nv = makeVehicle(t, p.x, p.y, -Math.PI / 2); vehicles.push(nv);
       if (d.hdr) { const h = makeImpl(d.hdr, 0, 0, 0); h.attached = nv; nv.front = h; placeAttached(h); impls.push(h); }
-      toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
-    boat: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); const tr = makeImpl('boatTrailer', p.x, p.y, 0); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`${d.name} on its trailer at the dealer lot`, null, 'good'); saveGame(); openShop(); },
-    buy: t => { const d = IMPL_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); impls.push(makeImpl(t, p.x, p.y, 0)); toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
+      toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
+    boat: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const tr = makeImpl('boatTrailer', p.x, p.y, -Math.PI / 2); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`${d.name} on its trailer ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
+    buy: t => { const d = IMPL_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); impls.push(makeImpl(t, p.x, p.y, -Math.PI / 2)); toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
     paint: () => openPaint(),
     hire: () => { if (money < CREW_HIRE) return; money -= CREW_HIRE; crew++; toast(`Welcome aboard! ${crew} full-time crew`, null, 'good'); saveGame(); openShop(); },
@@ -2917,7 +2936,7 @@ const TUT = [
   { t: 'Swap to the seeder', d: k => `Nice! Now ${k.folds} to fold up, drive back to the yard, ${k.hitch} to unhitch, then back up to the <b>seeder</b> and ${k.hitch} again.`, at: () => myI('seeder'), done: () => myI('seeder').attached === myV('tractor') },
   { t: 'Plant wheat', d: k => `Back in Field 1, unfold and drive over the brown soil to plant it. (The ${k.seed} switches between wheat, corn and canola.)`, at: () => { const F = FIELDS[0]; return { x: (F.x0 + F.x1 + 1) / 2 * TS, y: (F.y0 + (F.y1 - F.y0) * .72) * TS }; }, goal: 60, count: () => fieldCount(0, 2) },
   { t: 'Harvest the gold wheat', d: k => `The top half of Field 1 is already ripe. Get out (${k.use}), climb into the <b>combine</b> and drive over the gold wheat to harvest it.`, at: () => myV('combine'), goal: 1500, count: () => stats.harvested },
-  { t: 'You’re a farmer! 🎉', d: () => 'Store grain in your bins, or drive to the Elevator and sell it. Talk to everyone in town for jobs, buy bigger machines at the Farm Shop, and visit the County Fair. The ☰ menu has everything else.', final: true },
+  { t: 'You’re a farmer! 🎉', d: () => 'Store grain in your bins, or drive to the Elevator and sell it. Talk to everyone in town for jobs, buy bigger machines at Valley Farm Equipment in town, and visit the County Fair. The ☰ menu has everything else.', final: true },
 ];
 function startTutorial() {
   if (!myV('tractor') || !myI('cultivator') || !myI('seeder') || !myV('combine')) { toast('The lesson needs the starter tractor, combine, cultivator and seeder', null, 'bad'); return; }
@@ -3875,7 +3894,7 @@ function updateTouchUI() {
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
   else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
-  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', coop: 'Go in', barn: 'Go in', bloom: 'Go in', bdoor: 'Go in', trucks: 'Trucks', townhall: 'Go in', diner: 'Go in', bins: 'Bins' }[z.id] || 'Use';
+  else if (z) use = { shop: 'Office', dealer: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', coop: 'Go in', barn: 'Go in', bloom: 'Go in', bdoor: 'Go in', trucks: 'Trucks', townhall: 'Go in', diner: 'Go in', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
@@ -5235,7 +5254,7 @@ function nextStep() {
   if (favour && favour.state === 'offer') return { t: `${cap1(favWho(favour.npc))} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
   if (own.some(i => per[i].grow > 0))
     return { t: 'Crops are growing — earn some money meanwhile', steps: [`Crops take a few days. Sleep in the Farmhouse after 17:00, or speed up time with ${k(']', 'the ⏩ button')}.`, 'Take a job from the contract board in the Town Hall — neighbours pay well.', `It's ${SEASONS[season].name}: ${fun}.`, 'Save up for another field — look for FOR SALE signs on the map.'] };
-  return { t: 'Buy more land or take a contract', steps: ['Fields with a FOR SALE sign can be bought at the Farm Shop.', 'The contract board in the Town Hall always has work.', `It's ${SEASONS[season].name}: ${fun}.`] };
+  return { t: 'Buy more land or take a contract', steps: ['Fields with a FOR SALE sign can be bought at your Farm Office.', 'The contract board in the Town Hall always has work.', `It's ${SEASONS[season].name}: ${fun}.`] };
 }
 function nextHTML() { const n = nextTip || nextStep(); return `<div class="next-box"><b>💡 Next: ${n.t}</b><ol>${n.steps.map(x => `<li>${x}</li>`).join('')}</ol></div>`; }
 function openNext() {
@@ -5426,7 +5445,7 @@ let viewL = 0, viewT = 0, bmView = null;
 const bmWorld = (cx, cy) => { const b = bmView; if (!b) return null; const tx = (cx - b.x) / b.s, ty = (cy - b.y) / b.s; return tx < 0 || ty < 0 || tx >= MW || ty >= MH ? null : [tx * TS, ty * TS]; };
 const tipEl = document.getElementById('tip');
 const BUILD_INFO = {
-  'Machine Shed': 'Where your tractors and tools park.', 'Farm Shop': 'Buy tractors, tools, boats, grain bins — and hire workers.',
+  'Machine Shed': 'Where your tractors and tools park.', 'Farm Office': 'Your office: hire crew, buy land and grain bins, phone in orders.', 'Valley Farm Equipment': 'The machinery dealer in town: tractors, tools, boats, repairs and paint.',
   'Grain Elevator': 'Sell your grain here: drive a full combine or trailer into the yellow area.', 'Valley Grain Mill': 'Another place to sell grain — pays extra for wheat.',
   'County Fair': 'Summer fun: tractor pull and clay shooting.', 'First Valley Bank': 'The town bank.', "Dot's Diner": 'Dot cooks here — and buys the fish you catch.',
   'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "Ms. Okafor's school. The kids play in the yard.",
@@ -5471,7 +5490,7 @@ function whatIsAt(wx, wy) {
     return [`🏠 ${b.name || 'A neighbour\'s house'}`, BUILD_INFO[b.name] || (b.name ? '' : 'Someone in Bushel Bluff lives here.')];
   }
   const F = fieldAt(wx, wy);
-  if (F >= 0) { const FF = FIELDS[F]; return [`🌾 ${FF.name}`, `${FF.owner ? npcName(FF.owner) + "'s field" : FF.owned ? 'Your field' : 'For sale — buy it at the Farm Shop'} · ${stateDesc(idx(tx, ty))}`]; }
+  if (F >= 0) { const FF = FIELDS[F]; return [`🌾 ${FF.name}`, `${FF.owner ? npcName(FF.owner) + "'s field" : FF.owned ? 'Your field' : 'For sale — buy it at your Farm Office'} · ${stateDesc(idx(tx, ty))}`]; }
   const t = getT(tx, ty), ti = TILE_INFO[t];
   if (!ti) return null;
   if (t === T.GRASS && season === 3) return ['❄️ Snow', 'Winter! Crops rest until spring.'];
@@ -5676,7 +5695,7 @@ function switchTo(v) {
 }
 function openSwitcher() {
   const mine = vehicles.filter(v => !v.npc);
-  if (mine.length < 2 && driving) { toast("You only have one vehicle — buy more at the Farm Shop", 'sw'); return; }
+  if (mine.length < 2 && driving) { toast("You only have one vehicle — buy more at Valley Farm Equipment in town", 'sw'); return; }
   const rows = mine.map((v, k) => {
     const im = attachedOf(v), mins = hopCost(v);
     const bits = [whereIs(v), im ? `with ${im.def.name}` : '', v.cap ? `tank ${fmtL(v.fill || 0)}` : '', im && im.def.grain ? `${fmtL(im.fill || 0)} in trailer` : '',
@@ -5815,7 +5834,7 @@ function machineFor(op) {
   for (const i of tools) { const v = vehicles.find(v => v.cat === 'tractor' && free(v) && canTow(v, i)); if (v) return { v, im: i, hook: true }; }
   return null;
 }
-const needTool = op => ({ harvest: 'a free combine + header', cultivate: 'a free tractor + cultivator', seed: 'a free tractor + seed drill', fertilize: 'a free tractor + sprayer (Farm Shop)' }[op]);
+const needTool = op => ({ harvest: 'a free combine + header', cultivate: 'a free tractor + cultivator', seed: 'a free tractor + seed drill', fertilize: 'a free tractor + sprayer (Valley Farm Equipment)' }[op]);
 function assignJob(h, job, crop) {
   if (h.crew && crewBusy() >= crewTotal()) { toast('All your helpers are busy', 'help', 'bad'); return false; }
   if (!h.crew && money < 50) { toast("You can't afford a day laborer", 'help', 'bad'); return false; }
@@ -5865,7 +5884,7 @@ function openHelpers() {
     return `<div class="prow"><span class="pe">${h.icon}</span><div><b>${h.name}</b><div class="muted">${st}${lab ? ` · ${lab} working now` : ''}</div></div>${v ? `<button class="sec" data-act="stop" data-arg="${k}">Call back</button>` : `<button data-act="job" data-arg="${k}">Give a job</button>`}</div>`;
   }).join('');
   const none = !fam.spouse && !crew && !fam.kids.length;
-  openModal(`<h1>👷 Helpers</h1><p class="muted">Pick someone and give them a job — they take a free machine to the field and do it while you do something else.${none ? ' <b>Hire crew at the Farm Shop</b>, or use a day laborer.' : ''}</p>${rows}
+  openModal(`<h1>👷 Helpers</h1><p class="muted">Pick someone and give them a job — they take a free machine to the field and do it while you do something else.${none ? ' <b>Hire crew at your Farm Office</b>, or use a day laborer.' : ''}</p>${rows}
     <div class="row-btns"><button class="sec" data-act="close">Close</button></div>`, {
     job: k => openJobPicker(H[+k]),
     chore: k => openChorePicker(H[+k]),
@@ -5919,7 +5938,7 @@ const EVENTS = [
       for (let k = 0; k < 40 && (!favour || favour.kind !== 'calf' || favour.state !== 'offer'); k++) { favour = null; genFavour(); }
       return favour && favour.kind === 'calf' ? `🐄 Uh-oh — ${favour.name} the calf got loose at ${favWho(favour.npc)}'s farm! Look for the pink ❗` : '🐄 A neighbour needs a hand today — look for the pink ❗'; } },
   { id: 'coin', w: 2, small: true, boost: () => money < 3000 ? 3 : 1, start: () => { const v = 10 * Math.round(rnd(10, 45)); money += v; stats.earned += v; return `🪙 Lucky! You found an old silver coin in the yard — worth ${fmt(v)}.`; } },
-  { id: 'flat', w: 1, small: true, day0: false, when: () => !kidMode && ownedVeh().length > 0, boost: () => money < 3000 ? 0 : 1, start: () => { const v = pickOne(ownedVeh()); v.damage = Math.min(60, v.damage + 15); return `🛞 Flat tire! Your ${v.name} picked up a nail (+15% damage). The Farm Shop can fix it.`; } },
+  { id: 'flat', w: 1, small: true, day0: false, when: () => !kidMode && ownedVeh().length > 0, boost: () => money < 3000 ? 0 : 1, start: () => { const v = pickOne(ownedVeh()); v.damage = Math.min(60, v.damage + 15); return `🛞 Flat tire! Your ${v.name} picked up a nail (+15% damage). Phone the mechanic from your Farm Office, or visit Valley Farm Equipment.`; } },
   { id: 'balloons', w: 2, when: () => season !== 3, sky: 'balloons', start: () => '🎈 Hot-air balloon festival! Look up — balloons are drifting over the valley all day.' },
   { id: 'friend', w: 2, start: () => '🤗 Friendship Day — neighbours like you twice as much when you chat today.' },
   { id: 'market', w: 2, start: () => { prices = prices.map(p => Math.round(p * 1.1)); return "🧺 Farmers' market weekend — every grain price is up 10%."; } },
@@ -6061,8 +6080,12 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 16, items: [
+    ['🚜', 'Valley Farm Equipment opened in town', 'The machinery dealer moved to town, next to Gus’s Trucks. Drive over to buy tractors, tools and boats, get repairs and paint your machines — new machines wait on the lot for you to pick up.'],
+    ['📋', 'Your Farm Office', 'The old shop by your house is now your Farm Office: hire crew, buy land and grain bins — or phone in an order (10% extra) and it’s delivered straight to your machine shed.'],
+  ] },
   { v: 15, items: [
-    ['🎪', 'The County Fair moved to the fairgrounds', 'The fair tent, tractor pull and clay shooting moved east next to the hay bales and corn maze, so the Farm Shop isn’t squeezed beside a carnival anymore.'],
+    ['🎪', 'The County Fair moved to the fairgrounds', 'The fair tent, tractor pull and clay shooting moved east next to the hay bales and corn maze, so your farm isn’t squeezed beside a carnival anymore.'],
     ['🏭', 'Build silos and a farm workshop', 'In Build mode you can now build Big grain silos (+120,000 L) and a big drive-in Farm workshop that fully repairs machines parked inside overnight. Machines parked in any machine shed get small repairs every night too.'],
   ] },
   { v: 14, items: [
