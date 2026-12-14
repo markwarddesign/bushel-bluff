@@ -6735,6 +6735,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 46, items: [
+    ['🏗️', 'Build mode fits your era', 'Each era now builds things from its own time: a blacksmith shop, corn cribs and a steam carousel in the 1880s; a dairy bar, diner and blue Harvestore silos in the 1950s; a vertical farm, drone café and sky wheel in 2084; and cave homes, a fern garden and a dino vet hut in Dinosaur Times. Anything you already built stays put.'],
+  ] },
   { v: 45, items: [
     ['☀️', 'Brighter pioneer days', 'The 1880s farm isn’t gloomy brown anymore — it’s sunny and green with just a warm old-photo touch.'],
   ] },
@@ -8163,8 +8166,34 @@ const BITEMS = {
   wshop:   ['🔧', 'Farm workshop', 25000, 10, 8, 3, null, '#2f78c4', 0, 'Big drive-in shop with 6 bays — machines parked inside are fully repaired overnight'],
   ferris:  ['🎡', 'Ferris wheel', 20000, 3, 3, 5, null, '#9b59b6', 250, 'The fair comes to you: +$250 a day'],
 };
+// each era builds what fits its time — same ids (so saved builds keep working), era names, looks and notes. null = not in this era's catalogue (old builds still stand)
+const BITEMS_ERA = {
+  e1880: { road: ['🛤️', 'Wagon road'], fence: ['🪵', 'Split-rail fence'], patio: ['⬜', 'Flagstone walk'], stand: ['🧺', 'Produce cart', 'Sells eggs & veggies: +$50 a day'],
+    gazebo: ['🎺', 'Bandstand', 'The town band plays on Sundays'], silo: ['🌽', 'Wooden silo', '+1 grain bin (+40,000 L storage)'], bigsilo: ['🌽', 'Corn cribs', '+3 grain bins (+120,000 L storage)'],
+    green: ['🪴', 'Glass hothouse', 'Grows flowers: +$60 a day'], play: ['🪢', 'Rope swing & seesaw', 'The kids love it'], windmill: ['🌬️', 'Water-pumping windmill', 'Pumps water and grinds corn: +$40 a day'],
+    icecream: ['🧊', 'Ice house', 'Sells lake ice packed in sawdust: +$90 a day'], cabin: ['🏠', 'Boarding house', 'Travellers rent rooms: +$100 a day'], cafe: ['🐎', 'Stagecoach inn', '+$130 a day'],
+    clock: ['🕰️', 'Courthouse clock', 'Every town needs one'], chapel: ['⛪', 'Little white church', 'For family weddings'], mshed: ['🛖', 'Wagon shed', 'Shelter for 4 more wagons and teams; small fixes overnight'],
+    wshop: ['⚒️', 'Blacksmith shop', 'The smith fixes everything parked inside overnight'], ferris: ['🎠', 'Steam carousel', 'Painted horses go round and round: +$250 a day'] },
+  e1950: { stand: ['🧺', 'Roadside stand'], silo: ['🛢️', 'Concrete stave silo'], bigsilo: ['🛢️', 'Harvestore silos', 'Blue glass-lined silos: +3 grain bins (+120,000 L storage)'],
+    icecream: ['🍦', 'Dairy bar', 'Soft-serve cones and malts: +$90 a day'], cabin: ['🏨', 'Motor court cabin', 'Road-trippers stay the night: +$100 a day'], cafe: ['🍔', 'Diner', 'Burgers and milkshakes: +$130 a day'],
+    store: ['🏪', 'Five & dime', '+$200 a day'], wshop: ['🔧', 'Service garage', 'Big shop with 6 bays — machines parked inside are fully repaired overnight'] },
+  e2080: { path: ['🟫', 'Smart path'], road: ['🛣️', 'Glow road'], fence: ['🔆', 'Light fence'], patio: ['⬜', 'Solar tiles'], stand: ['🤖', 'Robo farm stand'],
+    gazebo: ['🔮', 'Holo garden dome', 'A pretty spot for picnics'], silo: ['🛢️', 'Smart silo'], bigsilo: ['🏭', 'Mega smart silos'], green: ['🏙️', 'Vertical farm tower', 'Grows greens on 20 floors: +$60 a day'],
+    play: ['🛝', 'Hover playground'], windmill: ['🌀', 'Wind turbine', 'Makes clean power: +$40 a day'], barn: ['🏚️', 'Robo barn', 'Robots milk and feed'], icecream: ['🍦', 'Robo ice cream', '+$90 a day'],
+    cabin: ['🛸', 'Sky pod rental', 'Visitors rent it: +$100 a day'], cafe: ['☕', 'Drone café', 'Drones deliver the cocoa: +$130 a day'], bakery: ['🥐', 'Robo bakery'], store: ['🏪', 'Drone mart'],
+    clock: ['🕰️', 'Holo clock tower'], mshed: ['🛸', 'Hover hangar'], wshop: ['🤖', 'Robot repair bay', 'Repair robots fix every machine parked inside overnight'], ferris: ['🎡', 'Sky wheel', 'Glowing pods spin over the farm: +$250 a day'] },
+  dino: { path: ['🟫', 'Dirt trail'], road: ['🪨', 'Stone road'], tree: ['🌴', 'Fern tree'], fence: ['🪵', 'Log fence'], patio: ['🪨', 'Flat stones'], pond: ['💧', 'Swamp pond'],
+    shed: ['🛖', 'Grass hut'], stand: ['🫐', 'Berry stand', 'Sells berries: +$50 a day'], gazebo: ['🌿', 'Leaf shelter'], silo: ['🏺', 'Clay grain pot', '+1 grain bin (+40,000 L storage)'], bigsilo: ['🏺', 'Big clay pots', '+3 grain bins (+120,000 L storage)'],
+    green: ['🌿', 'Fern garden', 'Grows giant ferns: +$60 a day'], play: ['🦕', 'Dino slide', 'Slide down a long neck!'], windmill: null, barn: ['🦕', 'Dino barn', 'Big enough for a brontosaurus'],
+    icecream: ['🧊', 'Ice cave', 'Cold treats: +$90 a day'], cabin: ['🪨', 'Cave home', 'Visitors rent it: +$100 a day'], cafe: ['🔥', 'Cookout pit', '+$130 a day'], bakery: ['🥚', 'Egg hut', 'Giant (pretend) dino-egg omelettes: +$150 a day'],
+    store: ['🐚', 'Shell trading post', '+$200 a day'], clock: ['☀️', 'Sun stone', 'Tells time by its shadow'], chapel: ['🗿', 'Stone circle', 'For family weddings'],
+    mshed: ['🦕', 'Dino stable', 'Room for 4 more dinosaurs; small scrapes healed overnight'], wshop: ['🩺', 'Dino vet hut', 'Every dinosaur resting inside is fully healed overnight'], ferris: null },
+};
+const SILO_COL = { today: ['#9aa4ac', '#c3cbd1'], e1880: ['#8a5a3a', '#a8774f'], e1950: ['#1f4e8c', '#3a6fb0'], e2080: ['#e9f3ff', '#7fe3ff'], dino: ['#b5653a', '#d4875a'] };
+const BHIDE = new Set();
+for (const [k, o] of Object.entries(BITEMS_ERA[era] || {})) { const I = BITEMS[k]; if (!I) continue; if (o === null) { BHIDE.add(k); continue; } I[0] = o[0]; I[1] = o[1]; if (o[2]) I[9] = o[2]; }
 const BASE_OK = new Set([T.GRASS, T.DIRT, T.YARD, T.TREE]);
-const BIN_ADD = { silo: 1, bigsilo: 3 }, SHED_KINDS = { mshed: { name: 'Machine shed', roof: '#6b5a48', fix: 15 }, wshop: { name: 'Farm workshop', roof: '#2f78c4', fix: 100 } };
+const BIN_ADD = { silo: 1, bigsilo: 3 }, SHED_KINDS = { mshed: { name: BITEMS.mshed[1], roof: era === 'e2080' ? '#cfd8e3' : era === 'dino' ? '#7a6a3a' : '#6b5a48', fix: 15 }, wshop: { name: BITEMS.wshop[1], roof: era === 'e1880' ? '#4a4a4a' : era === 'e2080' ? '#e9f3ff' : era === 'dino' ? '#8a6a3a' : '#2f78c4', fix: 100 } };
 let LAND = null;
 function myLandBoxes() {
   const boxes = [];
@@ -8210,7 +8239,7 @@ function buildBar() {
   let b = document.getElementById('decorbar'); if (!b) { b = document.createElement('div'); b.id = 'decorbar'; b.className = 'panel'; document.body.appendChild(b); }
   const L = farmLevel(), next = FARM_LEVELS[L], inc = buildIncome();
   b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm">🧹 Remove</button><button class="dbtn done" data-d="done">✅ Done</button></div>
-    <div class="ditems">${Object.entries(BITEMS).map(([id, I]) => { const lock = I[5] > L; return `<button class="dbtn ${!bmode.rm && bmode.sel === id ? 'on' : ''} ${lock ? 'lock' : ''}" data-d="${id}" title="${I[1]}${I[9] ? ' — ' + I[9] : ''}"><span>${lock ? '🔒' : I[0]}</span><small>${I[1]}<br>${lock ? 'Level ' + I[5] : fmt(I[2])}</small></button>`; }).join('')}</div>`;
+    <div class="ditems">${Object.entries(BITEMS).filter(([id]) => !BHIDE.has(id)).map(([id, I]) => { const lock = I[5] > L; return `<button class="dbtn ${!bmode.rm && bmode.sel === id ? 'on' : ''} ${lock ? 'lock' : ''}" data-d="${id}" title="${I[1]}${I[9] ? ' — ' + I[9] : ''}"><span>${lock ? '🔒' : I[0]}</span><small>${I[1]}<br>${lock ? 'Level ' + I[5] : fmt(I[2])}</small></button>`; }).join('')}</div>`;
   b.onclick = e => { const t = e.target.closest('[data-d]'); if (!t) return; const d = t.dataset.d; audio();
     if (d === 'done') { closeBuild(); return; }
     if (d === 'rm') bmode.rm = !bmode.rm;
@@ -8255,7 +8284,7 @@ function drawBuildObj(g, o, now, ghost) {
   const I = BITEMS[o.k], P = TS, x = o.x * P, y = o.y * P, w = I[3] * P, h = I[4] * P, t = now / 1000, roof = I[7];
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 4, y + 6, w, h);
   if (o.k === 'windmill') { g.fillStyle = '#d8d2c0'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w * .3, 0, 7); g.fill(); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(t * 1.5); g.fillStyle = '#f5f0e0'; for (let q = 0; q < 4; q++) { g.rotate(Math.PI / 2); g.fillRect(-3, 0, 6, w * .55); } g.restore(); g.fillStyle = '#6b4a2a'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 4, 0, 7); g.fill(); }
-  else if (o.k === 'silo' || o.k === 'bigsilo') { const big = o.k === 'bigsilo', r = big ? w * .22 : w * .45; for (const [ox, oy] of big ? [[.28, .3], [.72, .3], [.5, .72]] : [[.5, .5]]) { const cx = x + w * ox, cy = y + h * oy; g.fillStyle = '#9aa4ac'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.fillStyle = '#c3cbd1'; g.beginPath(); g.arc(cx - r * .15, cy - r * .15, r * .55, 0, 7); g.fill(); g.strokeStyle = '#7d868d'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.fillStyle = '#6b737a'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill(); } if (big) { g.fillStyle = '#7d868d'; g.fillRect(x + w * .47, y + h * .08, 4, h * .6); } }
+  else if (o.k === 'silo' || o.k === 'bigsilo') { const big = o.k === 'bigsilo', r = big ? w * .22 : w * .45; for (const [ox, oy] of big ? [[.28, .3], [.72, .3], [.5, .72]] : [[.5, .5]]) { const cx = x + w * ox, cy = y + h * oy, SC = SILO_COL[era] || SILO_COL.today; g.fillStyle = SC[0]; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.fillStyle = SC[1]; g.beginPath(); g.arc(cx - r * .15, cy - r * .15, r * .55, 0, 7); g.fill(); g.strokeStyle = '#7d868d'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.fillStyle = '#6b737a'; g.beginPath(); g.arc(cx, cy, 3, 0, 7); g.fill(); } if (big) { g.fillStyle = '#7d868d'; g.fillRect(x + w * .47, y + h * .08, 4, h * .6); } }
   else if (o.k === 'ferris') { g.save(); g.translate(x + w / 2, y + h / 2); g.strokeStyle = '#9b59b6'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, w * .42, 0, 7); g.stroke(); g.rotate(t * .4); for (let q = 0; q < 8; q++) { g.rotate(Math.PI / 4); g.strokeStyle = '#bbb'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, w * .42); g.stroke(); g.fillStyle = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'][q % 4]; g.fillRect(-5, w * .42 - 5, 10, 10); } g.restore(); }
   else if (o.k === 'play') { g.fillStyle = '#e8d9a8'; g.fillRect(x, y, w, h); g.fillStyle = '#e67e22'; g.fillRect(x + 8, y + 8, 30, 10); g.fillStyle = '#3498db'; g.fillRect(x + w - 34, y + 10, 8, h - 20); g.strokeStyle = '#555'; g.lineWidth = 2; g.strokeRect(x + 12, y + h - 30, 34, 20); g.fillStyle = '#e74c3c'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 10, 0, 7); g.fill(); }
   else if (o.k === 'gazebo') { g.fillStyle = roof; g.beginPath(); for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4; g.lineTo(x + w / 2 + Math.cos(a) * w * .46, y + h / 2 + Math.sin(a) * h * .46); } g.fill(); g.strokeStyle = '#b8ab8a'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#c0392b'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 5, 0, 7); g.fill(); }
