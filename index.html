@@ -54,6 +54,7 @@
   .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
   .ccard { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 6px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.18); }
   .ccard span { font-size: 30px; } .ccard b { font-size: 13px; } .ccard small { font-size: 11px; opacity: .75; line-height: 1.25; } .ccard.got { background: rgba(255,255,255,.09); border: 1px solid rgba(255,226,122,.4); } .ccard.don { border-color: #9df09d; }
+  .idle { background: rgba(255,226,122,.12); border: 1px solid rgba(255,226,122,.35); border-radius: 8px; padding: 8px 12px; }
   .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
@@ -3748,7 +3749,16 @@ cv.addEventListener('click', e => {
 cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', saveGame);
-document.addEventListener('visibilitychange', () => { if (document.hidden && started) { saveGame(); cloudPush(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && started) { saveGame(); cloudPush(true); if (!modalOpen && !mini) openPause('away'); } });
+// ---------- idle timeout: pause the farm if nobody touches anything for a while ----------
+const IDLE_MS = 3 * 60 * 1000;
+let lastInput = performance.now();
+for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+setInterval(() => {
+  if (!started || document.hidden) return;
+  if (modalOpen || mini || Object.values(keys).some(Boolean)) { lastInput = performance.now(); return; }   // already paused, in a mini-game, or holding a key
+  if (performance.now() - lastInput > IDLE_MS) { bigMap = false; saveGame(); cloudPush(true); openPause(true); }
+}, 5000);
 
 // ---------- touch controls ----------
 const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -5945,9 +5955,9 @@ function drawSky(g, now) {
 // =====================================================================
 //  ⏸ Pause menu — Esc (or ⏸ on touch). The world stops while it's open.
 // =====================================================================
-function openPause() {
+function openPause(idle) {
   const K = (k, t, act) => `<button class="pk" data-act="${act}"><kbd>${k}</kbd><span>${t}</span></button>`;
-  openModal(`<h1>⏸ Paused</h1><p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
+  openModal(`<h1>⏸ Paused</h1>${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}<p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
     <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
@@ -5982,6 +5992,9 @@ function openPause() {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 5, items: [
+    ['😴', 'Auto-pause', 'If nobody plays for 3 minutes, or you switch to another tab or app, the farm pauses and saves — no more coming back to a surprise wage bill.'],
+  ] },
   { v: 4, items: [
     ['📘', 'Fish book', 'Every fish you catch goes in your book with its size. New rare fish only bite at night, in the rain, or in certain seasons. Press L.'],
     ['✨', 'Treasure hunting', 'Look for sparkles on the ground and press E to dig! Coins, fossils, crystals, arrowheads… even a lost crown.'],
