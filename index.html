@@ -2444,7 +2444,7 @@ function openShop(mode) {
     ${catalogue}<h2>Repairs</h2><table>${rep}</table>
     <div class="row-btns"><button data-act="close">Close</button></div>`
     : `<h1>📋 Farm Office</h1><p>Cash: <b>${fmt(money)}</b>. Run your farm from here: crew, land and grain bins. You can also phone in an order — it's 10% more than at Valley Farm Equipment in town, but they deliver it ${where}.</p>
-    ${office}<h2>Repairs</h2><p class="muted">Phone the mechanic — they come out to you.</p><table>${rep}</table>
+    ${office}<h2>Machine shed</h2><div class="row-btns" style="justify-content:flex-start"><button class="sec" data-act="park">🅿️ Park everything neatly in the shed</button></div><p class="muted">Your crew drives every machine that isn't working home and parks it in the bays, nose out, with tractors in front of their tools.</p><h2>Repairs</h2><p class="muted">Phone the mechanic — they come out to you.</p><table>${rep}</table>
     <h2>📞 Phone order — delivered to your shed (+10%)</h2>${catalogue}
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
     bin: () => { if (money < BIN_PRICE || bins >= BIN_SITES.length) return; money -= BIN_PRICE; const [x, y] = BIN_SITES[bins]; bins++; fillT(x, y, x + 2, y + 2, T.BUILD); invalidateTerrain(x, y); toast('New grain bin built by the road!', null, 'good'); saveGame(); openShop(); },
@@ -2455,6 +2455,7 @@ function openShop(mode) {
     buy: t => { const d = IMPL_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); impls.push(makeImpl(t, p.x, p.y, -Math.PI / 2)); toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
     paint: () => openPaint(),
+    park: () => { const n = parkNeatly(); closeModal(); toast(n ? `🅿️ ${n} machine${n > 1 ? 's' : ''} parked neatly in your shed` : 'Nothing to park — or the shed is full', null, n ? 'good' : ''); saveGame(); },
     hire: () => { if (money < CREW_HIRE) return; money -= CREW_HIRE; crew++; toast(`Welcome aboard! ${crew} full-time crew`, null, 'good'); saveGame(); openShop(); },
     fire: () => { if (crew > 0) { crew--; for (const v of vehicles) if (v.ai && v.ai.crew && !v.ai.npc && crewBusy() > crewTotal()) v.ai.crew = false; toast('Crew member let go', null); saveGame(); openShop(); } },
     field: i => { const f = FIELDS[+i]; if (money < f.price) return; money -= f.price; f.owned = true; toast(`You bought ${f.name}!`, null, 'good'); saveGame(); openShop(); },
@@ -3966,8 +3967,8 @@ function newGame() {
   }
   FIELDS.forEach((f, i) => f.owned = i === 0);
   vehicles = [makeVehicle('tractor', ...HP(15, 22.4), -Math.PI / 2), makeVehicle('combine', ...HP(12.3, 22.8), -Math.PI / 2), makeVehicle('atv', ...HP(17.7, 22), -Math.PI / 2)];
-  impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];
-  const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
+  impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];   // parkNeatly() below tidies these into the shed
+  const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr); parkNeatly();
   driving = null; [player.x, player.y] = HP(9, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
@@ -5871,7 +5872,7 @@ function updateChores() {
       if (!ch) continue;
       const pay = ch.pay[1] ? 10 * Math.round(rnd(ch.pay[0], ch.pay[1]) / 10) : 0;
       if (pay) { money += pay; stats.earned += pay; }
-      if (ch.id === 'shed') parkInSheds();
+      if (ch.id === 'shed') parkNeatly(45);
       if (ch.id === 'shed') for (const v of vehicles) if (!v.npc && !v.wrecked) v.damage = Math.max(0, v.damage - 10);
       stats.chores = (stats.chores || 0) + 1;
       toast(`${ch.e} ${ch.done(kid.name)}${pay ? ` — +${fmt(pay)}` : ''}!`, null, 'good'); saveGame();
@@ -6089,6 +6090,7 @@ function openPause(idle) {
 // =====================================================================
 const WHATS_NEW = [
   { v: 18, items: [
+    ['🅿️', 'Neat machine shed', 'New farms start with every machine parked neatly in the shed bays, facing the door. On any farm, press “Park everything neatly” in your Farm Office.'],
     ['👀', 'Explore the map', 'Drag the screen to look around the whole valley. Tap a building that’s far away to travel there, or press 📍 Back to me (or just start moving) to come back.'],
   ] },
   { v: 17, items: [
@@ -8204,6 +8206,30 @@ function drawShedRoofs(g, onScreen) {
 function shedRepairs() {   // machines parked in a shed get fixed up overnight — the workshop fixes them completely
   let n = 0; for (const s of shedRects()) for (const v of vehicles) { if (v.npc || !v.damage || !inShed(s, v.x, v.y, 1)) continue; v.damage = Math.max(0, v.damage - s.fix); if (s.fix >= 100) v.wrecked = false; n++; }
   if (n) toast(`🔧 ${n} machine${n > 1 ? 's' : ''} parked in your shed${n > 1 ? 's' : ''} got fixed up overnight`, null, 'good');
+}
+function shedColumns() {   // each shed is split into bays (columns) you park in nose-out, back wall first
+  const cols = []; for (const s of shedRects()) { const nb = Math.max(1, Math.floor((s.w - 2) / 2.6)), w = (s.w - 2) / nb; for (let i = 0; i < nb; i++) cols.push({ x: (s.x + 1 + (i + .5) * w) * TS, y: (s.y + 1) * TS + 6, end: (s.y + s.h) * TS - 6, used: 0, last: null }); }
+  return cols;
+}
+function parkNeatly(near) {   // park machines neatly in the shed bays: combines and tools at the back, tractors in front of a tool, everything facing the door
+  const home = HL(14, 24), ok = o => !near || Math.hypot(o.x - home[0], o.y - home[1]) < near * TS;
+  const veh = vehicles.filter(v => !v.npc && v !== driving && !v.ai && !v.wrecked && !['boat', 'horse', 'semi'].includes(v.cat) && ok(v));
+  const imp = impls.filter(i => !i.attached && !i.def.semi && !i.def.rigid && i.type !== 'boatTrailer' && ok(i));
+  const ilen = i => i.def.depth / 2 + (i.def.len || i.def.depth / 2);
+  const len = o => o.def.L ? o.def.L + (o.front ? o.front.def.depth + 4 : 0) + (o.hitch ? ilen(o.hitch) : 0) : ilen(o);
+  const cols = shedColumns(); let n = 0;
+  const put = (o, pick) => {
+    const L = len(o), fits = cols.filter(c => c.end - c.y - c.used >= L); if (!fits.length) return;
+    const c = (pick && fits.filter(pick).sort((a, b) => a.used - b.used)[0]) || fits.sort((a, b) => a.used - b.used)[0]; const top = c.y + c.used; c.used += L + 10; c.last = o;
+    o.angle = Math.PI / 2; if (o.speed !== undefined) o.speed = 0; o.x = c.x;
+    if (o.def.L) { o.y = top + (o.hitch ? ilen(o.hitch) : 0) + o.def.L / 2; if (o.front) placeAttached(o.front); if (o.hitch) { o.hitch.x = o.x; o.hitch.y = o.y - o.def.L; placeAttached(o.hitch); } }
+    else o.y = top + o.def.depth / 2;
+    n++;
+  };
+  const byLen = (a, b) => len(b) - len(a);
+  veh.filter(v => v.front || v.hitch).sort(byLen).forEach(o => put(o)); imp.sort(byLen).forEach(o => put(o));
+  veh.filter(v => !v.front && !v.hitch).sort(byLen).forEach(o => put(o, c => c.last && !c.last.def.L && canTow(o, c.last)));
+  return n;
 }
 function parkInSheds() {   // the "tidy the shed" chore parks loose machines neatly in the bays
   const spots = shedRects().flatMap(shedBays), used = new Set(), sheds = shedRects(); let n = 0;
