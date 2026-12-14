@@ -337,7 +337,7 @@ const SAVE_KEY = 'harvestValley.v3', OLD_SAVES = [['harvestValley.v2', 180], ['h
 const ERAS = {   // 🕰️ every era is its own farm; 'today' is the original save
   today: { n: 'Today', e: '🚜', yr: '', blurb: 'Modern tractors, combines and big fields.' },
   e1950: { n: '1950s Family Farm', e: '📻', yr: '1952', blurb: 'Little red tractors, farm pickups and old grain trucks.', filter: 'sepia(.35) saturate(.9) contrast(1.03)' },
-  e1880: { n: 'Pioneer 1880s', e: '🐴', yr: '1884', blurb: 'Horses pull the plow and a steam thresher does the harvest.', filter: 'sepia(.6) saturate(.8)' },
+  e1880: { n: 'Pioneer 1880s', e: '🐴', yr: '1884', blurb: 'Horses pull the plow and a steam thresher does the harvest.', filter: 'sepia(.18) saturate(1.05) brightness(1.06)' },   // a sunny, warm old-photo touch, not a dark brown wash
   e2080: { n: 'Future 2080s', e: '🤖', yr: '2084', blurb: 'Hover-tractors, robot harvesters and buzzing drones.', filter: 'saturate(1.2) hue-rotate(-10deg) contrast(1.05)' },
   dino: { n: 'Dinosaur Times', e: '🦕', yr: 'long, long ago', blurb: 'A triceratops pulls your plow and dinosaurs wander the valley!', filter: 'saturate(1.35) hue-rotate(-14deg)' },
 };
@@ -6735,6 +6735,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 45, items: [
+    ['☀️', 'Brighter pioneer days', 'The 1880s farm isn’t gloomy brown anymore — it’s sunny and green with just a warm old-photo touch.'],
+  ] },
   { v: 44, items: [
     ['🦖', 'Dinosaurs come alive in 3D', 'In Dinosaur Times the triceratops, stegosaurus, brontosaurus and raptors now walk, nod their heads and swish their tails in the 3D shed.'],
     ['⭐', 'Stickers match your era', 'Ride a triceratops and you get a dinosaur sticker, not a tractor one! The 1880s, 1950s and 2084 have their own sticker looks too.'],
