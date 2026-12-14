@@ -1122,6 +1122,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       const gr = g.createLinearGradient(0, py, 0, py + h); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = gr; g.fillRect(px, py, w, h);
       for (let i = 0; i < b.w * 2; i++) { g.fillStyle = i % 2 ? '#f4efe4' : b.roof; g.beginPath(); g.moveTo(px + i * 16, py + h); g.lineTo(px + i * 16 + 16, py + h); g.lineTo(px + i * 16 + 8, py + h + 7); g.fill(); }
       g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(px + w / 2, py + h / 2, 8, 0, 7); g.fill(); g.fillStyle = '#c0392b'; g.fillRect(px + w / 2 - 1, py + h / 2 - 22, 2, 16); g.beginPath(); g.moveTo(px + w / 2 + 1, py + h / 2 - 22); g.lineTo(px + w / 2 + 12, py + h / 2 - 18); g.lineTo(px + w / 2 + 1, py + h / 2 - 14); g.fill();
+    } else if (era !== 'today' && (!b.name || /House$|Farmhouse$/.test(b.name))) { if (b !== BUILDINGS[0]) paintEraHouse(g, px, py, w, h, 1, false);
     } else if (FUTURE) {   // 2080s: white roofs covered in solar panels, a glass skylight and glowing trim
       const horiz = w >= h, t = performance.now() / 1000;
       g.fillStyle = '#9aa8b6'; g.fillRect(px - 2, py - 2, w + 4, h + 4); g.fillStyle = '#eef3f8'; g.fillRect(px, py, w, h);
@@ -1815,6 +1816,10 @@ const HOUSE_LEVELS = [
   { name: 'Family Home',    price: 25000, kids: 2, desc: 'Adds bedrooms, a porch and a chimney. Room for a family with two kids.' },
   { name: 'Country Manor',  price: 60000, kids: 4, desc: 'The big house on the hill: wraparound porch, slate roof, room for four kids.' },
 ];
+{ const H = { e1880: [['Homestead Cabin', 'A two-room frame cabin with a wood stove and an oil lamp. Snug!'], ['Frame Farmhouse', 'A white clapboard farmhouse with a front porch, a stone chimney and bedrooms upstairs.'], ['Victorian Farmhouse', 'The fanciest house in the county: wraparound porch, gingerbread trim and a tower room.']],
+  e1950: [['Bungalow', 'A small 1950s bungalow with a radio in the kitchen.'], ['Ranch House', 'A long, low ranch house with a picture window, a carport and a TV antenna on the roof.'], ['Split-Level', 'A big modern split-level with a two-car garage — room for four kids.']],
+  e2080: [['Smart Pod', 'A cosy self-cleaning pod home with a solar skin and a robot helper.'], ['Eco Home', 'A rounded eco home with a rooftop garden, solar roof and a drone pad.'], ['Sky Villa', 'A glowing villa of linked domes, a sky garden and its own drone port.']] }[era];
+  if (H) HOUSE_LEVELS.forEach((L, i) => { L.name = H[i][0]; L.desc = H[i][1]; }); }
 const KID_NAMES = { girl: ['Lily', 'Rose', 'June', 'Hazel', 'Clara', 'Ivy', 'Mae', 'Nora'], boy: ['Wyatt', 'Eli', 'Owen', 'Jack', 'Levi', 'Gus', 'Hank Jr.', 'Theo'] };
 const KID_SHIRTS = ['#e74c3c', '#f39c12', '#9b59b6', '#16a085', '#2980b9', '#d35400'];
 let fam = null;
@@ -1921,6 +1926,67 @@ function adoptDog() {
   setTimeout(() => openNameModal('🐕 New best friend!', 'This pup is coming home with you. What will you call them?', pickOne(['Biscuit', 'Scout', 'Daisy', 'Ranger', 'Maple', 'Boomer']), name => { fam.dog = { name, color }; dog = null; friend('jess', 1); saveGame(); toast(`${name} hops in and follows you everywhere.`, null, 'good'); }), 50);
   return null;
 }
+function paintEraHouse(g, x, y, w, h, lvl, chimSmoke) {   // 🏡 period houses, seen from above (era !== 'today')
+  const t = performance.now() / 1000, horiz = w >= h;
+  const chimney = (cx, cy, stone) => { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(cx - 3, cy + 3, 12, 14); g.fillStyle = stone ? '#8d8a82' : '#9c4a35'; g.fillRect(cx - 6, cy, 12, 14);
+    g.fillStyle = stone ? '#6f6c66' : '#7a3626'; for (let k = 0; k < 3; k++) g.fillRect(cx - 6 + (k % 2) * 4, cy + 3 + k * 4, 6, 1); g.fillStyle = '#2b2b2b'; g.fillRect(cx - 3, cy + 2, 6, 4);
+    if (chimSmoke && Math.random() < .25) emit(cx, cy - 2, 'rgba(200,200,200,.5)', 1, 4, 1.5, 6, 3, -18); };
+  const gable = (x0, y0, ww, hh, base, rowH, jitter) => {   // a pitched roof, ridge along the long side
+    const hz = ww >= hh, lite = shade(base, 20), dark = shade(base, -18);
+    g.fillStyle = shade(base, -45); g.fillRect(x0 - 3, y0 - 3, ww + 6, hh + 6);
+    if (hz) { g.fillStyle = lite; g.fillRect(x0, y0, ww, hh / 2); g.fillStyle = dark; g.fillRect(x0, y0 + hh / 2, ww, hh / 2); } else { g.fillStyle = lite; g.fillRect(x0, y0, ww / 2, hh); g.fillStyle = dark; g.fillRect(x0 + ww / 2, y0, ww / 2, hh); }
+    g.fillStyle = 'rgba(0,0,0,.18)';
+    if (hz) for (let k = rowH; k < hh; k += rowH) { g.fillRect(x0, y0 + k, ww, 1); for (let q = (k / rowH | 0) % 2 * 4; q < ww; q += 8 + (jitter ? (q * 7 % 5) : 0)) g.fillRect(x0 + q, y0 + k - rowH, 1, rowH); }
+    else for (let k = rowH; k < ww; k += rowH) { g.fillRect(x0 + k, y0, 1, hh); for (let q = (k / rowH | 0) % 2 * 4; q < hh; q += 8 + (jitter ? (q * 7 % 5) : 0)) g.fillRect(x0 + k - rowH, y0 + q, rowH, 1); }
+    g.fillStyle = shade(base, 45); hz ? g.fillRect(x0, y0 + hh / 2 - 2, ww, 3) : g.fillRect(x0 + ww / 2 - 2, y0, 3, hh);
+  };
+  const porch = (x0, y0, ww, deck, rail) => { g.fillStyle = deck; g.fillRect(x0, y0, ww, 11); g.fillStyle = 'rgba(0,0,0,.15)'; for (let q = 0; q < ww; q += 5) g.fillRect(x0 + q, y0, 1, 11);
+    g.fillStyle = rail; for (let q = 0; q <= ww; q += ww / Math.max(2, Math.round(ww / 26))) g.fillRect(x0 + q - 2, y0 + 8, 4, 4); g.fillRect(x0, y0 + 10, ww, 2); };
+  if (era === 'e1880') {
+    if (lvl === 0) {   // a small frame cabin: weathered cedar shakes, stone chimney, a plank stoop
+      gable(x + 6, y + 6, w - 12, h - 14, '#7d6a55', 5, true); chimney(x + w - 22, y + 8, true); porch(x + w / 2 - 22, y + h - 9, 44, '#9a7a52', '#5e4430');
+      g.fillStyle = '#6b4a2e'; g.beginPath(); g.arc(x + 12, y + h - 4, 6, 0, 7); g.fill(); g.fillStyle = '#4f86b8'; g.beginPath(); g.arc(x + 12, y + h - 5, 4, 0, 7); g.fill();   // rain barrel
+    } else {   // clapboard farmhouse (lvl1) or Victorian with a tower (lvl2)
+      gable(x, y, w, h - 10, lvl === 2 ? '#5d5a66' : '#77624d', 5, lvl === 1); chimney(x + w - 26, y + 6, true); if (lvl === 2) chimney(x + 18, y + 6, false);
+      porch(lvl === 2 ? x - 4 : x + 10, y + h - 11, lvl === 2 ? w + 8 : w - 20, '#a98a5e', '#f4efe4');
+      if (lvl === 2) { const tx = x + w - 14, ty = y + h - 22; g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(tx + 3, ty + 3, 15, 0, 7); g.fill(); g.fillStyle = '#8a4a52'; g.beginPath(); g.arc(tx, ty, 15, 0, 7); g.fill(); g.strokeStyle = '#f4efe4'; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; for (let a = 0; a < 8; a++) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(a * .785) * 15, ty + Math.sin(a * .785) * 15); g.stroke(); } g.fillStyle = '#c9a55a'; g.beginPath(); g.arc(tx, ty, 3, 0, 7); g.fill();   // turret
+        g.strokeStyle = '#f4efe4'; g.lineWidth = 2; g.setLineDash([3, 3]); g.strokeRect(x - 1, y - 1, w + 2, h - 8); g.setLineDash([]); }   // gingerbread trim
+    }
+  } else if (era === 'e1950') {
+    const base = ['#6f8f8a', '#7d7f86', '#86705f'][lvl], trim = ['#f3c6c6', '#7fd1c7', '#f2d27a'][lvl];
+    const hip = (x0, y0, ww, hh) => {   // a low hip roof in asphalt shingles
+      g.fillStyle = shade(base, -45); g.fillRect(x0 - 3, y0 - 3, ww + 6, hh + 6); g.fillStyle = base; g.fillRect(x0, y0, ww, hh);
+      const r = Math.min(ww, hh) / 2; g.fillStyle = shade(base, 18); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + ww, y0); g.lineTo(x0 + ww - r, y0 + r); g.lineTo(x0 + r, y0 + r); g.fill();
+      g.fillStyle = shade(base, -14); g.beginPath(); g.moveTo(x0, y0 + hh); g.lineTo(x0 + ww, y0 + hh); g.lineTo(x0 + ww - r, y0 + hh - r); g.lineTo(x0 + r, y0 + hh - r); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.1)'; for (let k = 4; k < hh; k += 5) g.fillRect(x0, y0 + k, ww, 1);
+      g.strokeStyle = shade(base, 40); g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + r, y0 + r); g.lineTo(x0 + ww - r, y0 + r); g.lineTo(x0 + ww, y0); g.moveTo(x0, y0 + hh); g.lineTo(x0 + r, y0 + hh - r); g.moveTo(x0 + ww - r, y0 + hh - r); g.lineTo(x0 + ww, y0 + hh); g.stroke();
+      g.strokeStyle = trim; g.lineWidth = 2; g.strokeRect(x0 - 2, y0 - 2, ww + 4, hh + 4); };
+    if (lvl === 0) { hip(x + 8, y + 6, w - 16, h - 12); chimney(x + w - 26, y + 10, false); }
+    else { const gw = lvl === 2 ? w * .38 : w * .3; hip(x, y + 4, w - gw, h - 8);   // house + carport / garage
+      g.fillStyle = lvl === 2 ? '#8b8f96' : '#b9b9b0'; g.fillRect(x + w - gw, y + 10, gw, h - 16); g.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 4; k < gw; k += 6) g.fillRect(x + w - gw + k, y + 10, 1, h - 16);
+      g.strokeStyle = trim; g.lineWidth = 2; g.strokeRect(x + w - gw, y + 10, gw, h - 16);
+      if (lvl === 1) { g.fillStyle = '#5d8fc0'; g.beginPath(); g.roundRect(x + w - gw + 8, y + h - 34, gw - 16, 22, 6); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + w - gw + 12, y + h - 30, gw - 24, 5); }   // a car in the carport
+      chimney(x + 22, y + 10, false); }
+    const ax = x + w * .45, ay = y + h * .35; g.strokeStyle = '#3a3a3a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ax, ay - 12); g.lineTo(ax, ay + 10);   // TV antenna
+    for (let k = 0; k < 4; k++) { g.moveTo(ax - 10 + k * 1.5, ay - 9 + k * 5); g.lineTo(ax + 10 - k * 1.5, ay - 9 + k * 5); } g.stroke();
+  } else if (era === 'e2080') {
+    const pod = (cx, cy, r) => {   // a white dome wearing a solar skin
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx + 5, cy + 6, r, r * .9, 0, 0, 7); g.fill();
+      const gr = g.createRadialGradient(cx - r * .35, cy - r * .35, 2, cx, cy, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.75, '#dfe9f5'); gr.addColorStop(1, '#9fb6cc'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      g.save(); g.beginPath(); g.arc(cx, cy, r * .78, Math.PI * .9, Math.PI * 1.9); g.lineTo(cx, cy); g.clip(); g.fillStyle = '#1f3a66'; g.fillRect(cx - r, cy - r, r * 2, r * 2);
+      g.strokeStyle = 'rgba(120,180,255,.45)'; g.lineWidth = 1; for (let k = -r; k < r; k += 6) { g.beginPath(); g.moveTo(cx + k, cy - r); g.lineTo(cx + k, cy + r); g.stroke(); } g.restore();
+      g.fillStyle = 'rgba(150,220,255,.7)'; g.beginPath(); g.arc(cx + r * .3, cy + r * .3, r * .22, 0, 7); g.fill();   // skylight
+      g.strokeStyle = `rgba(54,226,255,${.6 + Math.sin(t * 2 + cx) * .25})`; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r + 1, 0, 7); g.stroke(); };
+    const link = (ax, ay, bx, by) => { g.strokeStyle = '#cfd8e3'; g.lineWidth = 10; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.strokeStyle = 'rgba(54,226,255,.6)'; g.lineWidth = 2; g.stroke(); };
+    const garden = (cx, cy, r) => { g.fillStyle = '#4c9a4a'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); for (let k = 0; k < 6; k++) { g.fillStyle = ['#e74c3c', '#f1c40f', '#7ed957'][k % 3]; g.beginPath(); g.arc(cx + Math.cos(k) * r * .55, cy + Math.sin(k * 1.7) * r * .55, 2.5, 0, 7); g.fill(); } };
+    const pad = (cx, cy) => { g.strokeStyle = '#ffd34d'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.stroke(); g.fillStyle = '#ffd34d'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillText('H', cx, cy + 4); };
+    g.fillStyle = '#5f9a43'; g.fillRect(x - 3, y - 3, w + 6, h + 6); g.fillStyle = '#dfe7ef'; g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, 18); g.fill(); g.strokeStyle = 'rgba(54,226,255,.5)'; g.lineWidth = 1.5; g.stroke();   /* a white plaza under the pods */
+    if (lvl === 0) { pod(x + w * .45, y + h * .5, Math.min(w, h) * .4); garden(x + w * .85, y + h * .3, 9); }
+    else if (lvl === 1) { link(x + w * .3, y + h * .5, x + w * .74, y + h * .5); pod(x + w * .3, y + h * .5, h * .42); pod(x + w * .76, y + h * .45, h * .32); garden(x + w * .78, y + h * .85, 8); pad(x + w * .9, y + h * .15); }
+    else { link(x + w * .22, y + h * .55, x + w * .8, y + h * .55); link(x + w * .5, y + h * .55, x + w * .5, y + h * .1); pod(x + w * .5, y + h * .5, h * .45); pod(x + w * .14, y + h * .55, h * .28); pod(x + w * .87, y + h * .55, h * .28); garden(x + w * .5, y + h * .06, 10); pad(x + w * .87, y + h * .12); }
+  }
+}
 function drawHomestead(g, now) {
   g.save(); g.translate(HOME_SHIFT[0] * TS, HOME_SHIFT[1] * TS); drawHomestead0(g, now); g.restore();
 }
@@ -1945,7 +2011,8 @@ function drawHomestead0(g, now) {
   }
   // house overlay by level
   const hx = 4 * TS, hy = 19 * TS, hw = 5 * TS, hh = 4 * TS;
-  if (fam.house >= 1) {
+  if (era !== 'today') { paintEraHouse(g, hx, hy, hw, hh, fam.house || 0, true); }
+  else if (fam.house >= 1) {
     const roof = fam.house === 2 ? '#4a5560' : '#b5502f';
     g.fillStyle = roof; g.fillRect(hx - 4, hy - 4, hw + 8, hh + 4);
     g.fillStyle = shade(roof, 25); g.fillRect(hx - 4, hy - 4, hw + 8, hh / 2 + 2);
@@ -6467,6 +6534,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 37, items: [
+    ['🏡', 'Houses that fit the times', 'In the 1880s you start in a homestead cabin and can grow into a Victorian farmhouse with a tower. The 1950s have bungalows and ranch houses with TV antennas. In 2084 homes are glowing solar domes with rooftop gardens.'],
+    ['🍳', 'Old-time and future kitchens', 'Inside, 1880s homes have an icebox, a wood cookstove and an oil lamp, 1950s kitchens have a mint fridge and a radio, and 2084 homes have a smart fridge and a robot helper.'],
+  ] },
   { v: 36, items: [
     ['🚜', 'RC tractor sandbox', 'There\'s a sandbox behind the farmhouse — walk onto it to drive a toy RC tractor in 3D! Race through the gates for a best time and a little cash, or just play.'],
     ['🏡', 'Your house moved across the road', 'The farmhouse now sits across the dirt road, west of the machine shed, in its own fenced yard with the garden. Your yard decorations and family came along.'],
@@ -8051,6 +8122,7 @@ function floorTex(kind, W, D) {
   if (kind === 'checker') { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#2b2b2b' : '#f2efe6'; g.fillRect(x * 32, y * 32, 32, 32); } rep = [W / 2, D / 2]; }
   else if (kind === 'straw') { g.fillStyle = '#c9a85a'; g.fillRect(0, 0, 128, 128); for (let k = 0; k < 260; k++) { g.strokeStyle = ['#e3c77a', '#b38f45', '#d9bb6a'][k % 3]; g.lineWidth = 1.5; const x = Math.random() * 128, y = Math.random() * 128, a = Math.random() * 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10); g.stroke(); } rep = [W / 3, D / 3]; }
   else if (kind === 'marble') { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = (x + y) % 2 ? '#d8d2c4' : '#ece7dc'; g.fillRect(x * 64, y * 64, 64, 64); } g.strokeStyle = 'rgba(0,0,0,.15)'; g.strokeRect(0, 0, 64, 64); g.strokeRect(64, 64, 64, 64); rep = [W / 2.5, D / 2.5]; }
+  else if (kind === 'glow') { g.fillStyle = '#e9eff5'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(54,226,255,.55)'; g.lineWidth = 2; for (let k = 0; k <= 2; k++) { g.beginPath(); g.moveTo(k * 64, 0); g.lineTo(k * 64, 128); g.moveTo(0, k * 64); g.lineTo(128, k * 64); g.stroke(); } }
   else if (kind === 'tile') { g.fillStyle = '#e9e1d0'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#c9bca2'; g.lineWidth = 2; for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32, 128); g.moveTo(0, k * 32); g.lineTo(128, k * 32); g.stroke(); } }
   else { for (let i = 0; i < 8; i++) { g.fillStyle = ['#a8784a', '#9c6e43', '#b07f50', '#a27347'][i % 4]; g.fillRect(0, i * 16, 128, 16); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, i * 16 + 15, 128, 1); g.fillRect((i * 47) % 128, i * 16, 1, 16); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -8187,7 +8259,8 @@ const ROOM3D = {
   house() {
     const lvl = fam.house || 0;
     return { W: [8, 11, 14][lvl], D: [6, 8, 10][lvl], H: lvl === 2 ? 3 : 2.8, doorX: [-.6, -1.5, 0][lvl], title: `🏡 ${HOUSE_LEVELS[lvl].name} · ${fam.farmName}`,
-      wall: ['#e9dcc0', '#e6d3b0', '#dfe6e8'][lvl], curtains: ['#c0392b', '#2f5d9a', '#8e6bb0'][lvl], floor: 'planks', furnish: furnishHouse };
+      wall: ({ e1880: ['#d9c7a0', '#e3d3b0', '#d8c2b8'], e1950: ['#cfe8e1', '#f6dfe4', '#f3e6c0'], e2080: ['#eef3f8', '#eef3f8', '#f4f7fb'] }[era] || ['#e9dcc0', '#e6d3b0', '#dfe6e8'])[lvl],
+      curtains: era === 'e2080' ? null : ({ e1880: ['#a8573f', '#6b8e4e', '#7a2f45'], e1950: ['#f2d27a', '#7fd1c7', '#e88fa8'] }[era] || ['#c0392b', '#2f5d9a', '#8e6bb0'])[lvl], floor: era === 'e2080' ? 'glow' : 'planks', furnish: furnishHouse };
   },
   barn: () => ({ W: 12, D: 9, H: 3.6, title: '🐄 The barn', wall: '#9b4a32', trim: '#5a2e1e', doorC: '#7a3322', floor: 'straw', furnish: C => furnishPen(C, 'cows') }),
   coop: () => ({ W: 7, D: 6, H: 2.5, title: '🐔 Chicken coop', wall: '#d9c39a', trim: '#7a5a3a', floor: 'straw', furnish: C => furnishPen(C, 'hens') }),
@@ -8241,10 +8314,27 @@ function furnishHouse(C) {
   const sleep = () => { const h = (gameTime % 1440) / 60; if (h >= 17 || h < 6) { const day = today(); gameTime = (h < 6 ? day : day + 1) * 1440 + 360; const f = document.createElement('div'); f.className = 'flash'; f.style.background = '#000'; document.body.appendChild(f); setTimeout(() => f.remove(), 600); toast(fam.spouse ? `Good morning! ☀ ${firstName(fam.spouse)} made coffee.` : 'Good morning! ☀', null, 'good'); saveGame(); } else toast('Not sleepy yet — come back to bed after 5 PM', 'slp'); };
   const snack = () => toast(pickOne(['Yum! A peanut butter sandwich 🥪', 'Fresh milk from the farm 🥛', 'Mmm, leftover pie 🥧', 'An apple a day 🍎', 'Cookies from the jar 🍪']), 'snack', 'good');
   const kitchen = (x0, x1, z) => {   // counters along the back wall from x0 to x1, fridge at x0, stove near x1
-    C.box(.8, 1.95, .7, '#eef3f5', x0 + .4, 0, z + .38, true); C.box(.04, .5, .04, '#999', x0 + .7, 1.1, z + .75);
-    const cl = x1 - x0 - 1.6; C.box(cl, .9, .65, '#c9b28a', x0 + .85 + cl / 2, 0, z + .36, true); C.box(cl + .04, .05, .68, '#efe8d8', x0 + .85 + cl / 2, .9, z + .36); C.box(cl, .6, .35, '#c9b28a', x0 + .85 + cl / 2, 1.5, z + .2);
-    C.cyl(.18, .03, '#9aa', x0 + 1.4, .93, z + .36); C.box(.25, .3, .2, '#d9a066', x0 + .95 + cl - .3, .93, z + .3);   // sink & cookie jar
-    C.box(.7, .9, .65, '#3d3d3d', x1 - .4, 0, z + .36, true); for (const dx of [-.15, .15]) C.cyl(.1, .02, '#c0392b', x1 - .4 + dx, .91, z + .28);
+    const E = era, cl = x1 - x0 - 1.6, cx = x0 + .85 + cl / 2;
+    const cab = { e1880: '#9a7a52', e1950: '#f3ead2', e2080: '#f4f7fb' }[E] || '#c9b28a', top = { e1880: '#7a5a3a', e1950: '#d9534f', e2080: '#dfe7ef' }[E] || '#efe8d8';
+    if (E === 'e1880') {   // a wooden icebox with brass latches (no electric fridges yet!)
+      C.box(.8, 1.3, .7, '#8a5a3a', x0 + .4, 0, z + .38, true); for (const hy of [.4, 1]) C.box(.06, .12, .04, '#c9a55a', x0 + .72, hy, z + .75); C.box(.84, .05, .74, '#6b4a2a', x0 + .4, 1.3, z + .38);
+    } else if (E === 'e1950') {   // a rounded mint fridge with a chrome handle
+      C.box(.8, 1.7, .7, '#9fd9cf', x0 + .4, 0, z + .38, true); C.cyl(.4, .7, '#9fd9cf', x0 + .4, 1.5, z + .38).scale.set(1, 1, .85); C.box(.05, .45, .05, '#e8e8e8', x0 + .7, 1, z + .75);
+    } else if (E === 'e2080') {   // a glossy smart fridge with a glowing screen
+      C.box(.8, 2.05, .7, '#f7f9fc', x0 + .4, 0, z + .38, true); C.box(.4, .3, .02, '#36e2ff', x0 + .4, 1.35, z + .74); C.box(.02, 1.6, .02, '#36e2ff', x0 + .78, .2, z + .74);
+    } else { C.box(.8, 1.95, .7, '#eef3f5', x0 + .4, 0, z + .38, true); C.box(.04, .5, .04, '#999', x0 + .7, 1.1, z + .75); }
+    C.box(cl, .9, .65, cab, cx, 0, z + .36, true); C.box(cl + .04, .05, .68, top, cx, .9, z + .36); if (E !== 'e1880') C.box(cl, .6, .35, cab, cx, 1.5, z + .2); else C.box(cl, .05, .3, '#6b4a2a', cx, 1.6, z + .15);   /* 1880s: an open plate shelf */
+    if (E === 'e1880') { C.box(.45, .2, .35, '#c9c9c0', x0 + 1.4, .93, z + .36); C.cyl(.03, .45, '#3d3d3d', x0 + 1.75, .93, z + .3); C.box(.2, .04, .05, '#3d3d3d', x0 + 1.67, 1.36, z + .3);   // washbasin & hand pump
+      C.cyl(.07, .25, '#c9a55a', x0 + 2.1, .93, z + .3); C.cyl(.05, .12, '#fff2c0', x0 + 2.1, 1.18, z + .3); }   // oil lamp
+    else C.cyl(.18, .03, E === 'e2080' ? '#bfe9f5' : '#9aa', x0 + 1.4, .93, z + .36);
+    C.box(.25, .3, .2, '#d9a066', x0 + .95 + cl - .3, .93, z + .3);   // cookie jar
+    if (E === 'e1950') { C.box(.35, .22, .18, '#8a5a3a', x0 + .95 + cl - .8, .93, z + .3); C.cyl(.05, .02, '#f2d27a', x0 + .95 + cl - .88, 1.05, z + .4).rotation.x = Math.PI / 2; }   // kitchen radio
+    if (E === 'e1880') {   // a black cast-iron wood cookstove, stovepipe up through the ceiling
+      C.box(.8, .8, .65, '#1e1e1e', x1 - .4, .1, z + .36, true); for (const dx of [-.3, .3]) for (const dz of [.1, .6]) C.box(.06, .12, .06, '#1e1e1e', x1 - .4 + dx, 0, z + .06 + dz);
+      for (const dx of [-.17, .17]) C.cyl(.12, .02, '#3a3a3a', x1 - .4 + dx, .91, z + .3); C.cyl(.08, H - .9, '#2a2a2a', x1 - .55, .9, z + .15);
+    } else if (E === 'e2080') { C.box(.7, .9, .65, '#f4f7fb', x1 - .4, 0, z + .36, true); C.box(.68, .02, .6, '#1b2430', x1 - .4, .9, z + .36); for (const dx of [-.15, .15]) C.cyl(.11, .005, '#36e2ff', x1 - .4 + dx, .92, z + .3);
+      const bot = C.cyl(.16, .5, '#eef3f8', x1 - 1.2, 0, z + 1.1); C.cyl(.13, .02, '#36e2ff', x1 - 1.2, .5, z + 1.1); C.emo('🤖', x1 - 1.2, .75, z + 1.1, .3); C.spot(x1 - 1.2, z + 1.7, .7, '🤖 Chat with the house robot', () => toast(pickOne(['Beep! Dinner will be printed at six. 🍲', 'The floors are clean. You\'re welcome! ✨', 'Solar battery 98%. Have a lovely day!', 'I watered the rooftop garden 🌱']), 'bot'));
+    } else { C.box(.7, .9, .65, E === 'e1950' ? '#f3ead2' : '#3d3d3d', x1 - .4, 0, z + .36, true); for (const dx of [-.15, .15]) C.cyl(.1, .02, E === 'e1950' ? '#3a3a3a' : '#c0392b', x1 - .4 + dx, .91, z + .28); if (E === 'e1950') C.box(.72, .04, .67, '#e8e8e8', x1 - .4, .88, z + .36); }
     C.spot(x0 + 1.6, z + 1.2, 1, '🥪 Grab a snack', snack);
     kids.slice(0, 2).forEach((k, i) => { C.plaque(kidDrawing(k), 1.3, x0 + .4 + (i ? .2 : -.2), 1.25 - i * .1, z + .76, .26, 'z+'); const mg = new C.THREE.Mesh(new C.THREE.SphereGeometry(.025, 6, 5), C.M(i ? '#2f5d9a' : '#c0392b')); mg.position.set(x0 + .4 + (i ? .2 : -.2), 1.36 - i * .1, z + .77); C.scene.add(mg); });
   };
