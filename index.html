@@ -41,6 +41,8 @@
   #exbar { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; background: rgba(20,28,18,.88); color: #f4ecd0; font: 14px system-ui; padding: 6px 8px 6px 14px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.4); white-space: nowrap; } @media (max-width: 900px) { #exbar span { display: none; } #exbar { padding: 4px; } } #exbar button { font: 600 14px system-ui; padding: 7px 12px; border-radius: 10px; border: 0; background: #ffe27a; color: #2a1d10; cursor: pointer; }
   #in3d .sh-btns { position: absolute; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); } #in3d .sh-btns button.hot { background: #ffe27a; color: #2a1d10; animation: shpulse 1s infinite; } @keyframes shpulse { 50% { transform: scale(1.07); } }
   #in3d .hc-hud { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.88); color: #f4ecd0; font: 15px system-ui; padding: 8px 14px; border-radius: 12px; text-align: center; width: min(380px, 86vw); } #in3d .hc-gap { height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); margin: 6px 0; overflow: hidden; } #in3d .hc-gap i { display: block; height: 100%; transition: width .1s; }
+  #in3d .i3tag { position: absolute; transform: translate(-50%, -100%); background: rgba(16,22,16,.85); color: #fff3c4; font: 600 14px system-ui; padding: 4px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; border: 1px solid rgba(255,226,122,.5); }
+  #in3d .i3info { position: absolute; right: 12px; top: calc(110px + env(safe-area-inset-top)); width: min(300px, 80vw); background: rgba(16,22,16,.94); color: #f4ecd0; font: 14px system-ui; padding: 12px 14px; border-radius: 14px; border: 2px solid #ffe27a; } #in3d .i3info b { font-size: 17px; } #in3d .i3info p { margin: 6px 0 0; } #in3d .i3info .tip { color: #ffe27a; } #in3d .i3info .x { position: absolute; right: 6px; top: 4px; background: none; color: #fff; font-size: 20px; padding: 2px 8px; }
   #in3d .hc-ask { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.92); border: 2px solid #ffe27a; color: #f4ecd0; font: 600 17px system-ui; padding: 10px 14px; border-radius: 14px; text-align: center; white-space: nowrap; } #in3d .hc-ask div { margin-top: 8px; } #in3d .hc-ask [data-i="hy"] { background: #ffe27a; color: #2a1d10; }
   #in3d button.hc-go { position: absolute; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 24px; padding: 16px 34px; background: #2ecc71; color: #08210f; animation: shpulse .8s infinite; }
   #in3d .sl-hud { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; color: #fff; font: 600 17px system-ui; text-shadow: 0 1px 4px #000; }
@@ -6106,6 +6108,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 23, items: [
+    ['🏷️', 'What’s that tool?', 'In the 3D shed, the tool or machine closest to you now has a name tag. Tap or click anything to see what it is and how to hitch it.'],
+  ] },
   { v: 22, items: [
     ['🔗', 'Hitching asks first', 'Back up near a tool in the 3D shed and it asks “Hitch up the …?” — say yes for the hitch view, or No thanks to just park. Unhitch and you’re straight back to the driving view.'],
   ] },
@@ -8529,7 +8534,7 @@ function buildShed3D(s) {
   const k = 2 / TS, ox = (s.x + s.w / 2) * TS, oy = (s.y + s.h / 2) * TS, P = (x, y) => [(x - ox) * k, (y - oy) * k];
   const W = s.w * 2, D = s.h * 2, HW = 5.2;
   const root = document.createElement('div'); root.id = 'in3d';
-  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🗺️ Back to 2D</button><b>🚜 ${s.name}</b></div><div class="sh-btns"><button data-i="hitch" style="display:none">🔗 Hitch</button></div><div class="hc-hud" style="display:none"><b>🎯 Hitch view</b><div class="hc-gap"><i></i></div><span class="hc-txt"></span></div><button class="hc-go" style="display:none">🔗 CONNECT!</button><div class="hc-ask" style="display:none"><span></span><div><button data-i="hy">🔗 Yes, hitch it</button> <button data-i="hn">No thanks</button></div></div><button class="i3use" style="display:none"></button>
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🗺️ Back to 2D</button><b>🚜 ${s.name}</b></div><div class="sh-btns"><button data-i="hitch" style="display:none">🔗 Hitch</button></div><div class="hc-hud" style="display:none"><b>🎯 Hitch view</b><div class="hc-gap"><i></i></div><span class="hc-txt"></span></div><button class="hc-go" style="display:none">🔗 CONNECT!</button><div class="i3tag" style="display:none"></div><div class="i3info" style="display:none"></div><div class="hc-ask" style="display:none"><span></span><div><button data-i="hy">🔗 Yes, hitch it</button> <button data-i="hn">No thanks</button></div></div><button class="i3use" style="display:none"></button>
     <div class="i3help">${isTouch ? 'Drag on the left to walk / drive · buttons to get in and hitch' : 'WASD walk / drive · E get in / out · Q hitch / unhitch · drive out the door to go back to 2D'}</div>`;
   document.body.appendChild(root); document.body.classList.add('inside');
   const cvs = root.querySelector('canvas'), useBtn = root.querySelector('.i3use'), hitchBtn = root.querySelector('[data-i="hitch"]'), hcHud = root.querySelector('.hc-hud'), hcBar = root.querySelector('.hc-gap i'), hcTxt = root.querySelector('.hc-txt'), hcGo = root.querySelector('.hc-go'), hcAsk = root.querySelector('.hc-ask');
@@ -8579,10 +8584,27 @@ function buildShed3D(s) {
   root.querySelector('[data-i="out"]').onclick = () => exitHouse();
   I.onExit = () => { const m = driving || player; if (shedRects().some(r => r.key === s.key && inShed(r, m.x, m.y, 1))) shedSkip = s.key; camX = m.x; camY = m.y; };
   // touch: left side is a joystick
-  const ptr = new Map();
-  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} ptr.set(e.pointerId, { sx: e.clientX, sy: e.clientY }); });
-  cvs.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; I.touch = [clamp((e.clientX - p.sx) / 50, -1, 1), clamp((e.clientY - p.sy) / 50, -1, 1)]; });
-  const up = e => { ptr.delete(e.pointerId); if (!ptr.size) I.touch = null; }; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  const ptr = new Map(), tagEl = root.querySelector('.i3tag'), infoEl = root.querySelector('.i3info'), ray = new THREE.Raycaster();
+  const WORK_TXT = { cultivate: 'Loosens the soil so a field is ready to plant.', seed: 'Plants seeds in a cultivated field.', fertilize: 'Fertilized ground grows a bigger crop.', harvest: 'Cuts the crop when it’s ripe.', trailer: 'Carries grain from the combine to the bins.', mow: 'Cuts grass for hay.', bale: 'Rolls cut grass into bales.' };
+  const what = o => { const d = o.def, isV = !!d.L, e = isV ? (o.cat === 'atv' || o.cat === 'utv' ? '🏍️' : o.cat === 'combine' ? '🌾' : o.cat === 'tractor' ? '🚜' : '🚚') : '🔧'; return { e, name: o.name || d.name, isV, txt: d.desc || WORK_TXT[d.work] || (d.cap ? 'Hauls grain.' : '') }; };
+  const showInfo = o => {
+    const w = what(o), att = !w.isV && o.attached, dmg = w.isV ? Math.round(o.damage || 0) : 0;
+    let tip = '';
+    if (w.isV) tip = driving === o ? 'You’re driving this one.' : 'Walk up to it and press Get in.';
+    else if (att) tip = att === driving ? 'Hitched to what you’re driving.' : `Hitched to the ${att.name}.`;
+    else if (driving && driving.def.hitch) tip = canTow(driving, o) ? '🔗 Back up to its hitch ring and say Yes to hitch it.' : `Too big for the ${driving.name} — you need a bigger tractor.`;
+    else tip = 'Get in a tractor and back up to it to hitch it.';
+    infoEl.innerHTML = `<button class="x" aria-label="Close">×</button><b>${w.e} ${w.name}</b>${w.txt ? `<p>${w.txt}</p>` : ''}${w.isV && dmg ? `<p>🔧 ${dmg}% damaged${dmg > 50 ? ' — get it repaired at the Farm Office' : ''}</p>` : ''}${o.fill ? `<p>📦 Carrying ${Math.round(o.fill).toLocaleString()} L</p>` : ''}<p class="tip">${tip}</p>`;
+    infoEl.style.display = ''; infoEl.querySelector('.x').onclick = () => { infoEl.style.display = 'none'; }; clearTimeout(I.infoT); I.infoT = setTimeout(() => { infoEl.style.display = 'none'; }, 7000);
+  };
+  const pick = (cx, cy) => {
+    const r = cvs.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), cam);
+    const owner = new Map(); for (const [o, g] of models) g.traverse(m => owner.set(m, o));
+    for (const h of ray.intersectObjects([...models.values()], true)) { const o = owner.get(h.object); if (o) return o; } return null;
+  };
+  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} ptr.set(e.pointerId, { sx: e.clientX, sy: e.clientY, t: performance.now(), moved: 0 }); });
+  cvs.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.sx, e.clientY - p.sy)); if (p.moved < 10) return; I.touch = [clamp((e.clientX - p.sx) / 50, -1, 1), clamp((e.clientY - p.sy) / 50, -1, 1)]; });
+  const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (!ptr.size) I.touch = null; if (p && e.type === 'pointerup' && p.moved < 10 && performance.now() - p.t < 400) { const o = pick(e.clientX, e.clientY); if (o) showInfo(o); else infoEl.style.display = 'none'; } }; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
   I.resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 58; cam.updateProjectionMatrix(); };
   I.resize(); addEventListener('resize', I.resize);
   let pulse = null;
@@ -8633,6 +8655,16 @@ function buildShed3D(s) {
       if (hc.unT) { hcTxt.textContent = '🔓 Unhitched! Pull forward (W) to drive away'; hcBar.style.width = '100%'; hcBar.style.background = '#8fb3ff'; guide.material.color.set('#8fb3ff'); target.material.color.set('#8fb3ff'); }
       hcGo.style.display = hc.ok && !hc.unT ? '' : 'none';
     } else { guide.visible = target.visible = false; hcHud.style.display = 'none'; hcGo.style.display = 'none'; }
+    { // 🏷️ name tag over the closest tool / machine
+      const m0 = driving || player, H = driving && driving.def.hitch ? hitchPoint(driving) : m0; let best = null, bd = driving ? 260 : 110;
+      for (const o of [...impls, ...vehicles]) { if (o === driving || o.npc || (o.attached && o.attached === driving) || !near(o)) continue; if (driving && o.def.L) continue; const T = o.def.L ? o : (driving ? implHitch(o) : o), d = dist(T, H); if (d < bd) { bd = d; best = o; } }
+      if (best && !hc.on) { const w = what(best), [x, z] = P(best.x, best.y), v3 = new THREE.Vector3(x, best.def.L ? 2.6 : 1.05, z).project(cam);
+        const onScr = v3.z < 1 && Math.abs(v3.x) < .95 && Math.abs(v3.y) < .95; tagEl.style.display = '';
+        if (onScr) { tagEl.style.left = `${(v3.x + 1) / 2 * innerWidth}px`; tagEl.style.top = `${(1 - v3.y) / 2 * innerHeight}px`; }
+        else { tagEl.style.left = '50%'; tagEl.style.top = `${innerHeight - 150}px`; }
+        const t = onScr ? `${w.e} ${w.name}${!w.isV && best.attached ? ' (hitched)' : ''}` : `⬇️ ${w.name} behind you`; if (tagEl.textContent !== t) tagEl.textContent = t;
+      } else tagEl.style.display = 'none';
+    }
     // camera: behind the machine you drive, or looking into the shed on foot
     const [mx, mz] = P(m.x, m.y); let tgt, look;
     if (hc.on) { const H = hitchPoint(driving), a = driving.angle, [hx, hz] = P(H.x, H.y); tgt = new THREE.Vector3(hx + Math.cos(a) * .15, 3.3, hz + Math.sin(a) * .15); look = new THREE.Vector3(hx - Math.cos(a) * 1.3, 0, hz - Math.sin(a) * 1.3); }
