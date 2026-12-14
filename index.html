@@ -4283,7 +4283,7 @@ function newGame() {
   driving = null; [player.x, player.y] = HPH(7, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
-  npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); dog = null;
+  npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); fam.yardV = 1; dog = null;
   initNPCs(); syncFamily(); syncHerd(); seedNPCFields(); initNPCFarms(); initTraffic(); genOffers();
   camX = player.x; camY = player.y;
 }
@@ -4365,6 +4365,13 @@ function loadGame() {
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   shedRescue();
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
+  if (!(d.fam && d.fam.yardV) && (fam.yard || []).length) {   /* the house moved west across the road (v36): bring old yard decorations inside the new fence */
+    const old = fam.yard; fam.yard = [];
+    for (const d of old) { const big = !!(YARD[d.i] && YARD[d.i].big); let best = null, bd = 1e9;
+      for (let y = 13; y <= 29; y++) for (let x = 1; x <= 11; x++) { const dd = Math.hypot(x - Math.min(11, d.x * .6), y - d.y); if (dd < bd && yardFree(x, y, big)) { bd = dd; best = [x, y]; } }
+      if (best) { d.x = best[0]; d.y = best[1]; fam.yard.push(d); } else if (YARD[d.i]) money += YARD[d.i].p; }
+  }
+  fam.yardV = 1;
   return true;
 }
 
@@ -8694,7 +8701,7 @@ function shedClear() {   // older farms: anything built where the bigger home sh
   if (refund) { money += refund; setTimeout(() => toast(`🚜 Your machine shed got bigger! Things built in its way were refunded (+${fmt(refund)})`, null, 'good'), 2500); }
 }
 function shedRescue() {   // older farms: a machine parked where a new wall went up moves into a bay
-  if (fam) clearYardFor(HOME_SHED[0], HOME_SHED[1], HOME_SHED[0] + HOME_SHED[2] - 1, HOME_SHED[1] + HOME_SHED[3] - 1);
+  if (fam && !fam.yardV) clearYardFor(HOME_SHED[0], HOME_SHED[1], HOME_SHED[0] + HOME_SHED[2] - 1, HOME_SHED[1] + HOME_SHED[3] - 1);
   const bays = shedRects().flatMap(shedBays).concat(LOT_SPOTS);
   for (const o of [...vehicles.filter(v => !v.npc), ...impls.filter(i => !i.attached)]) {
     if (!SOLID.has(getT(Math.floor(o.x / TS), Math.floor(o.y / TS)))) continue;
