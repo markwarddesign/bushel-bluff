@@ -55,6 +55,11 @@
   .ccard { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 6px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.18); }
   .ccard span { font-size: 30px; } .ccard b { font-size: 13px; } .ccard small { font-size: 11px; opacity: .75; line-height: 1.25; } .ccard.got { background: rgba(255,255,255,.09); border: 1px solid rgba(255,226,122,.4); } .ccard.don { border-color: #9df09d; }
   .idle { background: rgba(255,226,122,.12); border: 1px solid rgba(255,226,122,.35); border-radius: 8px; padding: 8px 12px; }
+  .codebox { text-align: center; background: rgba(255,226,122,.1); border: 1px dashed rgba(255,226,122,.5); border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .codebox .code { font: bold 30px ui-monospace, Menlo, monospace; letter-spacing: 4px; color: #ffe27a; }
+  .fport { border-radius: 8px; background: #2c3a2e; vertical-align: middle; }
+  #visitBar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px; align-items: center; background: rgba(40,30,60,.92); color: #fff; padding: 6px 10px; border-radius: 12px; border: 2px solid #ff8fb1; font: 14px system-ui; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  #visitBar button { font: inherit; padding: 4px 10px; border-radius: 8px; border: 0; background: #ff8fb1; color: #2a1a2a; font-weight: 600; cursor: pointer; } #visitBar button:disabled { opacity: .5; }
   .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
@@ -278,7 +283,7 @@ const club = () => window.Clubhouse && window.Clubhouse.profile ? window.Clubhou
 const saveKey = () => club() ? SAVE_KEY + '.' + club().profile.id : SAVE_KEY;
 let started = false, cloudAt = 0, cloudBusy = false, cloudNote = '';
 function cloudPush(force) {
-  const C = club(); if (!C || !started || cloudBusy || (!force && Date.now() - cloudAt < 60000)) return;
+  const C = club(); if (!C || !started || visiting || cloudBusy || (!force && Date.now() - cloudAt < 60000)) return;
   const raw = localStorage.getItem(saveKey()); if (!raw) return;
   cloudBusy = true; cloudAt = Date.now();
   C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`).then(() => { cloudNote = 'saved'; }, () => { cloudNote = 'offline'; }).finally(() => { cloudBusy = false; });
@@ -2568,12 +2573,13 @@ function openHelp(first) {
   drawProfCv();
 }
 function openStart() {
+  if (visiting) { visiting = null; saveOverride = null; photos = null; visitBar(); }
   const hasSave = !!readSave();
   openModal(`<div class="hero"><div class="sun"></div><div class="cloud"></div><div class="logo">🌾</div><h1>Bushel Bluff</h1><div class="land"><div class="tag">Big fields · good neighbours · your farm</div></div></div>
     ${profileRow(true)}
     <div class="start-btns">${hasSave ? '<button data-act="cont">▶ Continue your farm</button><button class="sec" data-act="new">Start a new farm</button>' : '<button data-act="new">▶ Start farming</button>'}</div>
     <button class="link" data-act="howto">Controls &amp; how to play</button>`, {
-    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); maybeWhatsNew(); },
+    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); maybeWhatsNew(); setTimeout(() => checkMail(true), 4000); },
     new: () => { if (hasSave && !confirm('Start a new farm? This replaces your saved farm.')) return; newGame(); started = true; saveGame(); cloudPush(true); closeModal(); offerLesson(); },
     prof: () => { closeModal(); openProfile(true); },
     out: signOutProfile,
@@ -3738,7 +3744,8 @@ addEventListener('keydown', e => {
     case 'BracketLeft': setTimeSpeed(-1); break;
     case 'BracketRight': setTimeSpeed(1); break;
     case 'KeyH': openHelp(false); break;
-    case 'Escape': openPause(); break;
+    case 'Escape': visiting ? openVisitPause() : openPause(); break;
+    case 'KeyO': if (!visiting) openFamilyFarms(); break;
     case 'KeyN': toggleMinimap(); break;
     case 'KeyB': openJobs(); break;
     case 'KeyP': openPlanner(); break;
@@ -3766,7 +3773,7 @@ cv.addEventListener('click', e => {
 cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
 addEventListener('beforeunload', saveGame);
-document.addEventListener('visibilitychange', () => { if (document.hidden && started) { saveGame(); cloudPush(true); if (!modalOpen && !mini) openPause('away'); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && started) { saveGame(); cloudPush(true); if (!modalOpen && !mini) visiting ? openVisitPause() : openPause('away'); } });
 // ---------- idle timeout: pause the farm if nobody touches anything for a while ----------
 const IDLE_MS = 3 * 60 * 1000;
 let lastInput = performance.now();
@@ -3774,7 +3781,7 @@ for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'
 setInterval(() => {
   if (!started || document.hidden) return;
   if (modalOpen || mini || Object.values(keys).some(Boolean)) { lastInput = performance.now(); return; }   // already paused, in a mini-game, or holding a key
-  if (performance.now() - lastInput > IDLE_MS) { bigMap = false; saveGame(); cloudPush(true); openPause(true); }
+  if (performance.now() - lastInput > IDLE_MS) { bigMap = false; saveGame(); cloudPush(true); visiting ? openVisitPause() : openPause(true); }
 }, 5000);
 
 // ---------- touch controls ----------
@@ -3915,7 +3922,7 @@ function newGame() {
   camX = player.x; camY = player.y;
 }
 function saveGame() {
-  if (!started) return;   // never overwrite a save from the title screen
+  if (!started || visiting) return;   // never overwrite a save from the title screen or while visiting family   // never overwrite a save from the title screen
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
@@ -3931,6 +3938,7 @@ function saveGame() {
   } catch (e) { /* storage unavailable */ }
 }
 function readSave() {
+  if (saveOverride) return saveOverride;
   try { const d = JSON.parse(localStorage.getItem(saveKey())); if (d && d.st) return d; } catch (e) { /* corrupt */ }
   if (club()) return null;   // old-format saves belong to the guest slot
   for (const [key, OW] of OLD_SAVES) {
@@ -5989,7 +5997,7 @@ function openPause(idle) {
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
       ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('L', 'Collections', 'coll')}${K('O', 'Family farms', 'ffarms')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -6008,6 +6016,7 @@ function openPause(idle) {
     stuck: () => { closeModal(); unstick(); },
     stk: () => openStickers(openPause),
     coll: () => openCollections(),
+    ffarms: () => openFamilyFarms(),
     paint: () => openPaint(),
     decor: openDecor,
     out: signOutProfile,
@@ -6019,6 +6028,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 9, items: [
+    ['👪', 'Family farms (O)', 'Swap farm codes with family in person, then visit each other\'s farms! Look around, do a chore for them, and send gifts and notes to their mailbox.'],
+    ['📬', 'Mail', 'Gifts, notes and visits from family show up when you play.'],
+  ] },
   { v: 8, items: [
     ['🌾', 'The next generation', 'When your oldest is all grown up (14 days old), hand down the farm and keep playing as them! Grandma and Grandpa retire to the porch for stories, tips and treats.'],
     ['🌳', 'Family heirlooms', 'Every wedding plants a tree by the house that grows year after year. Your first tractor becomes the family heirloom, and the Family tree shows every generation.'],
@@ -6256,6 +6269,7 @@ const photoKey = () => 'bb.photos.' + saveKey();
 let photos = null, photoQ = null;
 function loadPhotos() { if (photos && photos._k === photoKey()) return; try { photos = JSON.parse(localStorage.getItem(photoKey()) || '{}'); } catch (e) { photos = {}; } photos._k = photoKey(); }
 function storePhotos() {
+  if (visiting) return;   // never touch your own album while visiting family
   const keep = new Set((fam.album || []).map(a => a.id));
   for (const k of Object.keys(photos)) if (k !== '_k' && !keep.has(k)) delete photos[k];
   const ids = (fam.album || []).map(a => a.id).filter(id => photos[id]);
@@ -6516,7 +6530,7 @@ function judgeYard() {   // last day of fall: the county judges the prettiest fa
   if (s < 80) addMoment(r[0].split(' ')[0], `${r[0].slice(3)} at the county yard contest`, atHome());
 }
 function homeTick(dt) {
-  updateHerd(dt); updatePhotoQ(dt); momentsTick(dt); exploreTick(dt);
+  updateHerd(dt); updatePhotoQ(dt); momentsTick(dt); exploreTick(dt); checkMail();
   if (fam && fam.jDay !== today() && season === 2 && dayOfSeason(today()) === SEASON_DAYS - 1 && started) { fam.jDay = today(); judgeYard(); }
 }
 
@@ -6605,6 +6619,11 @@ const STICKERS = [
   ['meetfam', '🤝', 'Meet the family', 'Meet your sweetheart\'s family'],
   ['blessing', '💛', 'Family blessing', 'Win over your sweetheart\'s family'],
   ['legacy', '🌾', 'Next generation', 'Hand the farm down to your grown-up kid'],
+  ['family', '👪', 'Family farms', 'Add a family farm with their code'],
+  ['visit', '🚜', 'Road trip', 'Visit a family member\'s farm'],
+  ['gift', '🎁', 'Generous', 'Send a gift to family'],
+  ['helper', '🧹', 'Good helper', 'Do a chore at a family farm'],
+  ['mail', '📬', 'You\'ve got mail', 'Get mail from family'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -7123,6 +7142,118 @@ function drawWeddingTrees(g) {   // one tree per family wedding, growing a littl
     g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * .3, y - r * .6, r * .45, 0, 7); g.fill();
     if (season === 0 && r > 12) { g.fillStyle = '#ffc0d8'; for (let q = 0; q < 6; q++) { g.beginPath(); g.arc(x + Math.cos(q * 1.1) * r * .6, y - r * .3 + Math.sin(q * 1.1) * r * .6, 2.2, 0, 7); g.fill(); } }
   });
+}
+
+// =====================================================================
+//  👪 Family farms — swap farm codes in person, visit each other's farms, send gifts & notes
+// =====================================================================
+let visiting = null, saveOverride = null, mailAt = 0, mailBusy = false;
+const FGIFTS = [
+  ['cash', '💵', '$100 to spend', 100], ['pie', '🥧', 'Apple pie', 30], ['honey', '🍯', 'Jar of honey', 25], ['flowers', '💐', 'Bouquet of flowers', 50], ['fish', '🐟', 'A fish from your cooler', 0],
+];
+const FNOTES = ['❤️ Miss you!', '🌟 Your farm is awesome!', '🏡 Come visit my farm!', '🐮 I love your animals!', '🎂 Happy birthday!', '🚜 Let\'s farm together soon!', '😂 Big Al says hi!'];
+const GIFT_GET = { cash: 100, pie: 60, honey: 40 };
+async function openFamilyFarms() {
+  const C = club();
+  if (!C) { openModal(`<h1>👪 Family farms</h1><p>Visit your family's farms, send them gifts and leave notes in their mailbox!</p><p>You need a Clubhouse profile first — make one on the start screen (it's free and takes a minute).</p><div class="row-btns"><button data-act="close">OK</button></div>`, { close: closeModal }); return; }
+  openModal(`<h1>👪 Family farms</h1><p class="muted">Loading…</p>`, {});
+  let r; try { r = await C.friends(CLUB_GAME); } catch (e) { openModal(`<h1>👪 Family farms</h1><p>Couldn't reach the Clubhouse — are you online?</p><div class="row-btns"><button data-act="close">OK</button></div>`, { close: closeModal }); return; }
+  const fr = r.friends || [];
+  openModal(`<h1>👪 Family farms</h1>
+    <div class="codebox"><div class="muted">Your farm code — tell it to family in person:</div><div class="code">${r.code.slice(0, 4)} ${r.code.slice(4)}</div></div>
+    ${fr.length ? `<table>${fr.map((f, i) => `<tr><td><canvas class="fport" data-i="${i}" width="48" height="48"></canvas></td><td><b>${f.name.replace(/[<>&]/g, '')}</b><div class="muted">${f.summary ? f.summary.replace(/[<>&]/g, '') : 'No farm yet'}</div></td><td class="r"><button data-act="visit" data-arg="${i}" ${f.summary ? '' : 'disabled'}>🚜 Visit</button> <button class="sec" data-act="gift" data-arg="${i}">🎁 Gift</button> <button class="sec" data-act="rm" data-arg="${i}" title="Remove">✖</button></td></tr>`).join('')}</table>` : '<p>No family farms yet. Ask a cousin, brother or sister for their farm code and type it below!</p>'}
+    <h2>Add a family farm</h2><div class="row-btns"><input id="fcode" maxlength="9" placeholder="ABCD 1234" style="text-transform:uppercase;font-size:18px;letter-spacing:2px;width:150px"><button data-act="add">Add</button></div>
+    <div class="row-btns"><button class="sec" data-act="close">Close</button></div>`, {
+    add: async () => { const code = (document.getElementById('fcode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 8) { toast('Farm codes have 8 letters and numbers', 'fc', 'bad'); return; }
+      try { const x = await C.addFriend(code); sticker('family'); toast(`👪 ${x.friend.name} is now on your family farms list!`, null, 'good'); openFamilyFarms(); } catch (e) { toast(e.message, 'fc', 'bad'); } },
+    visit: i => startVisit(fr[+i]),
+    gift: i => openGiftMenu(fr[+i], openFamilyFarms),
+    rm: async i => { const f = fr[+i]; if (!confirm(`Remove ${f.name} from your family farms? You can add them again with their code.`)) return; try { await C.removeFriend(f.id); } catch (e) { toast(e.message, 'fc', 'bad'); } openFamilyFarms(); },
+    close: closeModal,
+  });
+  document.querySelectorAll('.fport').forEach(cv => { try { C.drawPortrait(cv, fr[+cv.dataset.i].avatar); } catch (e) { /* old avatar */ } });
+  const inp = document.getElementById('fcode'); if (inp) inp.addEventListener('keydown', e => e.stopPropagation());
+}
+function myMoney() { return visiting ? visiting.money - visiting.spent : money; }
+function openGiftMenu(f, back) {
+  const fishN = visiting ? visiting.fish : cooler.length;
+  openModal(`<h1>🎁 Send something to ${f.name.replace(/[<>&]/g, '')}</h1><p class="muted">It shows up in their mailbox next time they play. You have ${fmt(myMoney())}.</p>
+    <h2>Gifts</h2><div class="pkeys">${FGIFTS.map(([k, e, n, c]) => `<button class="pk" data-act="g" data-arg="${k}" ${(k === 'fish' ? fishN : myMoney() >= c) ? '' : 'disabled'}><kbd>${e}</kbd><span>${n}${c ? ' · ' + fmt(c) : ''}</span></button>`).join('')}</div>
+    <h2>Notes</h2><div class="pkeys">${FNOTES.map((t, i) => `<button class="pk" data-act="n" data-arg="${i}"><span>${t}</span></button>`).join('')}</div>
+    <div class="row-btns"><button class="sec" data-act="back">Back</button></div>`, {
+    g: async k => { const g = FGIFTS.find(x => x[0] === k); if (k !== 'fish' && myMoney() < g[3]) return;
+      const data = { k, from: farmerName() }; if (k === 'fish') { const fish = visiting ? visiting.fishList.shift() : cooler.shift(); if (!fish) return; data.fish = fish; if (visiting) { visiting.fish--; visiting.gaveFish = (visiting.gaveFish || 0) + 1; } }
+      try { await club().sendMail(f.id, CLUB_GAME, data); if (visiting) visiting.spent += g[3]; else { money -= g[3]; saveGame(); } sticker('gift'); toast(`🎁 Sent ${g[2].toLowerCase()} to ${f.name}!`, null, 'good'); sfxDing(); back(); }
+      catch (e) { toast(e.message, 'fc', 'bad'); } },
+    n: async i => { try { await club().sendMail(f.id, CLUB_GAME, { k: 'note', t: FNOTES[+i], from: farmerName() }); toast(`💌 Note sent to ${f.name}!`, null, 'good'); back(); } catch (e) { toast(e.message, 'fc', 'bad'); } },
+    back,
+  });
+}
+async function startVisit(f) {
+  const C = club(); if (!C || visiting) return;
+  openModal(`<h1>🚜 Driving over to ${f.name.replace(/[<>&]/g, '')}'s farm…</h1><p class="muted">Loading their farm</p>`, {});
+  let got; try { got = await C.loadFriend(f.id, CLUB_GAME); } catch (e) { got = null; }
+  if (!got || !got.data || !got.data.st) { openModal(`<h1>Hmm…</h1><p>Couldn't load ${f.name}'s farm. Maybe they haven't saved one yet.</p><div class="row-btns"><button data-act="ok">OK</button></div>`, { ok: openFamilyFarms }); return; }
+  saveGame(); cloudPush(true);
+  const fishList = cooler.slice();
+  visiting = { f, money, spent: 0, fish: fishList.length, fishList, chore: false, day: today() };
+  saveOverride = got.data;
+  try { loadGame(); } catch (e) { console.error(e); saveOverride = null; visiting = null; loadGame(); toast('That farm is from a newer version — ask them to play once first', null, 'bad'); closeModal(); return; }
+  saveOverride = null; photos = null; started = true;
+  if (driving) { driving = null; }
+  const [hx, hy] = HP(6.5, 27.5); player.x = hx; player.y = hy; camX = hx; camY = hy;
+  closeModal(); visitBar(); sticker('visit');
+  toast(`🏡 Welcome to ${f.name}'s farm! Look around — nothing here changes their farm. Press Esc to go home.`, null, 'good');
+  try { const k = 'bb.visited.' + f.id; if (sessionStorage.getItem(k) !== String(visiting.day)) { sessionStorage.setItem(k, String(visiting.day)); C.sendMail(f.id, CLUB_GAME, { k: 'visit', from: farmerName() }); } } catch (e) { /* offline */ }
+}
+function endVisit() {
+  if (!visiting) return;
+  const v = visiting; visiting = null; saveOverride = null; photos = null;
+  if (!loadGame()) newGame();
+  started = true; money -= v.spent; if (v.gaveFish) cooler.splice(0, v.gaveFish);
+  if (v.chore) { money += 0; }
+  visitBar(); closeModal(); saveGame();
+  toast(`🏠 Home sweet home!${v.spent ? ` (You spent ${fmt(v.spent)} on gifts.)` : ''}`, null, 'good');
+}
+function visitBar() {
+  let b = document.getElementById('visitBar');
+  if (!visiting) { if (b) b.remove(); document.body.classList.remove('visiting'); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'visitBar'; document.body.appendChild(b); }
+  b.innerHTML = `<span>🏡 Visiting <b>${visiting.f.name.replace(/[<>&]/g, '')}</b>'s farm</span><button data-v="gift">🎁 Gift</button><button data-v="chore" ${visiting.chore ? 'disabled' : ''}>🧹 Do a chore</button><button data-v="home">🏠 Go home</button>`;
+  b.onclick = e => { const a = e.target.closest('button'); if (!a) return; if (a.dataset.v === 'home') endVisit(); else if (a.dataset.v === 'gift') openGiftMenu(visiting.f, closeModal); else if (a.dataset.v === 'chore') doChore(); };
+  document.body.classList.add('visiting');
+}
+async function doChore() {
+  if (!visiting || visiting.chore) return;
+  const what = pickOne(['swept the porch', 'fed the chickens', 'watered the garden', 'stacked the hay bales', 'washed the tractor', 'pulled the weeds']);
+  try { await club().sendMail(visiting.f.id, CLUB_GAME, { k: 'chore', what, from: farmerName() }); visiting.chore = true; visitBar(); sticker('helper'); toast(`🧹 You ${what} for ${visiting.f.name}! They'll get a thank-you surprise.`, null, 'good'); sfxDing(); }
+  catch (e) { toast(e.message, 'fc', 'bad'); }
+}
+function openVisitPause() {
+  openModal(`<h1>🏡 Visiting ${visiting.f.name.replace(/[<>&]/g, '')}</h1><p>You're looking around their farm. Nothing you do here changes it — but gifts, notes and chores reach their mailbox!</p>
+    <div class="row-btns pbig"><button data-act="stay">👀 Keep looking around</button><button class="sec" data-act="gift">🎁 Send a gift or note</button><button class="sec" data-act="home">🏠 Go home</button></div>`,
+    { stay: closeModal, gift: () => openGiftMenu(visiting.f, openVisitPause), home: endVisit });
+}
+async function checkMail(force) {
+  const C = club(); if (!C || visiting || mailBusy || !started || (!force && Date.now() - mailAt < 120000) || modalOpen || mini) return;
+  mailBusy = true; mailAt = Date.now();
+  let mail = []; try { mail = await C.mail(CLUB_GAME); } catch (e) { mail = []; }
+  mailBusy = false;
+  if (!mail.length || visiting || modalOpen) return;
+  const rows = [];
+  for (const m of mail) {
+    const d = m.data || {}, who = (d.from || m.fromName || 'Someone').replace(/[<>&]/g, '') + (d.from && d.from !== m.fromName ? ` (${m.fromName.replace(/[<>&]/g, '')})` : '');
+    if (d.k === 'visit') rows.push(['👋', `${who} visited your farm!`]);
+    else if (d.k === 'note') rows.push(['💌', `${who}: "${String(d.t || '').replace(/[<>&]/g, '').slice(0, 60)}"`]);
+    else if (d.k === 'chore') { money += 75; stats.earned += 75; rows.push(['🧹', `${who} ${String(d.what || 'helped out').replace(/[<>&]/g, '').slice(0, 40)} at your farm! (+$75)`]); }
+    else if (d.k === 'flowers') { fam.bouquets++; rows.push(['💐', `${who} sent you a bouquet of flowers!`]); }
+    else if (d.k === 'fish' && d.fish && typeof d.fish.n === 'string') { cooler.push({ n: d.fish.n.slice(0, 20), v: clamp(+d.fish.v || 30, 1, 700) }); rows.push(['🐟', `${who} sent you a ${d.fish.n.slice(0, 20).replace(/[<>&]/g, '')}! It's in your cooler.`]); }
+    else if (GIFT_GET[d.k]) { const g = FGIFTS.find(x => x[0] === d.k); money += GIFT_GET[d.k]; stats.earned += GIFT_GET[d.k]; rows.push([g[1], `${who} sent you ${d.k === 'cash' ? 'some spending money' : g[2].toLowerCase()}! (+${fmt(GIFT_GET[d.k])})`]); }
+  }
+  try { await C.markRead(mail.map(m => m.id)); } catch (e) { return; }
+  if (!rows.length) return;
+  sticker('mail'); sfxDing(); saveGame();
+  openModal(`<h1>📬 You've got mail!</h1>${rows.map(([e, t]) => `<div class="prow"><span class="pe">${e}</span><div>${t}</div></div>`).join('')}<div class="row-btns"><button data-act="ok">Yay!</button><button class="sec" data-act="farms">👪 Family farms</button></div>`, { ok: closeModal, farms: openFamilyFarms });
 }
 
 // ---------- main loop ----------
