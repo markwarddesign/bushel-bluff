@@ -2016,10 +2016,14 @@ function eject(v, stun, msg) {
   if (!placePlayerNear(v)) { player.x = v.x; player.y = v.y; }
   player.stun = stun; toast(msg, null, 'bad');
 }
+// 🐴🦕 animals don't break — they get hurt, and the vet comes instead of the tow truck
+const isAnimal = v => era === 'dino' ? v.cat !== 'boat' : era === 'e1880' && v.cat !== 'combine' && v.cat !== 'boat';
+const vetName = () => era === 'dino' ? 'the dino doctor' : 'Doc Jess, the horse doctor';
 function wreck(v) {
   v.wrecked = true; v.speed = 0; v.ai = null; if (v.cat === 'combine') v.unloading = false;
-  emit(v.x, v.y, 'rgba(60,60,60,.8)', 20, 20, 2, 40, 6, -25);
-  if (driving === v) eject(v, .8, `🔥 The ${v.name} is wrecked!`); else toast(`🔥 The ${v.name} is wrecked!`, null, 'bad');
+  const hurt = isAnimal(v), msg = hurt ? `🤕 The ${v.name} got hurt and needs the vet!` : `🔥 The ${v.name} is wrecked!`;
+  if (!hurt) emit(v.x, v.y, 'rgba(60,60,60,.8)', 20, 20, 2, 40, 6, -25);
+  if (driving === v) eject(v, .8, msg); else toast(msg, null, 'bad');
   setTimeout(() => { if (!modalOpen && !mini && v.wrecked) openWreck(v); }, 900);
 }
 function repairCost(v) { return Math.round(v.damage * v.def.repair + (v.wrecked ? 250 : 0)); }
@@ -2037,12 +2041,16 @@ function repairVehicle(v) {
       const p = freeSpot(v.cat === 'semi' ? TRUCK_SPOTS : LOT_SPOTS); v.x = p.x; v.y = p.y; v.angle = 0; v.speed = 0;
     }
   }
-  toast(towed ? `${v.name} towed and repaired (${fmt(cost)})` : `${v.name} repaired (${fmt(cost)})`, null, 'good');
+  toast(isAnimal(v) ? `🩺 ${vetName().replace(/^t/, 'T')} patched up the ${v.name} (${fmt(cost)})${towed ? ' — resting at the stable' : ''}` : towed ? `${v.name} towed and repaired (${fmt(cost)})` : `${v.name} repaired (${fmt(cost)})`, null, 'good');
   saveGame(); return true;
 }
 function openWreck(v) {
   const cost = repairCost(v);
-  openModal(`<h1>💥 ${v.name} wrecked</h1><p>It won't run until it's fixed. The tow truck can haul it ${v.cat === 'boat' ? 'back onto its trailer' : 'to a dealer lot'} and the mechanic will fix it up.</p>
+  if (isAnimal(v)) openModal(`<h1>🤕 The ${v.name} is hurt</h1><p>${era === 'dino' ? 'Your dinosaur needs rest and a check-up.' : 'Your horses are limping and need care.'} Call ${vetName()} — they’ll bandage them up and let them rest ${era === 'dino' ? 'in the dino pen' : 'at the livery stable'}.</p>
+    <p>Vet visit: <b>${fmt(cost)}</b> · You have ${fmt(money)}</p>
+    <div class="row-btns"><button data-act="pay" ${money < cost ? 'disabled' : ''}>🩺 Call the vet — ${fmt(cost)}</button><button class="sec" data-act="close">Not now</button></div>`,
+    { pay: () => { repairVehicle(v); closeModal(); }, close: closeModal });
+  else openModal(`<h1>💥 ${v.name} wrecked</h1><p>It won't run until it's fixed. ${era === 'e1880' ? 'A team of horses can haul it to the blacksmith, who will fix it up.' : `The tow truck can haul it ${v.cat === 'boat' ? 'back onto its trailer' : 'to a dealer lot'} and the mechanic will fix it up.`}</p>
     <p>Tow + repair: <b>${fmt(cost)}</b> · You have ${fmt(money)}</p>
     <div class="row-btns"><button data-act="pay" ${money < cost ? 'disabled' : ''}>Pay ${fmt(cost)}</button><button class="sec" data-act="close">Leave it for now</button></div>`,
     { pay: () => { repairVehicle(v); closeModal(); }, close: closeModal });
@@ -2503,7 +2511,7 @@ function openShop(mode) {
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(pr(d.price)), buyBtn('boat', t, pr(d.price))); }).join('');
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(pr(d.price)), buyBtn('buy', t, pr(d.price))); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
-  const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); return row(v.name, v.wrecked ? '<span class="down">Wrecked — needs a tow</span>' : `${Math.round(v.damage)}% damaged`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
+  const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); const a = isAnimal(v); return row(v.name, v.wrecked ? `<span class="down">${a ? 'Hurt — needs the vet' : 'Wrecked — needs a tow'}</span>` : `${Math.round(v.damage)}% ${a ? 'sore' : 'damaged'}`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, a ? '🩺 Call the vet' : v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   const catalogue = `<h2>Tractors & combines</h2><table>${fm}</table>
     <h2>4-wheelers & side-by-sides</h2><table>${vh}</table>
@@ -4025,7 +4033,7 @@ function updateTouchUI() {
   let use = 'Use';
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
-  else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
+  else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? (isAnimal(nv) ? 'Vet' : 'Repair') : rideOn(nv) ? 'Ride' : 'Drive';
   else if (z) use = { shop: 'Office', dealer: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', coop: 'Go in', barn: 'Go in', bloom: 'Go in', bdoor: 'Go in', trucks: 'Trucks', townhall: 'Go in', diner: 'Go in', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
@@ -4199,7 +4207,7 @@ function update(dt) {
       else if (tsNow() > 0) updateAI(v, dt * tsNow());
     }
     if (v.flip > 0) v.flip = Math.max(0, v.flip - dt);
-    if ((v.wrecked || v.damage > 55) && Math.random() < dt * (v.wrecked ? 10 : 3)) emit(v.x, v.y, 'rgba(70,70,70,.6)', 1, 10, 1.6, 10, 4, -22);
+    if ((v.wrecked || v.damage > 55) && !isAnimal(v) && Math.random() < dt * (v.wrecked ? 10 : 3)) emit(v.x, v.y, 'rgba(70,70,70,.6)', 1, 10, 1.6, 10, 4, -22);
   }
   farmBrains(dt);
   updateWeather(dt);
@@ -4727,7 +4735,7 @@ function updateHUD() {
   else if (exploreHint()) ctxHint = exploreHint();
   else if (driving && driving.cat === 'boat') ctxHint = nearRamp(driving) ? 'E · load the boat onto its trailer' : 'F · cast a line · E at the dock/shore to get out';
   else if (nn) ctxHint = `E · talk to ${nn.name}`;
-  else if (nv) ctxHint = nv.npc ? `That's ${npcName(nv.npc)}'s` : `E · ${nv.wrecked ? 'tow & repair' : nv.ai ? 'take over' : 'drive'} ${nv.name}${z && z.id !== 'ramp' ? ` (step away from it to use the ${z.label.split(' ·')[0]})` : ''}`;
+  else if (nv) ctxHint = nv.npc ? `That's ${npcName(nv.npc)}'s` : `E · ${nv.wrecked ? (isAnimal(nv) ? 'call the vet for' : 'tow & repair') : nv.ai ? 'take over' : rideOn(nv) ? 'ride' : 'drive'} ${nv.name}${z && z.id !== 'ramp' ? ` (step away from it to use the ${z.label.split(' ·')[0]})` : ''}`;
   else if (z) {
     if (z.id === 'ramp') ctxHint = driving && driving.hitch && driving.hitch.type === 'boatTrailer' && driving.hitch.hasBoat ? 'Back the trailer to the water · E · launch the boat' : 'Back a boat trailer down here to launch';
     else if (z.id === 'bins') ctxHint = xfer ? 'Auger running…' : driving ? 'E · grain bins: unload or load out' : 'Drive a trailer, semi or combine here';
@@ -6220,6 +6228,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 28, items: [
+    ['🩺', 'Call the vet', 'In the 1880s and dinosaur times, a banged-up horse or dino gets hurt instead of wrecked — call the vet to patch it up. And you now get ON a horse instead of in it!'],
+  ] },
   { v: 27, items: [
     ['📻', 'The real 1950s', 'The 1950s farm has real history now! Stack square hay bales, win a 4-H ribbon at the county fair, plow along the contour to save the soil, candle eggs and answer the party-line phone — but only when it’s YOUR ring.'],
     ['🛤️', 'Every era looks the part', 'The 1880s have dirt roads, wooden boardwalks, hitching posts, wooden barns and horse-drawn tools. The 1950s have disc harrows, gravity wagons and rounded old pickups.'],
@@ -8683,6 +8694,12 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
   }
   return false;
 }
+// what you ride ON (a horse, a dinosaur) vs. what you get IN — the words follow the era
+const rideOn = v => v.cat === 'horse' || (era === 'e1880' && (v.cat === 'atv' && !/utv/.test(v.kind))) || era === 'dino';
+function getInWords(v) {
+  const e = v.cat === 'horse' || (era === 'e1880' && v.cat === 'atv' && !/utv/.test(v.kind)) ? '🐴' : era === 'dino' ? '🦕' : era === 'e1880' ? (v.cat === 'combine' ? '⚙️' : '🐎') : v.cat === 'boat' ? '🚤' : v.cat === 'atv' || v.cat === 'utv' ? (era === 'e1950' ? '🛻' : '🏍️') : v.cat === 'semi' ? '🚚' : '🚜';
+  return rideOn(v) ? `${e} Get on the ${v.name}` : era === 'e1880' && v.cat !== 'combine' ? `${e} Drive the ${v.name}` : `${e} Get in the ${v.name}`;
+}
 function vehModel3D(v, k, M) {
   const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = v.paint || (ERA_COLORS[era] || {})[v.cat] || v.color || v.def.color || '#c0392b', cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
   const wheel = (r, w, x, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), M('#1d1d1d')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .45, r * .45, w + .02, 10), M('#f1c40f')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); };
@@ -8837,7 +8854,7 @@ function buildShed3D(s) {
     hitchBtn.style.display = driving && driving.cat !== 'boat' && !hc.on && !hc.ask ? '' : 'none';
     hitchBtn.textContent = driving && attachedOf(driving) ? `⛓️ Unhitch ${attachedOf(driving).def.name}` : cand ? `🔗 Hitch the ${cand.def.name}` : '🔗 Hitch (back up to a tool)';
     hitchBtn.classList.toggle('hot', !!cand);
-    const nv = !driving && nearestVehicle(); const label = driving ? `🚶 Get out <kbd>E</kbd>` : nv && !nv.npc ? `🚜 Get in the ${nv.name} <kbd>E</kbd>` : '';
+    const nv = !driving && nearestVehicle(); const label = driving ? `🚶 ${rideOn(driving) ? 'Get off' : 'Get out'} <kbd>E</kbd>` : nv && !nv.npc ? `${getInWords(nv)} <kbd>E</kbd>` : '';
     if (label !== I.lbl) { I.lbl = label; useBtn.innerHTML = label; useBtn.style.display = label ? '' : 'none'; }
     // 🎯 hitch view: backing toward a tool switches to a camera over the drawbar
     for (const v of vehicles) if (v.flip > 0) v.flip = Math.max(0, v.flip - dt);   // a tumble wears off in 3D too
