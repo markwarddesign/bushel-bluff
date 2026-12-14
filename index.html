@@ -59,7 +59,7 @@
   #in3d .i3talk p { margin: 8px 0 10px; } #in3d .i3talk .ch { display: flex; flex-wrap: wrap; gap: 8px; } #in3d .i3talk .ch button { background: #2e3b2e; border: 1px solid #e8d48a; font-size: 15px; } #in3d .i3talk kbd { color: #ffe27a; font-size: 12px; }
   body.inside #hud, body.inside #prices, body.inside #hints, body.inside #mmwrap, body.inside #mmshow, body.inside #stick, body.inside #btns, body.inside #topbtns, body.inside #coach { display: none !important; }
   body.decor #hud, body.decor #prices, body.decor #hints, body.decor #mmwrap, body.decor #mmshow, body.decor #stick, body.decor #btns, body.decor #topbtns { display: none !important; }
-  #decorbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(980px, 96vw); padding: 10px 12px; z-index: 30; }
+  #decorbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(980px, 96vw); padding: 10px 12px; z-index: 30; pointer-events: auto; }
   #decorbar .dtop { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; } #decorbar .dtop .done { margin-left: auto; }
   #decorbar .dbtn.lock { opacity: .5; }
   #decorbar .ditems { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
