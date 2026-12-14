@@ -6735,6 +6735,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 48, items: [
+    ['🖌️', 'Paint and demolish big areas', 'In Build mode, hold the mouse down and drag to paint paths, roads, grass, fences and ponds — or to demolish. Shift+click fills a whole box from your last tile. Tap ✋ Move when you want to drag the map instead.'],
+  ] },
   { v: 47, items: [
     ['💥', 'Demolish in Build mode', 'The Remove tool is now 💥 Demolish: knock down anything you built (you get your money back), or clear trees, rocks and fences on your land for $20 each. Build mode also works in your house yard now, and the item buttons respond again.'],
   ] },
@@ -8241,11 +8244,12 @@ function closeBuild() {
 function buildBar() {
   let b = document.getElementById('decorbar'); if (!b) { b = document.createElement('div'); b.id = 'decorbar'; b.className = 'panel'; document.body.appendChild(b); }
   const L = farmLevel(), next = FARM_LEVELS[L], inc = buildIncome();
-  b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm" title="Knock down things you built, or clear trees, rocks and fences on your land">💥 Demolish</button><button class="dbtn done" data-d="done">✅ Done</button></div>
+  b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${paintTool() ? (isTouch ? 'Tap or drag to paint · ✋ Move to scroll' : 'Click or drag to paint · Shift+click fills a box · WASD or ✋ Move to scroll') : isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.pan ? 'on' : ''}" data-d="pan" title="Drag the map around instead of painting">✋ Move</button><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm" title="Knock down things you built, or clear trees, rocks and fences on your land">💥 Demolish</button><button class="dbtn done" data-d="done">✅ Done</button></div>
     <div class="ditems">${Object.entries(BITEMS).filter(([id]) => !BHIDE.has(id)).map(([id, I]) => { const lock = I[5] > L; return `<button class="dbtn ${!bmode.rm && bmode.sel === id ? 'on' : ''} ${lock ? 'lock' : ''}" data-d="${id}" title="${I[1]}${I[9] ? ' — ' + I[9] : ''}"><span>${lock ? '🔒' : I[0]}</span><small>${I[1]}<br>${lock ? 'Level ' + I[5] : fmt(I[2])}</small></button>`; }).join('')}</div>`;
   b.onclick = e => { const t = e.target.closest('[data-d]'); if (!t) return; const d = t.dataset.d; audio();
     if (d === 'done') { closeBuild(); return; }
-    if (d === 'rm') { bmode.rm = !bmode.rm; if (bmode.rm) toast('💥 Demolish — click something you built to knock it down (you get your money back), or clear a tree, rock or fence on your land for $' + DEMO_COST, 'bld'); }
+    if (d === 'pan') bmode.pan = !bmode.pan;
+    else if (d === 'rm') { bmode.rm = !bmode.rm; if (bmode.rm) toast('💥 Demolish — click something you built to knock it down (you get your money back), or clear a tree, rock or fence on your land for $' + DEMO_COST, 'bld'); }
     else { const I = BITEMS[d]; if (I[5] > farmLevel()) { toast(`🔒 The ${I[1].toLowerCase()} unlocks at farm level ${I[5]} — earn ${fmt(FARM_LEVELS[I[5] - 1])} in total`, 'bld', 'bad'); return; } bmode.sel = d; bmode.rm = false; if (I[9]) toast(`${I[0]} ${I[1]} — ${I[9]}`, 'bld'); }
     buildBar(); };
 }
@@ -8316,6 +8320,11 @@ function drawBuild(g, now, onScreen) {
   const x0 = Math.floor((bmode.cx - VW / zoom / 2) / TS), x1 = Math.ceil((bmode.cx + VW / zoom / 2) / TS), y0 = Math.floor((bmode.cy - VH / zoom / 2) / TS), y1 = Math.ceil((bmode.cy + VH / zoom / 2) / TS);
   g.fillStyle = 'rgba(157,240,157,.14)';
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (onMyLand(x, y) && canBuildTile(x, y, false)) g.fillRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2);
+  if (bmode.hover && bmode.last && paintTool() && (keys.ShiftLeft || keys.ShiftRight)) {   // Shift: preview the box you'll fill
+    const [ax, ay] = bmode.last, [bx, by] = bmode.hover, x0 = Math.min(ax, bx), y0 = Math.min(ay, by);
+    g.save(); g.setLineDash([8, 6]); g.strokeStyle = bmode.rm ? '#ff6b6b' : '#9df09d'; g.lineWidth = 3; g.fillStyle = bmode.rm ? 'rgba(255,107,107,.15)' : 'rgba(157,240,157,.15)';
+    g.fillRect(x0 * TS, y0 * TS, (Math.abs(bx - ax) + 1) * TS, (Math.abs(by - ay) + 1) * TS); g.strokeRect(x0 * TS, y0 * TS, (Math.abs(bx - ax) + 1) * TS, (Math.abs(by - ay) + 1) * TS); g.restore();
+  }
   if (bmode.hover) {
     const [x, y] = bmode.hover;
     if (bmode.rm) { const o = objAt(x, y); g.strokeStyle = '#ff6b6b'; g.lineWidth = 3; if (o) { const I = BITEMS[o.k]; g.strokeRect(o.x * TS, o.y * TS, I[3] * TS, I[4] * TS); } else if (editAt(x, y) || canDemo(x, y)) g.strokeRect(x * TS, y * TS, TS, TS); }
@@ -8325,7 +8334,38 @@ function drawBuild(g, now, onScreen) {
   }
 }
 
-cv.addEventListener('pointerdown', e => { if (bmode) bmode.drag = { x: e.clientX, y: e.clientY, cx: bmode.cx, cy: bmode.cy, moved: false }; });
+// 🖌️ paths, roads, grass, fences, ponds and Demolish paint as you drag; Shift+click fills the box from your last tile
+const paintTool = () => !!bmode && !bmode.pan && (bmode.rm || !!(BITEMS[bmode.sel] && BITEMS[bmode.sel][6]));
+function buildAt(x, y, quiet) { const bt = buildTile, t0 = toast; buildTile = () => [x, y]; if (quiet) toast = () => {}; try { buildClick0(0, 0); } finally { buildTile = bt; toast = t0; } }
+const buildSig = () => build.e.length + ',' + build.o.length + ',' + money;
+function paintAt(x, y) { const P = bmode.paint; if (P.last && P.last[0] === x && P.last[1] === y) return; const c0 = buildSig(); buildAt(x, y, P.tries++ > 0); if (buildSig() !== c0) P.n++; P.last = [x, y]; bmode.last = [x, y]; }
+function paintDone(m0, what) {
+  const spent = m0 - money; syncBuildZones(); buildBar();
+  if (what > 1) toast(bmode.rm ? (spent >= 0 ? `💥 Cleared ${what} spots · ${fmt(spent)}` : `💥 Knocked down — ${fmt(-spent)} back`) : `🖌️ Painted ${what} tiles · ${fmt(spent)}`, null, 'good');
+}
+function areaBuild([ax, ay], [bx, by]) {
+  const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 900) { toast('That box is too big — try a smaller one (up to 30 × 30)', 'bld', 'bad'); return; }
+  const m0 = money; let n = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c0 = buildSig(); buildAt(x, y, true); if (buildSig() !== c0) n++; }
+  bmode.last = [bx, by]; if (!n) toast(bmode.rm ? 'Nothing to knock down in that box' : "Can't paint there — try open grass on your land", 'bld', 'bad'); else paintDone(m0, n);
+  if (!bmode.rm && money < (BITEMS[bmode.sel] || [])[2]) toast('You ran out of money partway', 'bld', 'bad');
+}
+cv.addEventListener('pointerdown', e => {
+  if (!bmode) return;
+  if (paintTool() && e.button === 0) {
+    const t = buildTile(e.clientX, e.clientY); bmode.dragged = true; bmode.drag = null;
+    if (e.shiftKey && bmode.last) { areaBuild(bmode.last, t); return; }
+    bmode.paint = { last: null, n: 0, tries: 0, m0: money }; paintAt(...t); return;
+  }
+  bmode.drag = { x: e.clientX, y: e.clientY, cx: bmode.cx, cy: bmode.cy, moved: false };
+});
+addEventListener('pointermove', e => {
+  if (!bmode || !bmode.paint) return; if (!e.buttons) return;
+  const P = bmode.paint, [x, y] = buildTile(e.clientX, e.clientY), [lx, ly] = P.last || [x, y], n = Math.max(Math.abs(x - lx), Math.abs(y - ly));
+  for (let i = 1; i <= n; i++) paintAt(Math.round(lx + (x - lx) * i / n), Math.round(ly + (y - ly) * i / n));
+});
+addEventListener('pointerup', () => { if (bmode && bmode.paint) { const P = bmode.paint; bmode.paint = null; paintDone(P.m0, P.n); } });
 addEventListener('pointermove', e => {
   if (!bmode || !bmode.drag || !e.buttons) return;
   const d = bmode.drag, dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.hypot(dx, dy) > 8) d.moved = true;
