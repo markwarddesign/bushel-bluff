@@ -431,7 +431,7 @@ const BUILDINGS = [
   { x: 24,  y: 24, w: 5,  h: 4,  name: 'Farm Shop',         roof: '#2f6fa3' },
   { x: 83,  y: 18, w: 6,  h: 8,  name: 'Grain Elevator',    roof: '#9aa3ab', silo: true },
   { x: 166, y: 83, w: 8,  h: 9,  name: 'Valley Grain Mill', roof: '#a89a86', silo: true },
-  { x: 38,  y: 19, w: 6,  h: 4,  name: 'County Fair',       roof: '#c0392b', tent: true },
+  { x: 65,  y: 19, w: 6,  h: 4,  name: 'County Fair',       roof: '#c0392b', tent: true },   // out on the fairgrounds, away from the Farm Shop
   // town
   { x: 206, y: 50, w: 10, h: 8,  name: 'First Valley Bank', roof: '#6d5a4b' },
   { x: 222, y: 52, w: 10, h: 7,  name: "Dot's Diner",       roof: '#d35454' },
@@ -469,8 +469,8 @@ const ZONES = [
   { id: 'bins',  x0: 35,  y0: 31, x1: 47,  y1: 32, label: 'Grain Bins · unload / load out' },
   { id: 'fish',  x0: 33,  y0: 11, x1: 36,  y1: 15, label: 'Fishing Dock', foot: true },
   { id: 'ramp',  x0: 39,  y0: 13, x1: 43,  y1: 17, label: 'Boat Ramp' },
-  { id: 'fair',  x0: 37,  y0: 23, x1: 44,  y1: 25, label: 'Tractor Pull', foot: true },
-  { id: 'clay',  x0: 30,  y0: 22, x1: 34,  y1: 25, label: 'Clay Shooting', foot: true },
+  { id: 'fair',  x0: 64,  y0: 23, x1: 71,  y1: 25, label: 'Tractor Pull', foot: true },
+  { id: 'clay',  x0: 56,  y0: 22, x1: 60,  y1: 25, label: 'Clay Shooting', foot: true },
   { id: 'float', x0: 52,  y0: 25, x1: 55,  y1: 28, label: 'River Float · tubes', foot: true },
   { id: 'house', x0: 4,   y0: 23, x1: 8,   y1: 24, label: 'Home · go inside', foot: true },
   { id: 'trucks',   x0: 206, y0: 65, x1: 220, y1: 66, label: "Gus's · semis & trailers", foot: true },
@@ -489,7 +489,7 @@ const RAMP_TOP = { x: 41.5 * TS, y: 12 * TS };
 const LAUNCH_SPOTS = [[41.5, 10], [39.3, 9.6], [43.7, 9.6], [41.5, 7.8]];
 const PLACES = [  // big-map labels
   ['Your farm', 10, 25], ['Lake', 35, 8], ['Elevator', 86, 22], ['Mill', 170, 87], ['Town', 240, 64], ['Miller Farm', 262, 104],
-  ['Delgado Farm', 180, 170], ['Vet', 229, 70], ['Bloom & Book', 233, 34], ['Brennan Agri', 264, 168], ['Rail Terminal', 291, 12], ['County Fair', 41, 21],
+  ['Delgado Farm', 180, 170], ['Vet', 229, 70], ['Bloom & Book', 233, 34], ['Brennan Agri', 264, 168], ['Rail Terminal', 291, 12], ['County Fair', 68, 21],
 ];
 
 function riverOff(y) { return Math.round(Math.sin((y - 31) * 0.12) * 2); }
@@ -514,7 +514,13 @@ for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 +
 [LAMPS, LOT_SPOTS, TRUCK_SPOTS, LAUNCH_SPOTS, BIN_SITES].forEach(list => list.forEach(RMp));
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
 { const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
-const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles, east of the County Fair
+const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles: the fairgrounds (fair tent, pull, clay, bales, maze)
+{   // the County Fair lives on the fairgrounds with the bales and maze, not beside the Farm Shop (world tiles)
+  Object.assign(BUILDINGS.find(b => b.name === 'County Fair'), { x: 85, y: 49 });
+  Object.assign(ZONES.find(z => z.id === 'fair'), { x0: 84, y0: 53, x1: 91, y1: 55 });
+  Object.assign(ZONES.find(z => z.id === 'clay'), { x0: 76, y0: 52, x1: 80, y1: 55 });
+  const p = PLACES.find(q => q[0] === 'County Fair'); p[1] = 88; p[2] = 51;
+}
 ZONES.push({ id: 'maze', x0: 79, y0: 48, x1: 83, y1: 49, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70, y0: 52, x1: 74, y1: 55, label: 'Hay Bale Stack-Off', foot: true });
 { const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
 const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
@@ -593,7 +599,6 @@ function buildMap() {
   fR(30, 27, 48, 29, T.YARD);
   fR(78, 26, 89, 29, T.YARD);
   fR(163, 93, 177, 94, T.YARD);
-  fR(30, 18, 47, 26, T.DIRT);
   fR(246, 98, 277, 126, T.YARD);
   fR(163, 163, 197, 186, T.YARD);
   fR(250, 163, 277, 177, T.YARD);
@@ -6057,6 +6062,7 @@ function openPause(idle) {
 // =====================================================================
 const WHATS_NEW = [
   { v: 15, items: [
+    ['🎪', 'The County Fair moved to the fairgrounds', 'The fair tent, tractor pull and clay shooting moved east next to the hay bales and corn maze, so the Farm Shop isn’t squeezed beside a carnival anymore.'],
     ['🏭', 'Build silos and a farm workshop', 'In Build mode you can now build Big grain silos (+120,000 L) and a big drive-in Farm workshop that fully repairs machines parked inside overnight. Machines parked in any machine shed get small repairs every night too.'],
   ] },
   { v: 14, items: [
