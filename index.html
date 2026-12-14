@@ -1473,6 +1473,8 @@ const IMPL_ERA = {
 };
 for (const [k, [n, c]] of Object.entries(IMPL_ERA[era] || {})) Object.assign(IMPL_DEFS[k], { name: n, color: c });
 for (const k of Object.keys(IMPL_DEFS)) { const m = machineInfo(k); if (m) IMPL_DEFS[k].name = m[0]; }   // real tool names
+{ const sc = { e1880: .28, e1950: .45 }[era];   // older tools were much narrower: a horse harrow ~10 ft, a 1950s disc ~14 ft
+  if (sc) for (const d of Object.values(IMPL_DEFS)) if (d.work) { d.wU = Math.max(1.4 * TS, Math.round(d.wU * sc)); d.depth = Math.round(d.depth * (era === 'e1880' ? .6 : .8)); if (d.len) d.len = Math.round(d.len * (era === 'e1880' ? .6 : .8)); if (d.wU <= d.wF + 8) { d.fold = false; d.wF = d.wU; } } }
 const SHOP_ITEMS = ['sprayer', 'trailer', 'cart', 'cultivatorXL', 'seederXL', 'headerXL', 'cultivatorXXL', 'seederXXL', 'headerXXL'];
 
 let vehicles = [], impls = [], driving = null;
@@ -2093,7 +2095,7 @@ function crash(v, kmh, other, sp) {
     other.damage = Math.min(100, other.damage + sev * .6);
     if (other.damage >= 100) { other.wrecked = true; other.ai = null; toast(`The ${other.name} was wrecked in the collision!`, null, 'bad'); }
   }
-  if (other && other.traffic) { other.stopT = 3; toast(`💥 You hit ${other.owner}'s ${other.kindName}! Sheriff Dale won't like this.`, 'carhit', 'bad'); }
+  if (other && other.traffic) { other.stopT = 3; toast(`💥 You hit ${other.owner}'s ${era === 'e1880' ? 'buggy' : era === 'dino' ? 'raptor' : other.kindName}! Sheriff Dale won't like this.`, 'carhit', 'bad'); }
   else toast(`💥 Crash at ${spd(kmh)} — ${v.name} ${Math.round(v.damage)}% damaged`, 'crash', 'bad');
   if (v.damage >= 100) { wreck(v); return; }
   if (v.def.rider && kmh > 32) eject(v, 1.6, `You were thrown off the ${v.name}!`);
@@ -5746,7 +5748,7 @@ function whatIsAt(wx, wy) {
     const d = im.def, does = d.work ? WORK_INFO[d.work] : d.grain ? `Carries grain (${fmtL(im.fill || 0)} / ${fmtL(d.cap)}). Fill it from a combine, then sell.` : d === IMPL_DEFS.boatTrailer ? 'Carries your boat to the lake.' : '';
     return [`🔧 ${d.name}`, `${does} ${im.attached ? 'Hooked up and ready.' : 'Back a tractor up to it and press Q to hitch.'}`];
   }
-  if (typeof cars !== 'undefined') for (const c of cars) if (near(c, 22)) return ['🚗 Car', `${c.owner || 'A neighbour'} driving through. Watch out!`];
+  if (typeof cars !== 'undefined') for (const c of cars) if (near(c, 22)) return era === 'e1880' ? ['🐴 Horse & buggy', `${c.owner || 'A neighbour'} heading to town. Give the horse room!`] : era === 'dino' ? ['🦖 Raptor', 'A wild raptor running past. Stay back!'] : ['🚗 ' + (c.pickup ? 'Pickup' : 'Car'), `${c.owner || 'A neighbour'} driving through. Watch out!`];
   const tx = Math.floor(wx / TS), ty = Math.floor(wy / TS);
   for (const z of ZONES) if (tx >= z.x0 && tx <= z.x1 && ty >= z.y0 && ty <= z.y1) return [`📍 ${z.label.split(' · ')[0]}`, (z.label.split(' · ')[1] || '') + (z.foot ? ' · Walk here and press E' : ' · Drive here and press E')];
   for (const b of BUILDINGS) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) {
@@ -6348,6 +6350,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 31, items: [
+    ['📏', 'Tools sized for their time', 'Horse-drawn harrows, drills and reapers are now about as wide as the real ones (around 10 feet), and 1950s tools fit a Farmall.'],
+    ['🐴', 'Horse & buggy traffic', 'The 1880s buggies in town now have a driver holding the reins.'],
+  ] },
   { v: 30, items: [
     ['🚂', 'Real steam threshers', 'In the 1880s the Case steam engine drives itself and pulls the threshing machine — no horses! Only the giant Holt harvester is pulled by its big mule team.'],
     ['🔁', 'Switch vehicles in 3D', 'Tap 🔁 Switch vehicle in the shed to hop into any of your machines.'],
@@ -9260,7 +9266,8 @@ function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
   return false;
 }
 function eraDrawCar(g, c) {   // town traffic changes with the times
-  if (era === 'e1880') { g.save(); g.translate(c.x, c.y); g.rotate(c.draw); g.fillStyle = '#3b2a1a'; g.fillRect(-c.L / 2, -c.W / 2 + 2, c.L * .5, c.W - 4); g.fillStyle = '#222'; g.fillRect(-c.L / 2 + 1, -c.W / 2, 6, 3); g.fillRect(-c.L / 2 + 1, c.W / 2 - 3, 6, 3); g.scale(.45, .45); drawHorse(g, (c.L * .25) / .45 + 10, 0, 0, performance.now() / 1000, .6, '#5a3c22', true); g.restore(); return true; }
+  if (era === 'e1880') { g.save(); g.translate(c.x, c.y); g.rotate(c.draw); g.fillStyle = '#3b2a1a'; g.fillRect(-c.L / 2, -c.W / 2 + 2, c.L * .5, c.W - 4); g.fillStyle = '#222'; g.fillRect(-c.L / 2 + 1, -c.W / 2, 6, 3); g.fillRect(-c.L / 2 + 1, c.W / 2 - 3, 6, 3); const dx = -c.L / 2 + c.L * .32; g.fillStyle = '#2a2a3a'; g.fillRect(dx - 3, -3, 6, 6); g.fillStyle = '#e8c39e'; g.beginPath(); g.arc(dx + 1, 0, 2.6, 0, 7); g.fill(); g.fillStyle = '#3b2a1a'; g.beginPath(); g.arc(dx + 1, 0, 3.4, 0, 7); g.fill(); g.fillStyle = '#5a4030'; g.beginPath(); g.arc(dx + 1, 0, 2, 0, 7); g.fill(); g.strokeStyle = '#2b1d10'; g.lineWidth = .6; g.beginPath(); g.moveTo(dx + 3, -1.5); g.lineTo(c.L * .25 + 4, -2); g.moveTo(dx + 3, 1.5); g.lineTo(c.L * .25 + 4, 2); g.stroke();   /* the driver in a hat, holding the reins */
+    g.scale(.45, .45); drawHorse(g, (c.L * .25) / .45 + 10, 0, 0, performance.now() / 1000, .6, '#5a3c22', true); g.restore(); return true; }
   if (era === 'dino') { g.save(); g.translate(c.x, c.y); g.rotate(c.draw); drawDino(g, c.L, c.W, c.color || '#7aa55a', 'raptor', performance.now() / 1000, .7); g.restore(); return true; }
   if (era === 'e2080') { g.fillStyle = 'rgba(0,240,255,.25)'; g.beginPath(); g.ellipse(c.x, c.y, c.L * .6, c.L * .45, 0, 0, 7); g.fill(); }
   return false;
