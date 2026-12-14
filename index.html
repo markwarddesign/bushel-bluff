@@ -2681,7 +2681,8 @@ function openSettings(back) {
   <h2>Help</h2><div class="row-btns" style="justify-content:flex-start"><button class="sec" data-act="lesson">🎓 Play the lesson again</button><button class="sec" data-act="guide">📖 How to play</button><button class="sec" data-act="tm">🕰️ Time Machine</button></div>
   ${profileRow()}
   <details class="grown"><summary>🔒 Grown-ups only</summary><p class="muted">Start this farm over from the beginning. Everything on this farm will be gone.</p><div class="gate">What is <b>${(re.a = 6 + Math.floor(Math.random() * 4))} × ${(re.b = 3 + Math.floor(Math.random() * 5))}</b>? <input type="number" inputmode="numeric" class="gate-in" style="width:70px"> <button class="sec" data-act="reset">Start over</button></div></details>
-  <div class="row-btns"><button data-act="close">✅ Done</button></div>`, {
+  <div class="row-btns"><button class="sec" data-act="back">⬅️ Back to menu</button><button data-act="close">✅ Done — keep playing</button></div>`, {
+    back: () => { closeModal(); (back || openPause)(); },
     kid: () => { setKidMode(!kidMode); toast(kidMode ? '🧸 Kid mode ON — bumps never break anything' : 'Kid mode off', 'kid', 'good'); re(); },
     snd: () => { setSound(soundOff); if (!soundOff) blip(880, .08, .05); re(); },
     mm: () => { toggleMinimap(); re(); },
@@ -2695,7 +2696,7 @@ function openSettings(back) {
     out: signOutProfile,
     reset: () => { const v = +(modal.querySelector('.gate-in') || {}).value; if (v !== re.a * re.b) { toast('🔒 Ask a grown-up to help with this one', 'gate', 'bad'); return; }
       if (confirm(`Start this ${era === 'today' ? '' : ERAS[era].n + ' '}farm over? Everything on it will be gone.`)) { newGame(); applyEra(); saveGame(); cloudPush(true); closeModal(); offerLesson(); } },
-    close: () => { closeModal(); if (back) back(); },
+    close: closeModal,
   });
   drawProfCv();
 }
