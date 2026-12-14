@@ -2048,6 +2048,15 @@ function tryAttach() {
   }
   const saved = { x: cand.x, y: cand.y, a: cand.angle };
   cand.attached = v; setAttached(v, cand); placeAttached(cand);
+  if (bodyHit(implBody(cand), [v, cand]) && !cand.def.rigid) {   // crooked? swing it straight in behind the drawbar
+    const h = hitchPoint(v); cand.angle = v.angle; cand.x = h.x - Math.cos(v.angle) * cand.def.len; cand.y = h.y - Math.sin(v.angle) * cand.def.len; placeAttached(cand);
+  }
+  if (bodyHit(implBody(cand), [v, cand]) && !cand.def.rigid) {   // still stuck? line the tractor up straight in front of the tool instead
+    const sv = { x: v.x, y: v.y, a: v.angle }, d = v.def.hitchOff !== undefined ? v.def.hitchOff : v.L / 2 + 4;
+    cand.x = saved.x; cand.y = saved.y; cand.angle = saved.a; const h = implHitch(cand);
+    v.angle = saved.a; v.x = h.x + Math.cos(v.angle) * d; v.y = h.y + Math.sin(v.angle) * d; placeAttached(cand);
+    if (bodyHit(vehBody(v), [v, cand])) { v.x = sv.x; v.y = sv.y; v.angle = sv.a; placeAttached(cand); }
+  }
   if (bodyHit(implBody(cand), [v, cand])) {
     cand.attached = null; setAttached(v, null); cand.x = saved.x; cand.y = saved.y; cand.angle = saved.a;
     toast('Line up straighter with the drawbar to hitch', 'att', 'bad'); return;
@@ -2056,12 +2065,15 @@ function tryAttach() {
 }
 function findAttachable(v) {
   if (!v || v.cat === 'boat') return null;
+  let best = null, bd = 1e9;   // forgiving: the closest tool within reach (kids don't have to line up perfectly)
   for (const im of impls) {
     if (im.attached || im.npc) continue;
-    if (v.def.hitch && canTow(v, im) && dist(implHitch(im), hitchPoint(v)) < (im.def.semi ? 34 : 26)) return im;
-    if (v.def.front && im.def.rigid && strongEnough(v, im) && dist(implHitch(im), frontPoint(v)) < 30 && Math.abs(wrapA(im.angle - v.angle)) < .6) return im;
+    let d = 1e9;
+    if (v.def.hitch && canTow(v, im)) d = dist(implHitch(im), hitchPoint(v)) - (im.def.semi ? 56 : 48);
+    else if (v.def.front && im.def.rigid && strongEnough(v, im) && Math.abs(wrapA(im.angle - v.angle)) < 1.1) d = dist(implHitch(im), frontPoint(v)) - 48;
+    if (d < 0 && d < bd) { bd = d; best = im; }
   }
-  return null;
+  return best;
 }
 function toggleFold() {
   const im = attachedOf(driving);
@@ -8522,7 +8534,6 @@ function buildShed3D(s) {
   const walls = [], wallMat = () => new THREE.MeshLambertMaterial({ color: s.roof === '#2f78c4' ? '#dfe6ec' : '#8d9399', transparent: true });
   const wall = (x0, z0, x1, z1) => { const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0); const m = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 2, HW, along ? 2 : len), wallMat()); m.position.set((x0 + x1) / 2, HW / 2, (z0 + z1) / 2); scene.add(m); walls.push({ m, s: [x0, z0, x1, z1] }); };
   wall(-W / 2, -D / 2 + 1, W / 2, -D / 2 + 1); wall(-W / 2 + 1, -D / 2, -W / 2 + 1, D / 2); wall(W / 2 - 1, -D / 2, W / 2 - 1, D / 2);
-  for (let i = 0; i <= nb; i++) { const x = -W / 2 + 2 + i * bw - (i === nb ? .15 : i === 0 ? -.15 : 0); const p = new THREE.Mesh(new THREE.BoxGeometry(.3, HW, .3), M('#6b5a48')); p.position.set(x, HW / 2, D / 2 - .15); scene.add(p); }
   const beamM = new THREE.MeshLambertMaterial({ color: '#6b5a48', transparent: true, opacity: .85 });
   for (let z = -D / 2 + 2; z <= D / 2; z += 3) { const b = new THREE.Mesh(new THREE.BoxGeometry(W - 2, .25, .25), beamM); b.position.set(0, HW, z); scene.add(b); }
   const head = new THREE.Mesh(new THREE.BoxGeometry(W, .6, .4), new THREE.MeshLambertMaterial({ color: s.roof, transparent: true })); head.position.set(0, HW, D / 2 - .15); scene.add(head);
