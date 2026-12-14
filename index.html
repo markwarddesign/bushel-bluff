@@ -2355,6 +2355,7 @@ function doZone(z) {
   else if (z.id === 'coop') enterRoom('coop', () => openPen('hens'));
   else if (z.id === 'barn') enterRoom('barn', () => openPen('cows'));
   else if (z.id === 'bloom') enterRoom('bloom', () => talk(npcById('sam')));
+  else if (z.id === 'bdoor') enterRoom('b_' + z.o.k, () => toast(`${BITEMS[z.o.k][0]} ${BITEMS[z.o.k][1]} · ${BITEMS[z.o.k][9]}`, 'bd'), z.o);
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') enterRoom('townhall', openBoard);
   else if (z.id === 'diner') enterRoom('diner', () => talk(npcById('dot')));
@@ -3869,7 +3870,7 @@ function updateTouchUI() {
   if (driving) use = driving.cat === 'boat' ? (nearRamp(driving) ? 'Load boat' : 'Get out') : z && z.id === 'ramp' && driving.hitch && driving.hitch.hasBoat ? 'Launch' : z && z.id === 'bins' ? 'Bins' : z && (z.id === 'sell' || z.id === 'pit') && sellable() ? (z.id === 'pit' ? 'Deliver' : 'Sell') : 'Get out';
   else if (nn) use = 'Talk';
   else if (nv) use = nv.npc ? 'Use' : nv.wrecked ? 'Repair' : 'Drive';
-  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', coop: 'Go in', barn: 'Go in', bloom: 'Go in', trucks: 'Trucks', townhall: 'Go in', diner: 'Go in', bins: 'Bins' }[z.id] || 'Use';
+  else if (z) use = { shop: 'Shop', sell: 'Prices', fish: 'Fish', fair: 'Pull', clay: 'Shoot', float: 'Float', house: 'Go in', coop: 'Go in', barn: 'Go in', bloom: 'Go in', bdoor: 'Go in', trucks: 'Trucks', townhall: 'Go in', diner: 'Go in', bins: 'Bins' }[z.id] || 'Use';
   show('bUse', true, use);
   const im = driving && attachedOf(driving), farmV = driving && (driving.cat === 'tractor' || driving.cat === 'combine');
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
@@ -3924,7 +3925,7 @@ let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
   gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; coll = newColl(); SECRETS = null; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
-  buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false)); build = newBuild();
+  buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false)); build = newBuild(); syncBuildZones();
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
   for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
@@ -6051,6 +6052,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 13, items: [
+    ['🖼️', 'Your house shows your life', 'Album photos hang on the walls, your stickers are on a board, the kids\' drawings are on the fridge, Grandma and Grandpa rock by the fire, and the heirloom tractor sits on the mantel. Decorations change with the seasons — wait till winter! 🎄'],
+    ['🥖', 'Walk into the buildings you build', 'Bakery, café, general store, ice cream stand, greenhouse, guest cabin, big barn, chapel and tool shed all have insides now. Help out once a day for a bonus!'],
+  ] },
   { v: 12, items: [
     ['🏡', 'Your 3D house matches your house now', 'The farmhouse has two rooms, the Family Home adds a fireplace, bedrooms and a kids\' room, and the Country Manor has a whole wing for the kids. Kids\' beds have their names, and there\'s a crib for the baby.'],
     ['🐄', 'Step inside more buildings', 'Walk into your barn and chicken coop to pet and feed the animals, eat pie at Dot\'s Diner, read the job board and see your treasures in the Town Hall museum, and buy flowers at Bloom & Book.'],
@@ -6663,6 +6668,7 @@ const STICKERS = [
   ['tycoon', '🏘️', 'Town tycoon', 'Build a shop that earns money every day'],
   ['inside', '🏠', 'Home sweet home', 'Walk inside your house'],
   ['rooms', '🗝️', 'Explorer', 'Go inside 6 different buildings'],
+  ['shopkeep', '🧑‍🍳', 'Shopkeeper', 'Help out in a shop you built'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -7350,7 +7356,7 @@ function canBuildTile(x, y, obj) {
 function applyBuild() {   // re-stamp your edits on a freshly built map
   for (const e of build.e) setT(e[0], e[1], T[e[2]] ?? T.GRASS);
   for (const o of build.o) { const I = BITEMS[o.k]; if (I) for (let y = o.y; y < o.y + I[4]; y++) for (let x = o.x; x < o.x + I[3]; x++) setT(x, y, T.BUILD); }
-  LAND = null;
+  LAND = null; syncBuildZones();
 }
 function normBuild(b) {
   const out = newBuild(); if (!b) return out;
@@ -7384,7 +7390,8 @@ function buildBar() {
 }
 function buildTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), I = BITEMS[bmode.sel]; return !bmode.rm && I && !I[6] ? [Math.round(wx / TS - I[3] / 2), Math.round(wy / TS - I[4] / 2)] : [Math.floor(wx / TS), Math.floor(wy / TS)]; }
 function buildFits(x, y, k) { const I = BITEMS[k]; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) if (!canBuildTile(xx, yy, !I[6])) return false; return true; }
-function buildClick(cx, cy) {
+function buildClick(cx, cy) { const r = buildClick0(cx, cy); syncBuildZones(); return r; }
+function buildClick0(cx, cy) {
   const [x, y] = buildTile(cx, cy);
   if (bmode.rm) {
     const o = objAt(x, y);
@@ -7461,7 +7468,7 @@ addEventListener('pointerup', () => { if (bmode && bmode.drag) { bmode.dragged =
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 let THREE = null, inside = null;
 const hasWebGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
-async function enterRoom(kind, fallback) {
+async function enterRoom(kind, fallback, arg) {
   if (inside || mini) return;
   if (!hasWebGL) { fallback(); return; }
   if (!THREE) {
@@ -7469,7 +7476,7 @@ async function enterRoom(kind, fallback) {
     try { THREE = await import(THREE_URL); } catch (e) { THREE = null; closeModal(); fallback(); toast('Couldn\'t load the 3D inside — showing the menu instead', 'h3d'); return; }
     closeModal();
   }
-  try { inside = buildRoom3D(kind); } catch (e) { console.error(e); const r = document.getElementById('in3d'); if (r) r.remove(); document.body.classList.remove('inside'); inside = null; fallback(); return; }
+  try { inside = buildRoom3D(kind, arg); } catch (e) { console.error(e); const r = document.getElementById('in3d'); if (r) r.remove(); document.body.classList.remove('inside'); inside = null; fallback(); return; }
   sticker('inside'); (stats.rooms = stats.rooms || {})[kind] = 1; if (Object.keys(stats.rooms).length >= 6) sticker('rooms');
 }
 function enterHouse() { return enterRoom('house', openHome); }
@@ -7536,8 +7543,8 @@ function floorTex(kind, W, D) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // ---------- the shared room builder ----------
-function buildRoom3D(kind) {
-  const R = ROOM3D[kind](), W = R.W, D = R.D, H = R.H || 2.8, doorX = R.doorX || 0;
+function buildRoom3D(kind, arg) {
+  const R = ROOM3D[kind](arg), W = R.W, D = R.D, H = R.H || 2.8, doorX = R.doorX || 0;
   const root = document.createElement('div'); root.id = 'in3d';
   root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🚪 Go outside</button><b>${R.title}</b></div><button class="i3use" style="display:none"></button><div class="i3help">${isTouch ? 'Left side: walk · right side: look around' : 'WASD walk · drag or ←/→ to look · E to use · Esc to go outside'}</div>`;
   document.body.appendChild(root); document.body.classList.add('inside');
@@ -7697,11 +7704,12 @@ function shelf3D(C, x, z, w, face, books) {
 }
 function plant3D(C, x, z, big) { C.cyl(.16, .3, '#b5651d', x, 0, z, true, .12); const g = new C.THREE.Mesh(new C.THREE.SphereGeometry(big ? .4 : .26, 10, 8), C.M('#3f8f3f')); g.position.set(x, big ? .7 : .52, z); g.scale.y = 1.2; C.scene.add(g); }
 function rug3D(C, x, z, rx, rz, c, c2) { const r = new C.THREE.Mesh(new C.THREE.CircleGeometry(1, 32), C.M(c)); r.rotation.x = -Math.PI / 2; r.position.set(x, .01, z); r.scale.set(rx, rz, 1); C.scene.add(r); if (c2) { const g = new C.THREE.Mesh(new C.THREE.RingGeometry(.82, .9, 32), C.M(c2)); g.rotation.x = -Math.PI / 2; g.position.set(x, .015, z); g.scale.set(rx, rz, 1); C.scene.add(g); } }
-function frame3D(C, x, y, z, face, w, h, draw) {
-  const c = document.createElement('canvas'); c.width = 160; c.height = Math.round(160 * h / w); const g = c.getContext('2d'); draw(g, c.width, c.height);
+function frame3D(C, x, y, z, face, w, h, draw, res) {
+  const c = document.createElement('canvas'); c.width = res || 256; c.height = Math.round(c.width * h / w); const g = c.getContext('2d'); draw(g, c.width, c.height);
   const t = new C.THREE.CanvasTexture(c); t.colorSpace = C.THREE.SRGBColorSpace; const off = { 'z+': [0, .07], 'z-': [0, -.07], 'x+': [.07, 0], 'x-': [-.07, 0] }[face];
   const fr = new C.THREE.Mesh(new C.THREE.BoxGeometry(face[0] === 'z' ? w + .12 : .05, h + .12, face[0] === 'z' ? .05 : w + .12), C.M('#6b4a2a')); fr.position.set(x + off[0] * .5, y, z + off[1] * .5); C.scene.add(fr);
   C.plaque(t, w / h, x + off[0], y, z + off[1], h, face);
+  return { t, c, g };
 }
 function fire3D(C, x, y, z, scale) {
   const fl = []; for (let k = 0; k < 3; k++) { const f = new C.THREE.Mesh(new C.THREE.ConeGeometry((.1 + k * .02) * scale, .35 * scale, 8), new C.THREE.MeshBasicMaterial({ color: ['#ffb030', '#ff7a1a', '#ffd34d'][k] })); f.position.set(x - .12 + k * .12, y + .17 * scale, z); C.scene.add(f); fl.push(f); }
@@ -7725,8 +7733,10 @@ function furnishHouse(C) {
     C.cyl(.18, .03, '#9aa', x0 + 1.4, .93, z + .36); C.box(.25, .3, .2, '#d9a066', x0 + .95 + cl - .3, .93, z + .3);   // sink & cookie jar
     C.box(.7, .9, .65, '#3d3d3d', x1 - .4, 0, z + .36, true); for (const dx of [-.15, .15]) C.cyl(.1, .02, '#c0392b', x1 - .4 + dx, .91, z + .28);
     C.spot(x0 + 1.6, z + 1.2, 1, '🥪 Grab a snack', snack);
+    kids.slice(0, 2).forEach((k, i) => { C.plaque(kidDrawing(k), 1.3, x0 + .4 + (i ? .2 : -.2), 1.25 - i * .1, z + .76, .26, 'z+'); const mg = new C.THREE.Mesh(new C.THREE.SphereGeometry(.025, 6, 5), C.M(i ? '#2f5d9a' : '#c0392b')); mg.position.set(x0 + .4 + (i ? .2 : -.2), 1.36 - i * .1, z + .77); C.scene.add(mg); });
   };
   const living = (x, z, withFire, rugC, len, dogDx) => {   // fireplace (or wood stove) on the back wall at x, couch in front
+    C.mantel = withFire ? [x, 1.4, z + .3] : null; C.coffee = [x, z + 2.2]; C.livingX = x;
     if (withFire) { C.box(1.8, 1.3, .5, '#9a8a7a', x, 0, z + .25, true); C.box(1, .75, .2, '#1c1410', x, 0, z + .42); C.box(2.1, .1, .62, '#6b4a2a', x, 1.3, z + .3); C.box(1.1, H - 1.4, .45, '#8a7a6a', x, 1.4, z + .22); fire3D(C, x, .05, z + .45, 1); C.box(.3, .25, .15, '#c0392b', x - .7, 1.4, z + .3); C.cyl(.08, .3, '#f1c40f', x + .7, 1.4, z + .3); }
     else { C.cyl(.35, .9, '#2a2a2a', x, 0, z + .5, true); C.cyl(.07, H - .9, '#2a2a2a', x, .9, z + .5); fire3D(C, x, .35, z + .88, .8); }
     rug3D(C, x, z + 2.1, 1.5, 1, rugC || '#a33b3b', '#e8c95a');
@@ -7783,6 +7793,11 @@ function furnishHouse(C) {
     master(4.75, -hd + 1.25, false); C.win(hw - .12, -2.5, 'x-'); C.box(1.2, .9, .45, '#7a5232', 4.75, 0, -.45, true); rug3D(C, 4.75, -2, 1.2, .8, '#6b8ec7');
     kidsRoom([[3.2, hd - 1, true], [4.3, hd - 1, true], [5.4, hd - 1, true], [6.5, hd - 1, true]]); toys(6.3, .55); C.win(hw - .12, 2, 'x-'); rug3D(C, 4.8, 2, 1.4, .7, '#f6c445');
   }
+  progress3D(C, [
+    { gallery: [[-hw + .1, 1.6, -1.6, 'x+'], [-hw + .1, 1.6, .5, 'x+'], [-hw + .1, 1.6, 1.6, 'x+']], board: [hw - .1, 1.6, -1.9, 'x-'], elders: null, tree: [1.05, 2.3], door: [-.6, hd] },
+    { gallery: [[-1.6, 1.8, -hd + .1, 'z+'], [1.5, 1.8, -hd + .1, 'z+'], [-hw + .1, 1.6, 2.5, 'x+'], [-hw + .1, 1.6, 3.4, 'x+']], board: [3.75, 1.7, .1, 'z+'], elders: [[-1.5, -1.9], [1.7, -1.9]], tree: [.8, 3.2], door: [-1.5, hd] },
+    { gallery: [[-1.5, 1.9, -hd + .1, 'z+'], [1.5, 1.9, -hd + .1, 'z+'], [-2.4, 1.8, -1, 'x+'], [-2.4, 1.8, .7, 'x+'], [2.4, 2.3, -1.6, 'x-'], [2.4, 2.3, .1, 'x-']], board: [4.75, 1.8, .1, 'z+'], elders: [[-1.6, -2.9], [1.6, -2.9]], tree: [-1.2, 3.8], door: [0, hd] },
+  ][lvl]);
   // your spouse at home in the kitchen
   if (fam.spouse) { const d = npcLook(fam.spouse), x = -hw + 2.2, z = -hd + 1.5; personAt(C, d, x, z, .4, () => toast(`${firstName(fam.spouse)}: "${pickOne(["Welcome home, love! Supper's almost ready.", 'The kids drew you something — it\'s on the fridge.', 'Farm stand did great today!', 'Wipe your boots, farmer! 😄', 'I love this old house.'])}"`, 'sp', 'good')); }
 }
@@ -7919,6 +7934,161 @@ function furnishBloom(C) {
   C.win(-hw + .12, .9, 'x+'); C.win(-2.2, hd - .12, 'z-'); C.win(2.2, hd - .12, 'z-');
   C.spot(-hw + 1.4, 1.5, 1.1, () => `💐 Buy a bouquet ($50)${fam.bouquets ? ` · you have ${fam.bouquets}` : ''}`, () => { if (money < 50) return toast('Fifty for a bouquet — not enough money yet', 'bq', 'bad'); money -= 50; fam.bouquets++; toast('💐 Lovely choice. Somebody\'s lucky!', 'bq', 'good'); saveGame(); });
   plant3D(C, hw - .5, hd - .6, true); rug3D(C, 0, 1.8, 1.4, .8, '#f6c445');
+}
+
+// ---------- Phase 3: your progress on the walls ----------
+function kidDrawing(k) {
+  const c = document.createElement('canvas'); c.width = 208; c.height = 160; const g = c.getContext('2d'); let s = [...k.name].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 9973; const R = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  g.fillStyle = '#fffef8'; g.fillRect(0, 0, 208, 160); g.lineWidth = 4; g.lineCap = 'round';
+  g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(30 + R() * 30, 30, 16, 0, 7); g.fill(); g.strokeStyle = '#ffb020'; for (let a = 0; a < 6.3; a += .8) { g.beginPath(); g.moveTo(45 + Math.cos(a) * 20, 30 + Math.sin(a) * 20); g.lineTo(45 + Math.cos(a) * 28, 30 + Math.sin(a) * 28); g.stroke(); }
+  g.strokeStyle = '#3cae3c'; g.beginPath(); g.moveTo(0, 128); for (let x = 0; x <= 208; x += 12) g.lineTo(x, 124 + R() * 8); g.stroke();
+  g.strokeStyle = '#c0392b'; g.strokeRect(118, 70, 54, 46); g.beginPath(); g.moveTo(112, 72); g.lineTo(145, 42); g.lineTo(178, 72); g.stroke(); g.strokeStyle = '#6b4a2a'; g.strokeRect(138, 92, 14, 24);
+  const n = Math.min(6, 1 + (fam.spouse ? 1 : 0) + fam.kids.length), cols = ['#2f5d9a', '#e84393', '#e67e22', '#8e44ad', '#16a085', '#c0392b'];
+  for (let i = 0; i < n; i++) { const x = 18 + i * 17, h = i < 2 ? 1 : .7, y = 126; g.strokeStyle = cols[i]; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 44 * h, 6 * h, 0, 7); g.stroke(); g.beginPath(); g.moveTo(x, y - 38 * h); g.lineTo(x, y - 16 * h); g.moveTo(x - 7, y - 30 * h); g.lineTo(x + 7, y - 30 * h); g.moveTo(x, y - 16 * h); g.lineTo(x - 5, y); g.moveTo(x, y - 16 * h); g.lineTo(x + 5, y); g.stroke(); }
+  g.fillStyle = '#2f5d9a'; g.font = 'bold 15px "Comic Sans MS", system-ui'; g.textAlign = 'right'; g.fillText(`by ${k.name}`, 200, 152);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function rocker3D(C, look, x, z, ry, i, onTalk) {
+  const g = new C.THREE.Group(), W = C.M('#7a5232'); g.position.set(x, 0, z); g.rotation.y = ry; C.scene.add(g);
+  const add = (w, h, d, px, py, pz) => { const m = new C.THREE.Mesh(new C.THREE.BoxGeometry(w, h, d), W); m.position.set(px, py, pz); g.add(m); };
+  add(.55, .07, .5, 0, .42, 0); add(.55, .75, .06, 0, .8, -.24); for (const sx of [-.24, .24]) { add(.05, .42, .05, sx, .21, -.2); add(.05, .42, .05, sx, .21, .2); add(.05, .05, .8, sx, .02, 0); }
+  const cush = new C.THREE.Mesh(new C.THREE.BoxGeometry(.5, .06, .45), C.M('#c0392b')); cush.position.set(0, .48, 0); g.add(cush);
+  const p = mkPerson(look, 1); p.userData.legs.forEach(l => l.rotation.x = -1.45); p.position.set(0, -.05, .02); g.add(p);
+  C.solid(x - .35, x + .35, z - .35, z + .35);
+  C.ticks.push((dt, t) => { g.rotation.x = Math.sin(t * 1.4 + i * 2) * .07; });
+  C.spot(x, z + .95, .8, `💬 Talk to ${look.name}`, onTalk);
+}
+function progress3D(C, P) {
+  const { THREE } = C, hd = C.D / 2;
+  // 1. real album photos in frames
+  loadPhotos();
+  const moments = (fam.album || []).slice(-P.gallery.length).reverse();
+  moments.forEach((a, i) => { const [x, y, z, face] = P.gallery[i], has = photos && photos[a.id];
+    const F = frame3D(C, x, y, z, face, .62, .48, (g, w, h) => { g.fillStyle = '#fdfaf0'; g.fillRect(0, 0, w, h); g.font = `${h * .45}px system-ui`; g.textAlign = 'center'; g.fillText(a.e, w / 2, h * .58); g.font = `bold ${h * .1}px system-ui`; g.fillStyle = '#6b4a2a'; g.fillText(String(a.t).slice(0, 26), w / 2, h * .88); });
+    if (has) { const img = new Image(); img.onload = () => { const s = Math.max(F.c.width / img.width, F.c.height / img.height), w = img.width * s, h = img.height * s; F.g.drawImage(img, (F.c.width - w) / 2, (F.c.height - h) / 2, w, h); F.t.needsUpdate = true; }; img.src = photos[a.id]; }
+    const o = { 'z+': [0, .85], 'z-': [0, -.85], 'x+': [.85, 0], 'x-': [-.85, 0] }[face];
+    C.spot(x + o[0], z + o[1], .75, `🖼️ ${a.t}`, () => openModal(`<h1>${a.e} ${a.t}</h1><p class="muted">Day ${a.d + 1}</p>${has ? `<img src="${photos[a.id]}" alt="" style="width:100%;border-radius:6px;border:6px solid #fdfaf0">` : `<div style="font-size:90px;text-align:center">${a.e}</div>`}<div class="row-btns"><button data-act="close">Close</button></div>`, { close: closeModal }));
+  });
+  // 2. the sticker board
+  if (P.board) { const [x, y, z, face] = P.board, got = STICKERS.filter(s => stickers[s[0]]);
+    frame3D(C, x, y, z, face, 1.1, .75, (g, w, h) => { g.fillStyle = '#c8955c'; g.fillRect(0, 0, w, h); for (let k = 0; k < 160; k++) { g.fillStyle = 'rgba(90,50,20,.25)'; g.fillRect((k * 97) % w, (k * 53) % h, 2, 2); }
+      g.fillStyle = '#fffaf0'; g.font = `bold ${h * .1}px system-ui`; g.textAlign = 'center'; g.fillText(got.length ? `⭐ ${got.length} sticker${got.length > 1 ? 's' : ''}` : '⭐ Stickers go here!', w / 2, h * .13);
+      const cols = 10, cs = w / cols; got.slice(0, 40).forEach((s, i) => { g.font = `${cs * .7}px system-ui`; g.fillText(s[1], cs * (i % cols + .5), h * .2 + cs * (Math.floor(i / cols) + .75)); }); }, 360);
+    const o = { 'z+': [0, .85], 'z-': [0, -.85], 'x+': [.85, 0], 'x-': [-.85, 0] }[face];
+    C.spot(x + o[0], z + o[1], .8, '⭐ Sticker board', () => openStickers(closeModal)); }
+  // 3. grandma & grandpa in rocking chairs by the fire
+  if (P.elders) elderNPCs().slice(0, 2).forEach((e, i) => { const [x, z] = P.elders[i], ry = Math.atan2((C.livingX || 0) - x, -hd - z);
+    rocker3D(C, e, x, z, ry, i, () => { const n = npcById(e.id); if (n) talk3D(n); else toast(`${e.name}: "Proud of you, kiddo."`, 'eld', 'good'); }); });
+  // 4. the heirloom tractor, a little model on the mantel
+  const heir = vehicles.find(v => v.heir);
+  if (heir && C.mantel) { const [mx, my, mz] = C.mantel, col = heir.paint || '#c0392b', x = mx + .35;
+    C.box(.26, .1, .13, col, x, my, mz); C.box(.11, .12, .12, col, x - .05, my + .1, mz); C.box(.09, .08, .005, '#a9d6f5', x - .05, my + .13, mz + .062);
+    for (const [wx, r] of [[-.08, .07], [.09, .045]]) for (const wz of [-.075, .075]) { const w = C.cyl(r, .03, '#222', x + wx, my + r - .07, mz + wz); w.rotation.x = Math.PI / 2; w.position.y = my + r; }
+    C.spot(mx + .5, mz + 1.1, .6, `🚜 ${heir.nick || 'Old Faithful'} (family heirloom)`, () => toast(`🚜 A little model of ${heir.nick || 'Old Faithful'} — the tractor that's been in the family for ${(fam.gen || 0) + 1} generation${fam.gen ? 's' : ''}`, 'heir', 'good')); }
+  // 5. the seasons (and holidays)
+  const [cx, cz] = C.coffee || [0, 0], vase = (cols) => { C.cyl(.06, .18, '#5f7d8c', cx - .15, .4, cz, false, .05); cols.forEach((c, k) => { const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), C.M(c)); b.position.set(cx - .15 + Math.cos(k * 1.3) * .06, .63 + (k % 2) * .05, cz + Math.sin(k * 1.3) * .06); C.scene.add(b); }); };
+  if (season === 0) vase(['#ff9ecb', '#fdcb6e', '#a29bfe', '#ffffff', '#ff7675']);
+  else if (season === 1) { vase(['#f1c40f', '#f1c40f', '#e67e22']); C.cyl(.06, .2, new THREE.MeshLambertMaterial({ color: '#fff27a', transparent: true, opacity: .75 }), cx + .2, .4, cz + .05); }
+  else if (season === 2) { const [dx, dz] = P.door; for (const [px, s] of [[dx - 1, .22], [dx - 1.3, .15], [dx + 1, .18]]) { const p = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 10), C.M('#e67e22')); p.scale.y = .75; p.position.set(px, s * .75, dz - .5); C.scene.add(p); C.cyl(.02, .08, '#3f6b2a', px, s * 1.45, dz - .5); }
+    if (C.mantel) { const [mx, my, mz] = C.mantel; for (let k = 0; k < 9; k++) C.box(.12, .1, .04, ['#c0392b', '#e67e22', '#f1c40f'][k % 3], mx - .9 + k * .225, my - .12 - Math.sin(k / 8 * Math.PI) * .12, mz + .32); } }
+  else {   // winter: the tree, lights, presents and stockings
+    const [tx, tz] = P.tree; C.cyl(.08, .25, '#6b4a2a', tx, 0, tz); [[.55, .25], [.43, .65], [.29, 1.0]].forEach(([r, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, .6, 14), C.M('#1f6b3a')); c.position.set(tx, y + .3, tz); C.scene.add(c); });
+    C.emo('⭐', tx, 1.72, tz, .32); C.solid(tx - .45, tx + .45, tz - .45, tz + .45); const bulbs = [];
+    for (let k = 0; k < 16; k++) { const y = .45 + k * .065, r = .5 - k * .026, a = k * 1.9, b = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 5), new THREE.MeshBasicMaterial({ color: ['#ff4d4d', '#ffd34d', '#4dd2ff', '#7dff7a'][k % 4] })); b.position.set(tx + Math.cos(a) * r, y, tz + Math.sin(a) * r); C.scene.add(b); bulbs.push(b); }
+    C.ticks.push((dt, t) => bulbs.forEach((b, k) => b.visible = ((t * 2 + k) | 0) % 3 !== 0));
+    [['#c0392b', -.45, .3], ['#2f5d9a', .4, .35], ['#f1c40f', .05, .55]].forEach(([c, dx, dz]) => { C.box(.25, .2, .25, c, tx + dx, 0, tz + dz); C.box(.27, .04, .06, '#fff', tx + dx, .2, tz + dz); });
+    C.spot(tx, tz + 1, .8, '🎄 Shake a present', () => toast(pickOne(['🎁 Rattle rattle… sounds like a toy tractor!', '🎁 Squishy… maybe socks?', '🎁 No peeking until the Winter feast! 😄']), 'gift'));
+    if (C.mantel) { const [mx, my, mz] = C.mantel, n = Math.min(7, 1 + (fam.spouse ? 1 : 0) + fam.kids.length); for (let k = 0; k < n; k++) { const x = mx - .8 + k * (1.6 / Math.max(1, n - 1)); C.box(.13, .26, .06, k % 2 ? '#1f6b3a' : '#c0392b', x, my - .32, mz + .34); C.box(.16, .07, .07, '#ffffff', x, my - .08, mz + .34); C.box(.08, .08, .06, k % 2 ? '#1f6b3a' : '#c0392b', x + .07, my - .32, mz + .34); } } }
+  if (fam.ev && fam.ev.kind === 'hol' && fam.ev.day === today()) C.tag(`🎉 ${fam.ev.what}!`, C.livingX || 0, 2.55, -hd + .35, .32, { bg: '#ffe27a' });
+}
+// ---------- insides for the buildings you place in Build mode ----------
+const BROOMS = { shed: [6, 5, '#cdb38a', 'planks'], barn: [12, 9, '#9b4a32', 'straw'], green: [9, 6, '#e3f3ee', 'tile'], icecream: [6, 5, '#ffe3f0', 'checker'], cabin: [9, 7, '#d9c39a', 'planks'], cafe: [9, 6, '#efe0cc', 'planks'], bakery: [9, 7, '#f6e6c8', 'tile'], store: [10, 8, '#e6eef6', 'planks'], chapel: [8, 11, '#f6f1e6', 'planks'] };
+for (const k in BROOMS) ROOM3D['b_' + k] = o => { const [W, D, wall, floor] = BROOMS[k], I = BITEMS[k]; return { W, D, H: k === 'barn' || k === 'chapel' ? 3.6 : 2.8, title: `${I[0]} Your ${I[1].toLowerCase()}`, wall, trim: shade(I[7], -30), doorC: shade(I[7], -15), curtains: k === 'green' ? null : I[7], floor, furnish: C => furnishBuilt(C, k, o || {}) }; };
+function syncBuildZones() {
+  for (let k = ZONES.length - 1; k >= 0; k--) if (ZONES[k].id === 'bdoor') ZONES.splice(k, 1);
+  if (!build) return;
+  for (const o of build.o) { const I = BITEMS[o.k]; if (!BROOMS[o.k]) continue; ZONES.push({ id: 'bdoor', o, x0: o.x, y0: o.y + I[4], x1: o.x + I[3] - 1, y1: o.y + I[4], label: `${I[0]} Your ${I[1].toLowerCase()} · go inside`, foot: true }); }
+}
+function furnishBuilt(C, k, o) {
+  const { W, D, H, THREE } = C, hw = W / 2, hd = D / 2, I = BITEMS[k], inc = I[8] || 0, sd = (o.x || 0) * 7 + (o.y || 0) * 3;
+  const look = c => ({ shirt: c, apron: true, skin: ['#ffdbac', '#c68642', '#8d5524', '#f1c27d'][sd % 4], hair: ['#5a3a1a', '#222222', '#b03a2e', '#d8b26a'][(sd >> 2) % 4], hairStyle: sd % 2 ? 'long' : 'short', pants: '#3b3b4f' });
+  const worker = (c, x, z, lines, spotZ) => { personAt(C, look(c), x, z, 0, null); C.spot(x, spotZ === undefined ? z + 1 : spotZ, .8, '💬 Say hi', () => toast(pickOne(lines), 'wk', 'good')); };
+  const help = (x, z, verb) => { if (!inc) return; const pay = Math.round(inc * .5); C.spot(x, z, .9, () => o.h === today() ? '✓ You helped out today' : `${verb} (+${fmt(pay)})`, () => { if (o.h === today()) return toast('You already helped today — come back tomorrow!', 'help'); o.h = today(); money += pay; stats.earned += pay; toast(`🙌 Thanks, boss! +${fmt(pay)}`, null, 'good'); sfxDing(); sticker('shopkeep'); saveGame(); }); };
+  const counter = (w, z, c) => { C.box(w, .95, .6, c, 0, 0, z, true); C.box(w + .06, .05, .68, '#f3ead2', 0, .95, z); };
+  if (k !== 'store' && k !== 'chapel') { C.win(-hw + .12, 0, 'x+'); C.win(hw - .12, 0, 'x-'); }
+  C.lamp(0, H - .5, 0, '#ffe2b0', 1, W + 2);
+  if (k === 'shed') {
+    C.box(3, .9, .7, '#8a5a3a', 0, 0, -hd + .45, true); C.box(2.6, 1, .04, '#d9b98a', 0, 1.15, -hd + .12);
+    [['#c0392b', -1, .3], ['#7f8c8d', -.5, .5], ['#e67e22', 0, .35], ['#7f8c8d', .5, .45], ['#2f5d9a', 1, .3]].forEach(([c, x, h]) => C.box(.08, h, .04, c, x, 1.3, -hd + .16));
+    C.box(.4, .25, .3, '#c0392b', .9, .9, -hd + .45); shelf3D(C, hw - .25, .2, 2, 'x-', false); for (let i = 0; i < 4; i++) C.box(.3, .25, .3, ['#c9a35a', '#8a6a46'][i % 2], hw - .25, .1 + (i % 2) * .45, -.4 + i * .4);
+    C.box(.6, .3, .9, '#2f8a4f', -hw + .7, .25, 1, true); C.cyl(.15, .06, '#222', -hw + .7, .15, 1.55).rotation.z = Math.PI / 2;
+    C.spot(0, -hd + 1.4, 1, '🔧 Tinker at the workbench', () => toast(pickOne(['You fixed a squeaky wheel! 🔧', 'You sharpened the hoe. ✨', 'You built a birdhouse! 🐦', 'You oiled the chainsaw. Vroom!']), 'tink', 'good'));
+  } else if (k === 'barn') {
+    C.box(W, .15, 3, '#7a4a2a', 0, 2.2, -hd + 1.5); for (const x of [-hw + .3, -2, 2, hw - .3]) C.box(.15, 2.2, .15, '#5a2e1e', x, 0, -hd + 2.9, true);
+    for (let k2 = 0; k2 < 8; k2++) C.box(.1, .06, .5, '#8a5a3a', -hw + 1.2, .25 + k2 * .27, -hd + 3.1);   // ladder
+    for (const [x, z, y] of [[-hw + .8, hd - .9, 0], [-hw + .8, hd - 1.9, 0], [-hw + .8, hd - 1.4, .5], [-hw + 1.8, hd - .9, 0], [-3, -hd + .6, 2.35], [-1.8, -hd + .6, 2.35], [2.5, -hd + .6, 2.35]]) C.box(.9, .5, .6, '#d9bb6a', x, y, z, y === 0);
+    const rope = new THREE.Group(); rope.position.set(2.5, H - .1, 1); C.scene.add(rope); const r = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, H - .7, 6), C.M('#c9a35a')); r.position.y = -(H - .7) / 2; rope.add(r); const seat = new THREE.Mesh(new THREE.BoxGeometry(.4, .05, .2), C.M('#7a5232')); seat.position.y = -(H - .7); rope.add(seat);
+    let amp = .08; C.ticks.push((dt, t) => { amp = Math.max(.08, amp - dt * .1); rope.rotation.x = Math.sin(t * 1.8) * amp; });
+    C.spot(2.5, 1.9, .9, '🪢 Swing on the rope swing', () => { amp = .6; toast('Wheeeee! 🪢', 'swing', 'good'); });
+    const cat = new THREE.Group(); const cm = C.M('#e08a3c'); const cb = new THREE.Mesh(new THREE.BoxGeometry(.28, .14, .14), cm); cat.add(cb); const ch = new THREE.Mesh(new THREE.BoxGeometry(.13, .13, .13), cm); ch.position.set(.17, .07, 0); cat.add(ch); for (const ez of [-.04, .04]) { const e = new THREE.Mesh(new THREE.ConeGeometry(.03, .06, 4), cm); e.position.set(.17, .16, ez); cat.add(e); }
+    cat.position.set(-hw + 1.8, .6, hd - .9); C.scene.add(cat); C.ticks.push((dt, t) => { cat.scale.y = 1 + Math.sin(t * 2) * .04; });
+    C.spot(-hw + 1.8, hd - 1.8, .8, '🐈 Pet the barn cat', () => toast(pickOne(['Purrrrr… 🐈', 'The cat rolls over for belly rubs!', 'Mrrrow? The cat headbutts your hand.']), 'cat', 'good'));
+  } else if (k === 'green') {
+    const fl = ['#e84393', '#fdcb6e', '#ff7675', '#a29bfe', '#ffffff', '#e17055', '#74b9ff'];
+    for (const x of [-2.6, 2.6]) { C.box(1.2, .75, 3.8, '#8a6a46', x, 0, 0, true); C.box(1.1, .08, 3.7, '#5a3d24', x, .75, 0); for (let i = 0; i < 15; i++) { const px = x - .4 + (i % 3) * .4, pz = -1.6 + Math.floor(i / 3) * .8; C.cyl(.02, .25, '#3f8f3f', px, .8, pz); const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), C.M(fl[(i + (x > 0 ? 3 : 0)) % fl.length])); b.position.set(px, 1.1, pz); C.scene.add(b); } }
+    for (const x of [-1.2, 1.2]) { C.cyl(.01, .6, '#888', x, H - .6, -1.5); plant3D(C, x, -1.5, false); C.scene.children[C.scene.children.length - 1].position.y = H - .9; }
+    C.cyl(.12, .2, '#2fb5a8', hw - .6, 0, hd - .6); worker('#3a8f4f', 0, -hd + .7, ['These petunias love the sun! 🌸', 'Smell the roses — they\'re extra sweet today.', 'Water in the morning, that\'s my secret.'], -hd + 1.6);
+    C.spot(-1.4, .4, .8, () => o.p === today() ? '💐 Picked flowers today ✓' : '💐 Pick a bouquet (free, once a day)', () => { if (o.p === today()) return toast('Let them grow back — pick more tomorrow!', 'pick'); o.p = today(); fam.bouquets++; toast(`💐 You picked a bouquet! (you have ${fam.bouquets})`, null, 'good'); saveGame(); });
+    help(1.4, .4, '🌱 Water the plants');
+  } else if (k === 'icecream') {
+    counter(3.6, -hd + 1.3, '#ff9ecb'); ['#f6e6c8', '#7a4a2a', '#ff9ecb', '#a8e6a1', '#fff27a', '#c9a0ff'].forEach((c, i) => C.box(.45, .12, .35, c, -1.4 + i * .56, .97, -hd + 1.3));
+    worker('#ff6fb5', 0, -hd + .6, ['What flavour today? 🍦', 'Sprinkles are free on Fridays!', 'The strawberry is made with berries from your farm!'], -hd + 2.2);
+    for (const x of [-1.6, 0, 1.6]) { C.cyl(.05, .55, '#9aa', x, 0, .6); C.cyl(.2, .08, '#ff6fb5', x, .55, .6); }
+    C.spot(-1.3, -hd + 2.2, .8, '🍦 Get a cone', () => toast(`🍦 ${pickOne(['Double chocolate', 'Strawberry swirl', 'Mint chip', 'Cookie dough', 'Rainbow sherbet', 'Vanilla with sprinkles'])}! Yum!`, 'cone', 'good'));
+    help(1.3, -hd + 2.2, '🍨 Scoop for customers');
+  } else if (k === 'cabin') {
+    bed3D(C, 2.6, -hd + 1.15, 1.5, '#2f7d5a', false, true); C.box(1.5, 1.2, .5, '#8a7a6a', -2.4, 0, -hd + .25, true); C.box(.8, .6, .2, '#1c1410', -2.4, 0, -hd + .42); fire3D(C, -2.4, .05, -hd + .45, .85); C.box(.8, H - 1.25, .4, '#8a7a6a', -2.4, 1.2, -hd + .2);
+    rug3D(C, -2.4, -.9, 1.2, .8, '#8e3b46', '#e8c95a'); couch3D(C, -2.4, .1, 1.8, '#5a7a3a', 'z-'); table3D(C, 2.6, 1.7, 1, .8, 2);
+    const folk = NPC_DEFS.filter(d => npcById(d.id) && d.id !== fam.spouse && !d.family && !/^elder|^kid/.test(d.id)), g = folk[(today() * 3 + sd) % Math.max(1, folk.length)];
+    if (g) personAt(C, g, 1.2, .6, -.8, () => talk3D(npcById(g.id)));
+    help(-1.2, 2, '🧹 Tidy up for the guests');
+  } else if (k === 'cafe') {
+    counter(4, -hd + 1.2, '#6d4c41'); C.box(.5, .45, .35, '#c9d0d6', -1.2, .97, -hd + 1.2); C.cyl(.05, .12, '#ecf0f1', -.85, .97, -hd + 1.2); C.box(.8, .35, .45, new THREE.MeshLambertMaterial({ color: '#cfe8f2', transparent: true, opacity: .45 }), 1.2, .97, -hd + 1.2);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), C.M('#d9a066')); b.scale.set(1.4, .7, 1); b.position.set(1 + i * .2, 1.05, -hd + 1.2); C.scene.add(b); }
+    C.box(2, .9, .05, '#2b2b2b', 0, 1.6, -hd + .14); const T = textTex(['☕ Coffee · 🍫 Cocoa', '🥐 Croissants'], { fs: 34, color: '#f4ecd0' }); C.plaque(T.t, T.a, 0, 2.05, -hd + .18, .5, 'z+');
+    worker('#6d4c41', 0, -hd + .5, ['One hot cocoa coming right up! ☕', 'The croissants are still warm.', 'Busy morning — everyone loves this café!'], -hd + 2.1);
+    for (const [x, z] of [[-2.8, .6], [2.8, .6], [-2.8, 2], [2.8, 2]]) { C.cyl(.35, .04, '#f3ead2', x, .72, z); C.cyl(.05, .72, '#6d4c41', x, 0, z, true); for (const dx of [-.55, .55]) C.cyl(.17, .45, '#a0703f', x + dx, 0, z); }
+    C.spot(-1.2, -hd + 2.1, .8, '☕ Hot cocoa', () => toast(pickOne(['☕ Hot cocoa with marshmallows!', '🥐 A buttery croissant', '🧁 A blueberry muffin']), 'cafe', 'good'));
+    help(1.2, -hd + 2.1, '☕ Serve the customers');
+  } else if (k === 'bakery') {
+    for (const x of [-2.6, -1]) { C.box(1.3, 1.5, .7, '#a0522d', x, 0, -hd + .4, true); C.box(.7, .45, .05, '#1c1410', x, .5, -hd + .76); const gl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .35), new THREE.MeshBasicMaterial({ color: '#ff8a2a' })); gl.position.set(x, .72, -hd + .79); C.scene.add(gl); }
+    C.lamp(-1.8, .8, -hd + 1.2, '#ff9a40', 1, 4); for (let i = 0; i < 3; i++) C.box(.45, .55, .45, '#efe6d2', 1.2 + i * .55, 0, -hd + .35, true);
+    counter(5, -hd + 2, '#e0b45c'); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), C.M(['#c98a3a', '#e3b066', '#8a5a2a'][i % 3])); b.scale.set(i % 3 === 1 ? 1 : 2, .7, 1); b.position.set(-2.1 + i * .52, 1.05, -hd + 2); C.scene.add(b); }
+    shelf3D(C, hw - .25, .8, 2.2, 'x-', false); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), C.M('#c98a3a')); b.scale.set(1, .7, 2); b.position.set(hw - .25, .55 + r * .45, -.05 + i * .5); C.scene.add(b); }
+    worker('#e0b45c', 0, -hd + 1.3, ['Fresh bread, straight from the oven! 🥖', 'Made with flour from YOUR wheat!', 'Try the cinnamon rolls. Trust me.'], -hd + 2.9);
+    C.spot(-1.3, -hd + 2.9, .8, '🥐 Taste something warm', () => toast(pickOne(['🥐 A flaky croissant!', '🍩 A warm cinnamon roll', '🥖 Crusty bread with butter', '🍪 A giant cookie']), 'bake', 'good'));
+    help(1.3, -hd + 2.9, '🥖 Bake the bread');
+  } else if (k === 'store') {
+    for (const z of [-2.2, .8]) { shelf3D(C, -hw + .25, z, 2.4, 'x+', true); shelf3D(C, hw - .25, z, 2.4, 'x-', true); }
+    for (const x of [-2.4, 2.4]) shelf3D(C, x, .3, 2, 'x+', true);
+    counter(3, -hd + 1.3, '#2f78c4'); C.box(.4, .3, .3, '#555', .8, .97, -hd + 1.3);
+    for (let i = 0; i < 3; i++) { C.cyl(.1, .25, new THREE.MeshLambertMaterial({ color: '#cfe8f2', transparent: true, opacity: .5 }), -.9 + i * .3, .97, -hd + 1.3); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.03, 6, 5), new THREE.MeshBasicMaterial({ color: ['#ff4d4d', '#ffd34d', '#4dd2ff', '#7dff7a'][(i + q) % 4] })); b.position.set(-.9 + i * .3 + (q % 2 - .5) * .06, 1.02 + q * .04, -hd + 1.3); C.scene.add(b); } }
+    for (const x of [-hw + .7, hw - .7]) C.cyl(.3, .7, '#8a5a3a', x, 0, hd - .7, true);
+    C.win(-2.4, hd - .12, 'z-'); C.win(2.4, hd - .12, 'z-');
+    worker('#2f78c4', 0, -hd + .6, ['Welcome to the general store!', 'We\'ve got everything from nails to licorice.', 'Business is booming, boss!'], -hd + 2.2);
+    C.spot(-1, -hd + 2.2, .8, '🍬 Take a candy', () => toast(pickOne(['🍬 A cherry lollipop!', '🍭 A swirly sucker', '🍫 A chocolate bar', '🍬 Licorice — chewy!']), 'candy', 'good'));
+    help(1, -hd + 2.2, '📦 Stock the shelves');
+  } else if (k === 'chapel') {
+    const runner = new THREE.Mesh(new THREE.PlaneGeometry(.9, D - 1.5), C.M('#a33b3b')); runner.rotation.x = -Math.PI / 2; runner.position.set(0, .012, .5); C.scene.add(runner);
+    for (let z = -2.2; z < hd - 1.5; z += 1.2) for (const x of [-1.9, 1.9]) { C.box(2.2, .45, .45, '#7a5232', x, 0, z, true); C.box(2.2, .5, .08, '#7a5232', x, .45, z + .22); }
+    C.box(1.6, 1, .7, '#f3ead2', 0, 0, -hd + 1, true); for (const x of [-.5, .5]) { C.cyl(.04, .3, '#ffffff', x, 1, -hd + 1); const f = new THREE.Mesh(new THREE.ConeGeometry(.03, .08, 6), new THREE.MeshBasicMaterial({ color: '#ffd34d' })); f.position.set(x, 1.35, -hd + 1); C.scene.add(f); }
+    C.box(.12, 1.2, .06, '#d4a017', 0, 1.6, -hd + .14); C.box(.7, .12, .06, '#d4a017', 0, 2.3, -hd + .14);
+    for (const z of [-3, 0, 3]) for (const [x, f] of [[-hw + .11, 'x+'], [hw - .11, 'x-']]) { const c = document.createElement('canvas'); c.width = 60; c.height = 120; const g = c.getContext('2d'); ['#c0392b', '#2f5d9a', '#f1c40f', '#27ae60', '#8e44ad', '#e67e22'].forEach((col, i) => { g.fillStyle = col; g.fillRect((i % 2) * 30, Math.floor(i / 2) * 40, 30, 40); }); g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(0, 0, 60, 120); g.beginPath(); g.moveTo(30, 0); g.lineTo(30, 120); g.stroke();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(.6, 1.3), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, 1.9, z); m.rotation.y = f === 'x+' ? Math.PI / 2 : -Math.PI / 2; C.scene.add(m); }
+    C.cyl(.02, H - 1.1, '#c9a35a', hw - .6, 1.1, hd - 1.2); C.cyl(.05, .3, '#c0392b', hw - .6, .8, hd - 1.2);
+    C.spot(hw - 1.2, hd - 1.2, .8, '🔔 Ring the bell', () => { for (let q = 0; q < 3; q++) setTimeout(() => blip(523, .5, .06), q * 450); toast('🔔 Ding… dong… ding!', 'bell', 'good'); });
+    C.spot(0, -hd + 2.1, .9, '🙏 Sit quietly', () => toast(pickOne(['It\'s peaceful in here. 🕊️', 'Sunlight pours through the coloured glass.', fam.spouse ? `You remember your wedding day with ${firstName(fam.spouse)} 💒` : 'One day there might be a wedding here… 💒']), 'pray'));
+  }
 }
 
 // ---------- main loop ----------
