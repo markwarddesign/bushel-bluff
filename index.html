@@ -87,6 +87,8 @@
   .codebox { text-align: center; background: rgba(255,226,122,.1); border: 1px dashed rgba(255,226,122,.5); border-radius: 10px; padding: 10px; margin: 8px 0; }
   .codebox .code { font: bold 30px ui-monospace, Menlo, monospace; letter-spacing: 4px; color: #ffe27a; }
   .fport { border-radius: 8px; background: #2c3a2e; vertical-align: middle; }
+  .bd-tabs { flex-wrap: wrap; justify-content: flex-start; margin: 4px 0 14px; } table.bd td:nth-child(2) { width: 44px; } table.bd td:nth-child(3) { padding-left: 4px; } table.bd { width: 100%; border-collapse: collapse; margin: 6px 0 10px; } table.bd td { padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; } table.bd td:nth-child(3) { width: 100%; } table.bd td.r { text-align: right; white-space: nowrap; }
+  table.bd tr.me td { background: rgba(246,196,69,.14); } .bd-r { width: 40px; text-align: center !important; font-weight: 700; font-size: 20px; } .bd-join { margin-top: 12px !important; } .bd-join { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; cursor: pointer; }
   #visitBar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px; align-items: center; background: rgba(40,30,60,.92); color: #fff; padding: 6px 10px; border-radius: 12px; border: 2px solid #ff8fb1; font: 14px system-ui; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   #visitBar button { font: inherit; padding: 4px 10px; border-radius: 8px; border: 0; background: #ff8fb1; color: #2a1a2a; font-weight: 600; cursor: pointer; } #visitBar button:disabled { opacity: .5; }
   .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
@@ -355,6 +357,7 @@ function cloudPush(force) {
   const raw = localStorage.getItem(saveKey()); if (!raw) return;
   cloudBusy = true; cloudAt = Date.now();
   C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`, eraSlot()).then(() => { cloudNote = 'saved'; }, () => { cloudNote = 'offline'; }).finally(() => { cloudBusy = false; });
+  if (C.stats) C.stats(CLUB_GAME, eraSlot(), farmNumbers()).catch(() => {});   // 🏆 the numbers for the leaderboard (shown only if the player opts in)
 }
 // pull the profile's cloud farm into this device's slot when it is newer; a guest farm on this device moves into a brand-new profile
 async function cloudPull() {
@@ -363,6 +366,36 @@ async function cloudPull() {
   const key = saveKey(); let local = null; try { local = JSON.parse(localStorage.getItem(key)); } catch (e) { /* corrupt */ }
   if (cloud && cloud.data && (!local || (cloud.data.savedAt || 0) > (local.savedAt || 0))) localStorage.setItem(key, JSON.stringify(cloud.data));
   else if (era === 'today' && !cloud && !local && localStorage.getItem(SAVE_KEY)) { localStorage.setItem(key, localStorage.getItem(SAVE_KEY)); toast('🌾 Your farm on this device now belongs to your profile', null, 'good'); }
+}
+// ---------- 🏆 leaderboard & play analytics ----------
+const farmNumbers = () => ({ earned: Math.round(stats.earned || 0), stickers: Object.keys(stickers || {}).length, fish: stats.fish || 0, days: today() + 1, era });
+let playMins = 0, pingedStart = false;
+setInterval(() => {   // counts minutes actually played (game started, tab visible, not visiting) — sent in 5-minute chunks
+  const C = window.Clubhouse; if (!C || !C.ping || !started || visiting || document.hidden) return;
+  if (!pingedStart) { pingedStart = true; C.ping(CLUB_GAME, era, 0); }
+  if (!modalOpen || inside) playMins++; if (playMins >= 5) { C.ping(CLUB_GAME, era, playMins); playMins = 0; }
+}, 60000);
+const BOARD_TABS = [['earned', '💰', 'Money earned', v => fmt(v)], ['stickers', '⭐', 'Stickers', v => v], ['fish', '🐟', 'Fish caught', v => v], ['days', '📅', 'Days farmed', v => v]];
+async function openLeaders(by) {
+  by = by || 'earned'; const T = BOARD_TABS.find(t => t[0] === by), C = window.Clubhouse, me = club();
+  const tabs = `<div class="row-btns bd-tabs">${BOARD_TABS.map(t => `<button class="${t[0] === by ? '' : 'sec'}" data-act="tab" data-arg="${t[0]}">${t[1]} ${t[2]}</button>`).join('')}</div>`;
+  const join = me ? `<label class="bd-join"><input type="checkbox" data-act="opt" ${C.onBoard ? 'checked' : ''}> Show me on the leaderboard <span class="muted">— other players will see your name, look and numbers</span></label>`
+    : `<p class="muted">Make a free profile to get on the leaderboard.</p>`;
+  openModal(`<h1>🏆 Leaderboard</h1>${tabs}<div id="bdList"><p class="muted">Loading…</p></div>${join}
+    <div class="row-btns">${me ? '' : '<button class="sec" data-act="prof">👤 Sign in / new profile</button>'}<button data-act="close">Close</button></div>`, {
+    tab: t => openLeaders(t), close: closeModal, prof: () => { closeModal(); openProfile(); },
+    opt: async () => { const on = !C.onBoard; try { if (on) cloudPush(true); await C.setBoard(on); toast(on ? '🏆 You’re on the leaderboard!' : 'You’re hidden from the leaderboard', null, on ? 'good' : null); } catch (e) { toast('Could not reach the Clubhouse — try again', null, 'bad'); } openLeaders(by); },
+  });
+  const el = document.getElementById('bdList'); if (!C || !C.leaderboard) { el.innerHTML = '<p class="muted">The leaderboard needs the internet. Try again later.</p>'; return; }
+  let r; try { r = await C.leaderboard(CLUB_GAME, by); } catch (e) { if (el.isConnected) el.innerHTML = '<p class="muted">Could not reach the Clubhouse — try again later.</p>'; return; }
+  if (!el.isConnected) return;
+  const esc = t => String(t).replace(/[<>&"]/g, ''), medal = n => ['🥇', '🥈', '🥉'][n - 1] || n;
+  const mine = r.me && r.top.some(p => p.id === r.me.id);
+  el.innerHTML = r.top.length ? `<table class="bd">${r.top.map((p, i) => `<tr class="${r.me && p.id === r.me.id ? 'me' : ''}"><td class="bd-r">${medal(p.rank)}</td><td><canvas class="fport" data-i="${i}" width="40" height="40"></canvas></td><td><b>${esc(p.name)}</b></td><td class="r">${T[1]} ${T[3](p.value)}</td></tr>`).join('')}
+      ${r.me && !mine && r.me.board ? `<tr class="me"><td class="bd-r">${r.me.rank}</td><td></td><td><b>You</b></td><td class="r">${T[1]} ${T[3](r.me.value)}</td></tr>` : ''}</table>`
+    : '<p class="muted">Nobody is on the leaderboard yet — be the first!</p>';
+  if (r.me && !r.me.board) el.insertAdjacentHTML('beforeend', `<p class="muted">You have ${T[1]} ${T[3](r.me.value)} — tick the box below to join.</p>`);
+  el.querySelectorAll('.fport').forEach(cv => { try { C.drawPortrait(cv, r.top[+cv.dataset.i].avatar); } catch (e) { /* old avatar */ } });
 }
 function loadClubhouse() {
   const sc = document.createElement('script'); sc.src = CLUB_API + '/sdk.js'; sc.async = true;
@@ -6696,7 +6729,7 @@ function openPause(idle) {
     ${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}
     <div class="pz-body">${sec('🚜 Farm work', '#f6c445', K('M', 'Map & travel', 'map', '🗺️') + K('V', 'My vehicles', 'veh', '🚜') + K('Tab', 'Last vehicle', 'tab', '🔁') + K('B', 'My jobs', 'jobs', '📋') + (PHONE_ERA() ? K('P', 'Phone', 'phone', '📱') + K('', 'Planner & goals', 'planner', '📋') : K('P', 'Planner & goals', 'planner', '📋')) + K('K', 'Helpers', 'helpers', '👷') + K('C', 'Grain truck', 'haul', '🚚') + (ch ? K('', 'Chores', 'chores', ch.title.split(' ')[0]) : ''))}
     ${sec('🏡 Home & family', '#f08fae', K('', 'Family trip', 'trip', '🚐') + K('', 'Family album', 'album', '📖') + K('O', 'Family farms', 'ffarms', '👪') + K('Y', 'Build', 'bld', '🏗️') + K('', 'Decorate yard', 'decor', '🌷') + K('', 'Paint shop', 'paint', '🖌️'))}
-    ${sec('⭐ Collect & learn', '#7fd1c7', K('G', 'Sticker book', 'stk', '⭐') + K('L', 'Collections', 'coll', '🦋') + K('', 'History Book', 'hbook', '📚') + K('', 'Time Machine', 'tm', '🕰️'))}
+    ${sec('⭐ Collect & learn', '#7fd1c7', K('G', 'Sticker book', 'stk', '⭐') + K('L', 'Collections', 'coll', '🦋') + K('', 'History Book', 'hbook', '📚') + K('', 'Leaderboard', 'leaders', '🏆') + K('', 'Time Machine', 'tm', '🕰️'))}
     ${sec('🛟 Need help?', '#9fb6ff', K('X', "I'm stuck!", 'stuck', '🆘') + K('H', 'Help & tips', 'help', '❓'))}</div>
     <div class="pz-foot"><button class="sec" data-act="settings">⚙️ Settings</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
     <p class="muted pz-note">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
@@ -6716,6 +6749,7 @@ function openPause(idle) {
     tm: () => openTimeMachine(openPause),
     chores: () => openChores(openPause),
     hbook: () => openHistBook(openPause),
+    leaders: sub(() => openLeaders()),
     album: sub(() => openAlbum()),
     trip: sub(() => openTrips()),
     phone: sub(() => { closeModal(); openPhone(); }),
@@ -6735,6 +6769,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 49, items: [
+    ['🏆', 'Leaderboard', 'See who has earned the most money, collected the most stickers, caught the most fish and farmed the most days! Find it in the pause menu under Collect & learn. You only show up if you tick “Show me on the leaderboard” — you need a free profile.'],
+  ] },
   { v: 48, items: [
     ['🖌️', 'Paint and demolish big areas', 'In Build mode, hold the mouse down and drag to paint paths, roads, grass, fences and ponds — or to demolish. Shift+click fills a whole box from your last tile. Tap ✋ Move when you want to drag the map instead.'],
   ] },
