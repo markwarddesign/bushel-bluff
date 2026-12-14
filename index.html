@@ -1604,7 +1604,7 @@ const HOUSE_LEVELS = [
 const KID_NAMES = { girl: ['Lily', 'Rose', 'June', 'Hazel', 'Clara', 'Ivy', 'Mae', 'Nora'], boy: ['Wyatt', 'Eli', 'Owen', 'Jack', 'Levi', 'Gus', 'Hank Jr.', 'Theo'] };
 const KID_SHIRTS = ['#e74c3c', '#f39c12', '#9b59b6', '#16a085', '#2980b9', '#d35400'];
 let fam = null;
-function newFamily() { return { farmName: 'Your Farm', house: 0, spouse: null, wedDay: -1, kids: [], baby: null, lastBirth: -99, dog: null, bouquets: 0, dated: -1, me: null }; }
+function newFamily() { return { farmName: 'Your Farm', house: 0, spouse: null, wedDay: -1, kids: [], baby: null, lastBirth: -99, dog: null, bouquets: 0, dated: -1, me: null, gen: 0, elders: [], history: [], heir: null, surname: null, trees: [] }; }
 const kidAge = k => today() - k.born;
 const kidStage = k => kidAge(k) < 3 ? 'baby' : kidAge(k) < 10 ? 'child' : 'teen';
 const teens = () => fam.kids.filter(k => kidStage(k) === 'teen').length;
@@ -1612,7 +1612,8 @@ const crewTotal = () => crew + (fam.spouse ? 1 : 0) + teens();
 const spouseNPC = () => fam.spouse && npcById(fam.spouse);
 // family members live at the homestead as NPCs
 function syncFamily() {
-  npcs = npcs.filter(n => !n.family);
+  npcs = npcs.filter(n => !n.family && !(fam.elders || []).some(e => e.npc === n.id));
+  npcs.push(...elderNPCs());
   if (fam.spouse) {
     const s = npcById(fam.spouse), d = NPC_DEFS.find(q => q.id === fam.spouse);
     if (s) { s.area = HOME_AREA; s.title = `Your ${d.sex === 'f' ? 'wife' : 'husband'} · ${d.title}`; if (Math.abs(s.x / TS - HOME_AREA[0]) > 40 || Math.abs(s.y / TS - HOME_AREA[1]) > 40) { [s.x, s.y] = HP(6, 24); s.tx = null; } }
@@ -1620,7 +1621,7 @@ function syncFamily() {
   fam.kids.forEach((k, i) => {
     const st = kidStage(k); if (st === 'baby') return;
     npcs.push({ id: 'kid' + i, family: true, kidRef: k, name: k.name, title: `Your ${k.girl ? 'daughter' : 'son'} · ${kidAge(k)} days old${st === 'teen' ? ' · farmhand' : ''}`, kid: st === 'child',
-      shirt: KID_SHIRTS[i % KID_SHIRTS.length], skin: '#e8c27a', hair: k.girl ? '#7a4a2a' : '#5a3a1a', hat: st === 'teen' ? 'cap' : null, hatColor: '#2f5d9a',
+      shirt: KID_SHIRTS[i % KID_SHIRTS.length], skin: kidLook(k).skin, hair: k.hair, hat: st === 'teen' ? 'cap' : null, hatColor: '#2f5d9a',
       x: HP(4 + i * 1.5, 25.5)[0], y: HP(4 + i * 1.5, 25.5)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: Math.random() * 3, talking: false, alert: 0 });
     if (!npcState['kid' + i]) npcState['kid' + i] = { pts: 8, talked: -1, beaten: false, quest: 0, challenged: -1 };
   });
@@ -1642,7 +1643,7 @@ function familyNewDay(day) {
 function babyBorn() {
   const girl = Math.random() < .5, sug = pickOne(KID_NAMES[girl ? 'girl' : 'boy']);
   openNameModal(`👶 It's a ${girl ? 'girl' : 'boy'}!`, `Welcome the newest member of the ${fam.farmName} family. What's the baby's name?`, sug, name => {
-    fam.kids.push({ name, born: today(), girl }); syncFamily(); saveGame();
+    fam.kids.push(kidLook({ name, born: today(), girl })); syncFamily(); saveGame();
     toast(`🎉 Welcome to the world, ${name}!`, null, 'good'); addMoment('👶', `${name} was born`, true);
   });
 }
@@ -1660,12 +1661,13 @@ function openHome() {
     + kids + (fam.baby !== null ? `<tr><td>🍼 Baby on the way</td><td class="r">due day ${fam.baby + 1}</td></tr>` : '') + (fam.dog ? `<tr><td>🐕 <b>${fam.dog.name}</b></td><td class="r">good dog</td></tr>` : '');
   openModal(`<h1>🏡 ${fam.farmName}</h1><p>${lvl.name} — ${lvl.desc}</p>
     <div class="row-btns"><button class="sec" data-act="album">📖 Family album</button><button class="sec" data-act="decor">🎨 Decorate the yard · 🌟 ${styleScore()}</button></div>
-    <h2>Family</h2><table>${famRows}</table>${sweetheartsHTML()}${animalsHTML()}
+    <h2>Family</h2><table>${famRows}</table>${legacyHTML()}${sweetheartsHTML()}${animalsHTML()}
     ${next ? `<h2>Upgrade the house</h2><table>${row(next.name, next.desc, fmt(next.price), buyBtn('up', 0, next.price, 'Build'))}</table>` : ''}
     <div class="row-btns">${h >= 17 || h < 6 ? '<button data-act="sleep">Sleep until morning</button>' : '<button disabled>Sleep (after 17:00)</button>'}<button class="sec" data-act="name">Rename farm</button><button class="sec" data-act="close">Close</button></div>
     <p class="muted">Game saved.</p>`, {
     album: () => openAlbum(openHome), decor: openDecor, pen: k => openPen(k),
     me: () => { if (!fam.spouse) { fam.me = fam.me === 'm' ? 'f' : 'm'; saveGame(); openHome(); } },
+    hand: i => openHandDown(+i), tree: openFamilyTree,
     meM: () => { fam.me = 'm'; saveGame(); openHome(); }, meF: () => { fam.me = 'f'; saveGame(); openHome(); },
     ranch: w => { if (buyRanch(w) && w !== 'horse') openHome(); },
     up: () => { if (!next || money < next.price) return; money -= next.price; fam.house++; toast(`🏡 The ${next.name} is finished!`, null, 'good'); saveGame(); openHome(); },
@@ -1737,7 +1739,7 @@ function drawHomestead0(g, now) {
     g.fillStyle = '#8a6a43'; for (let k = 0; k < 6; k++) g.fillRect(hx + k * (hw + 4) / 5 - 3, hy + hh - 2, 3, 10);
     if (fam.house === 2) { g.fillStyle = '#f3ead2'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(hx + 10 + k * 34, hy + hh + 6, 3, 0, 7); g.fill(); } }
   }
-  drawYard(g, now); drawParty(g, now);
+  drawWeddingTrees(g); drawYard(g, now); drawParty(g, now);
   drawLabel(g, `🏡 ${HOUSE_LEVELS[fam.house].name} · ${fam.farmName}`, hx + hw / 2, hy + hh / 2, '#ffe27a');
   // swing set & sandbox once kids are around
   if (fam.kids.some(k => kidStage(k) !== 'baby')) {
@@ -1769,7 +1771,7 @@ function romanceScript(n) {
     if (c.st < 3) return { lines: ['I\'d love to say yes… but family means everything to me.', `Win over my ${S.rel} ${favWho(S.parent)} first — then ask me again. 💛`] };
     if (fam.house < 1) return { lines: ['I love you too… but that little farmhouse barely fits you!', 'Build a Family Home first — then ask me again.'] };
     if (money < 2500) return { lines: ['(You\'ll need $2,500 for a ring.)'] };
-    money -= 2500; fam.spouse = id; fam.wedDay = today(); syncFamily(); saveGame(); setTimeout(() => addMoment('💒', `Married ${n.name}`, true), 400);
+    money -= 2500; fam.spouse = id; fam.wedDay = today(); (fam.trees = fam.trees || []).push({ day: today(), gen: fam.gen || 0 }); syncFamily(); saveGame(); setTimeout(() => addMoment('💒', `Married ${n.name}`, true), 400);
     setTimeout(() => toast(`💒 You married ${n.name}! ${firstName(id)} is moving into ${fam.farmName}.`, null, 'good'), 200);
     for (let k = 0; k < 40; k++) emit(n.x, n.y - 10, pickOne(['#ff7a9a', '#ffd34d', '#ffffff']), 1, 30, 2, 60, 3, -30);
     return { lines: ['YES! Of course yes!', `The whole town's going to be at this wedding. My ${S.rel} is already crying happy tears!`, `See you at home, farmer.`] };
@@ -1782,6 +1784,7 @@ function romanceScript(n) {
   return { lines: [intro, h < 3 ? `(${first} seems friendly. Gifts and good conversation go a long way.)` : h < 5 ? `(${first} smiles at you a little longer than usual.)` : `(${first} is clearly smitten.)`], choices: ch.concat([chat, bye]) };
 }
 function familyScript(n) {
+  if (n.elderRef) return elderScript(n);
   if (n.id === fam.spouse) {
     const f = npcName(fam.spouse).split(' ')[0];
     return { lines: [pickOne([`Morning, love. The tomatoes are coming in nicely.`, `The kids want to ride in the combine again.`, `Farm stand did well today. People love our eggs.`, `Don't work too late, okay?`]),
@@ -3919,7 +3922,7 @@ function saveGame() {
       ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
-      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined })),
+      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined })),
       imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, att: i.attached ? own.indexOf(i.attached) : -1 })),
       drv: driving ? own.indexOf(driving) : -1, px: player.x, py: player.y,
     };
@@ -3967,7 +3970,7 @@ function loadGame() {
   const moved = d.fv !== FIELD_VER, mp = (x, y) => { if (!moved) return [x, y]; const [a, b] = RM(x / TS, y / TS); return [a * TS, b * TS]; };
   for (const o of [...d.veh, ...d.imp]) [o.x, o.y] = mp(o.x, o.y);
   [d.px, d.py] = mp(d.px, d.py);
-  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } return o; });
+  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } o.heir = !!v.hl; return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
     const im = makeImpl(s.type, s.x, s.y, s.a); im.folded = s.folded; im.foldT = s.folded || !im.def.fold ? 0 : 1;
     im.fill = s.fill || 0; im.crop = s.crop ?? -1; im.seed = s.seed || 0; im.hasBoat = !!s.hb; im.boatType = s.bt || null; im.boatDamage = s.bd || 0;
@@ -3978,7 +3981,7 @@ function loadGame() {
   if (!vehicles.some(v => v.cat === 'atv' || v.cat === 'utv')) { const p = freeSpot(LOT_SPOTS); vehicles.push(makeVehicle('atv', p.x, p.y, 0)); }
   driving = d.drv >= 0 && vehicles[d.drv] ? vehicles[d.drv] : null; player.x = d.px; player.y = d.py; player.stun = 0;
   npcState = d.npcState || {}; contracts = d.contracts || { offers: [], active: [], next: 1 };
-  fam = Object.assign(newFamily(), d.fam || {}); dog = null;
+  fam = Object.assign(newFamily(), d.fam || {}); dog = null; if (fam.spouse && !(d.fam && d.fam.trees)) fam.trees = [{ day: Math.max(0, fam.wedDay), gen: 0 }];
   initNPCs(); syncFamily(); syncHerd();
   if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); initTraffic();
@@ -4299,6 +4302,7 @@ function drawPerson(g, x, y, a, o) {
 }
 // the player looks like their Clubhouse avatar (guests get the classic farmer)
 function playerLook() {
+  if (fam && fam.heir) return { ...baseLook(), skin: fam.heir.skin, hair: fam.heir.hair, hairStyle: fam.heir.girl ? 'long' : 'short' };
   const C = club(); if (!C) return { shirt: '#2f5d9a', skin: '#e8c27a', hat: 'straw' };
   const a = C.avatar; return { shirt: a.shirt, skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, pattern: a.pattern, pants: a.pants, hat: a.hat === 'none' ? null : a.hat, hatColor: a.hatColor };
 }
@@ -6015,6 +6019,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 8, items: [
+    ['🌾', 'The next generation', 'When your oldest is all grown up (14 days old), hand down the farm and keep playing as them! Grandma and Grandpa retire to the porch for stories, tips and treats.'],
+    ['🌳', 'Family heirlooms', 'Every wedding plants a tree by the house that grows year after year. Your first tractor becomes the family heirloom, and the Family tree shows every generation.'],
+    ['👶', 'Kids take after you', 'Babies now get their looks from both parents.'],
+  ] },
   { v: 7, items: [
     ['💕', 'New singles in town', 'Lily, Elena and Grace for farmer guys; Wyatt, Deputy Ben and Noah for farmer gals — plus Jess and Sam. See who\'s single on the Home screen.'],
     ['👪', 'Meet the family', 'At 2 ♥ your sweetheart wants you to meet their family. Help them out 3 times — find lost things, bring gifts, come to supper — to win their blessing before you propose.'],
@@ -6595,6 +6604,7 @@ const STICKERS = [
   ['capsule', '📦', 'Mystery solved!', 'Dig up the time capsule'],
   ['meetfam', '🤝', 'Meet the family', 'Meet your sweetheart\'s family'],
   ['blessing', '💛', 'Family blessing', 'Win over your sweetheart\'s family'],
+  ['legacy', '🌾', 'Next generation', 'Hand the farm down to your grown-up kid'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -7015,6 +7025,104 @@ function sweetheartsHTML() {
   const ids = Object.keys(SWEET).filter(id => canCourt(npcById(id)));
   return `<h2>💕 Singles in town <span class="muted">· ${fam.me === 'm' ? '👨‍🌾 farmer guy' : '👩‍🌾 farmer gal'} <button class="sec" data-act="me">Change</button></span></h2><table>${ids.map(id => `<tr><td><b>${npcName(id)}</b><div class="muted">${npcById(id).title}</div></td><td>${heartStr(id)}</td><td class="r">${courtStatus(id)}</td></tr>`).join('')}</table>
     <p class="muted">Chat every day, bring gifts and go on dinner dates. At 2 ♥ they'll want you to meet their family — help the family 3 times to win their blessing, then propose at 5 ♥.</p>`;
+}
+
+// =====================================================================
+//  🌳 Family legacy — kids grow up, take over the farm; Grandma & Grandpa retire to the porch
+// =====================================================================
+const GROWN_AGE = 14;
+const canInherit = k => kidAge(k) >= GROWN_AGE;
+function mixHex(a, b, t) { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * (t ?? .5)).toString(16).padStart(2, '0')).join(''); }
+const farmerName = () => fam.heir ? fam.heir.name : (club() ? club().profile.name.replace(/[<>&]/g, '') : 'You');
+function baseLook() { const C = club(); if (!C) return { shirt: '#2f5d9a', skin: '#e8c27a', hat: 'straw', hair: '#5a3a1a' }; const a = C.avatar; return { shirt: a.shirt, skin: a.skin, hair: a.hair, hairStyle: a.hairStyle, pattern: a.pattern, pants: a.pants, hat: a.hat === 'none' ? null : a.hat, hatColor: a.hatColor }; }
+function kidLook(k) {   // children take after both parents
+  if (k.skin && k.hair) return k;
+  const me = playerLook(), sp = fam.spouse && NPC_DEFS.find(d => d.id === fam.spouse);
+  const sk = mixHex(me.skin || '#e8c27a', sp ? sp.skin : (me.skin || '#e8c27a'), .5), hr = Math.random() < .5 || !sp ? (me.hair || '#5a3a1a') : sp.hair;
+  k.skin = sk; k.hair = hr; return k;
+}
+function elderNPCs() {
+  return (fam.elders || []).map((e, i) => ({ id: 'elder' + i, family: true, elderRef: e, name: `${e.sex === 'f' ? 'Grandma' : 'Grandpa'}${e.name ? ' ' + e.name.split(' ')[0] : ''}`, title: `${e.sex === 'f' ? 'Grandma' : 'Grandpa'} · ran the farm, generation ${e.gen + 1}`,
+    shirt: e.look.shirt || '#8e7b62', skin: e.look.skin || '#e8c27a', hair: '#d8d8d8', hairStyle: e.sex === 'f' ? 'bun' : 'short', hat: e.sex === 'f' ? null : 'straw', hatColor: '#c0392b', pattern: e.look.pattern,
+    x: HP(5.6 + i * 3.2, 23.6)[0], y: HP(5.6 + i * 3.2, 23.6)[1], hx: 0, hy: 0, area: HOME_AREA, face: Math.PI / 2, tx: null, ty: null, wait: 2 + Math.random() * 4, talking: false, alert: 0 }));
+}
+function elderScript(n) {
+  const e = n.elderRef, g = e.sex === 'f' ? 'Grandma' : 'Grandpa', day = today();
+  const lines = [pickOne([
+    `When I was running this place, we didn't have fancy GPS. Just a good eye and a straight row.`,
+    `Rotate your crops, keep your machines greased, and always wave at your neighbours.`,
+    `I planted that tree on my wedding day. Look how big it's gotten!`,
+    `You're doing a fine job. I'm proud of you, ${farmerName()}.`,
+    `Back in my day, Big Al's daddy was the rival. Some things never change!`,
+    `Don't forget to sit on the porch once in a while. The farm will still be there tomorrow.`,
+    `Your great-grandpa used to say: "The best fertilizer is the farmer's footsteps."`])];
+  const ch = [];
+  if (e.gift !== day) ch.push({ t: '🍪 Got any treats?', f: () => { e.gift = day; const amt = 50 + 25 * (fam.gen || 1); money += amt; stats.earned += amt; saveGame(); return { lines: [`Here — I saved a little something. Don't spend it all on candy! (+${fmt(amt)})`] }; } });
+  ch.push({ t: 'Tell me a story', f: () => ({ lines: [pickOne(['The winter of the big snow, the whole town slept in the church to stay warm. We sang all night.', `Your ${e.sex === 'f' ? 'grandpa' : 'grandma'} and I had our first date at Dot\'s. Well — Dot\'s mother\'s diner. Same pie!`, 'Once a calf got into the bank. The SHERIFF had to chase it out. True story!', 'We bought our first tractor with eggs and milk money. Saved for three whole years.'])] }) }, { t: `Love you, ${g}`, f: () => ({ lines: ['Love you too, sweetheart.'] }) });
+  return { lines: [`${n.name} rocks on the porch.`, ...lines], choices: ch };
+}
+function openHandDown(i) {
+  const k = fam.kids[i]; if (!k || !canInherit(k)) return;
+  const sp = fam.spouse ? firstName(fam.spouse) : null;
+  openModal(`<h1>🌾 Hand down the farm to ${k.name}?</h1>
+    <p>${k.name} is all grown up and ready to run ${fam.farmName}. You'll keep playing <b>as ${k.name}</b>.</p>
+    <ul><li>${farmerName()}${sp ? ` and ${sp}` : ''} retire to the porch as ${k.girl ? '' : ''}Grandma &amp; Grandpa — visit them for stories, tips and treats.</li>
+    <li>Everything stays in the family: money, land, machines, animals and the album.</li>
+    <li>Your first tractor becomes the family heirloom.</li>
+    <li>${k.name} gets to find love and start a family of their own — the next generation!</li>
+    ${fam.kids.length > 1 ? `<li>${fam.kids.filter(x => x !== k).map(x => x.name).join(' and ')} move out to start their own lives (they'll visit on holidays).</li>` : ''}</ul>
+    <div class="row-btns"><button data-act="go">🌾 Hand it down</button><button class="sec" data-act="no">Not yet</button></div>`, {
+    go: () => fam.surname ? doHandDown(i) : openNameModal('👪 Your family name', `Every family farm needs a name for the sign. What's your family name? (Like "Harper" or "Brooks".)`, pickOne(['Harper', 'Brooks', 'Walker', 'Hayes', 'Callahan', 'Whitaker']), v => { fam.surname = v.replace(/[<>&"]/g, '').trim() || 'Harper'; doHandDown(i); }),
+    no: closeModal,
+  });
+}
+function doHandDown(i) {
+  const k = fam.kids[i], gen = fam.gen || 0, look = playerLook(), oldName = fam.heir ? fam.heir.name : (club() ? club().profile.name.replace(/[<>&]/g, '') : '');
+  fam.elders = fam.elders || [];
+  fam.elders.push({ name: oldName, sex: fam.me || (fam.spouse && NPC_DEFS.find(d => d.id === fam.spouse).sex === 'f' ? 'm' : 'f'), look: { shirt: look.shirt, skin: look.skin, pattern: look.pattern }, gen });
+  if (fam.spouse) { const d = NPC_DEFS.find(q => q.id === fam.spouse); fam.elders.push({ name: d.name.replace(/^Deputy\s+/, ''), sex: d.sex, look: { shirt: d.shirt, skin: d.skin }, gen, npc: d.id }); }
+  while (fam.elders.length > 4) { const old = fam.elders.shift(); addMoment('🏡', `${old.sex === 'f' ? 'Great-grandma' : 'Great-grandpa'}${old.name ? ' ' + old.name.split(' ')[0] : ''} moved to a cottage by the lake`, false); }
+  fam.history = fam.history || [];
+  fam.history.push({ gen, name: oldName || 'You', spouse: fam.spouse ? npcName(fam.spouse) : null, kids: fam.kids.map(x => x.name), to: today() });
+  const heir = kidLook(k);
+  fam.heir = { name: k.name, girl: !!k.girl, skin: heir.skin, hair: heir.hair };
+  fam.me = k.girl ? 'f' : 'm';
+  const sibs = fam.kids.filter(x => x !== k);
+  fam.kids = []; fam.spouse = null; fam.wedDay = -1; fam.baby = null; fam.lastBirth = today(); fam.dated = -1; fam.gen = gen + 1;
+  for (const id of Object.keys(SWEET)) if (npcState[id]) { npcState[id].pts = 0; npcState[id].ct = { st: 0, fv: 0 }; }
+  if (!vehicles.some(v => v.heir)) { const t = vehicles.find(v => !v.npc && v.cat === 'tractor') || vehicles.find(v => !v.npc && v.cat !== 'horse'); if (t) { t.heir = true; if (!t.nick) { t.nick = oldName ? `${oldName.split(' ')[0]}'s Old Faithful` : 'Old Faithful'; } t.name = t.nick; } }
+  if (/^(Your Farm|.* Family Farm)$/.test(fam.farmName)) fam.farmName = `The ${fam.surname} Family Farm`;
+  sibs.forEach(s => addMoment('🧳', `${s.name} moved out to start a farm of their own`, false));
+  addMoment('🌾', `${k.name} took over the farm — generation ${fam.gen + 1}`, true);
+  sticker('legacy'); syncFamily(); saveGame(); closeModal();
+  for (let q = 0; q < 50; q++) emit(player.x, player.y - 10, pickOne(['#ffd34d', '#9df09d', '#ff8fb1', '#ffffff']), 1, 30, 2, 80, 3, -40);
+  openModal(`<h1>🌾 Generation ${fam.gen + 1}</h1><p>The whole town came out to the porch. ${elderNPCs().slice(-2).map(n => n.name).join(' and ')} handed ${k.name} the keys to the old tractor and the deed to ${fam.farmName}.</p>
+    <p class="note">"Take care of the land, and the land will take care of you."</p><p>You're now playing as <b>${k.name}</b>. Grandma and Grandpa are on the porch whenever you need them. And who knows — maybe there's someone special in town… 💕</p>
+    <div class="row-btns"><button data-act="ok">Let's farm! 🚜</button></div>`, { ok: closeModal });
+}
+function legacyHTML() {
+  const grown = fam.kids.map((k, i) => [k, i]).filter(([k]) => canInherit(k));
+  let h = '';
+  if (grown.length) h += `<h2>🌾 Hand down the farm</h2><p class="muted">Your grown-up kids can take over — and you keep playing as them.</p><div class="row-btns">${grown.map(([k, i]) => `<button class="sec" data-act="hand" data-arg="${i}">${k.girl ? '👩‍🌾' : '👨‍🌾'} ${k.name}</button>`).join('')}</div>`;
+  else if (fam.kids.some(k => kidStage(k) !== 'baby')) { const k = fam.kids.reduce((a, b) => kidAge(a) > kidAge(b) ? a : b); h += `<p class="muted">🌾 When ${k.name} is ${GROWN_AGE} days old, they can take over the farm — the next generation! (${Math.max(0, GROWN_AGE - kidAge(k))} days to go)</p>`; }
+  if (fam.gen) h += `<div class="row-btns"><button class="sec" data-act="tree">🌳 Family tree · generation ${fam.gen + 1}</button></div>`;
+  return h;
+}
+function openFamilyTree() {
+  const rows = (fam.history || []).map(g => `<div class="prow"><span class="pe">${g.gen === 0 ? '🌱' : '🌳'}</span><div><b>Generation ${g.gen + 1}: ${g.name}${g.spouse ? ` &amp; ${g.spouse}` : ''}</b><div class="muted">Kids: ${g.kids.join(', ') || '—'} · ran the farm until day ${g.to + 1}</div></div></div>`).join('');
+  const now = `<div class="prow"><span class="pe">⭐</span><div><b>Generation ${(fam.gen || 0) + 1}: ${farmerName()}${fam.spouse ? ` &amp; ${npcName(fam.spouse)}` : ''}</b><div class="muted">${fam.kids.length ? 'Kids: ' + fam.kids.map(k => k.name).join(', ') : 'Running the farm now'}</div></div></div>`;
+  openModal(`<h1>🌳 The ${fam.surname || ''} family tree</h1>${rows}${now}<div class="row-btns"><button data-act="close">Close</button></div>`, { close: openHome });
+}
+function drawWeddingTrees(g) {   // one tree per family wedding, growing a little every day
+  (fam.trees || []).forEach((t, i) => {
+    const [x, y] = [(5 + i * 2.8) * TS, 17.2 * TS], age = Math.max(0, today() - t.day), r = Math.min(30, 7 + age * 1.1);
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + 4, y + 5, r, r * .7, 0, 0, 7); g.fill();
+    g.fillStyle = '#6b4a2a'; g.fillRect(x - 2, y - 2, 4, 8);
+    g.fillStyle = season === 2 ? ['#d35400', '#e67e22', '#c0392b'][i % 3] : season === 3 ? '#9fb0a0' : ['#3f8f3a', '#4c9a2a', '#2f7d4a'][i % 3];
+    g.beginPath(); g.arc(x, y - r * .3, r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * .3, y - r * .6, r * .45, 0, 7); g.fill();
+    if (season === 0 && r > 12) { g.fillStyle = '#ffc0d8'; for (let q = 0; q < 6; q++) { g.beginPath(); g.arc(x + Math.cos(q * 1.1) * r * .6, y - r * .3 + Math.sin(q * 1.1) * r * .6, 2.2, 0, 7); g.fill(); } }
+  });
 }
 
 // ---------- main loop ----------
