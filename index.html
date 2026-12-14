@@ -6735,6 +6735,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 44, items: [
+    ['🦖', 'Dinosaurs come alive in 3D', 'In Dinosaur Times the triceratops, stegosaurus, brontosaurus and raptors now walk, nod their heads and swish their tails in the 3D shed.'],
+    ['⭐', 'Stickers match your era', 'Ride a triceratops and you get a dinosaur sticker, not a tractor one! The 1880s, 1950s and 2084 have their own sticker looks too.'],
+  ] },
   { v: 43, items: [
     ['🎪', 'The fair moved out of town… well, out of your yard', 'The County Fair, tractor pull, clay shooting, hay bales and corn maze are now on their own fairgrounds north of the Grain Elevator, partway to town. Follow the dirt lane off the main road!'],
   ] },
@@ -7473,9 +7477,25 @@ const STICKERS = [
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
+// stickers look like the era you are playing: riding a triceratops earns a dinosaur sticker, not a tractor one
+const STICKER_ERA = {
+  dino: { drive_tractor: ['🦕', 'Trike rider', 'Ride the triceratops that pulls your plow'], drive_combine: ['🦎', 'Stego rider', 'Ride the stegosaurus harvester'],
+    drive_atv: ['🦖', 'Raptor racer', 'Ride a speedy raptor'], drive_utv: ['🦖', 'Raptor wrangler', 'Ride the big raptor'], drive_semi: ['🦕', 'Long-neck hauler', 'Ride the brontosaurus'],
+    drive_boat: ['🛶', 'Log raft', 'Paddle a raft on the lake'], drive_horse: ['🦕', 'Dino buddy', 'Ride your pet dinosaur'], hauler: ['🦕', 'Long-neck, come here!', 'Call the brontosaurus hauler'],
+    pull: ['💪', 'Dino pull', 'Try the dinosaur pull'], helper: ['🧑‍🌾', 'Boss', 'Give a helper a job'], paint: ['🎨', 'Dino painter', 'Paint a dinosaur at the paint shop'] },
+  e1880: { drive_tractor: ['🐎', 'Team driver', 'Drive a horse team'], drive_combine: ['⚙️', 'Reaper driver', 'Drive the horse-drawn reaper'], drive_atv: ['🐴', 'Pony rider', 'Ride a pony'],
+    drive_utv: ['🐴', 'Buckboard', 'Drive a buckboard wagon'], drive_semi: ['🐴', 'Freight wagon', 'Drive the big freight wagon'], drive_boat: ['🛶', 'Rowboat', 'Row a boat on the lake'],
+    hauler: ['🐴', 'Wagon, come here!', 'Call the grain wagon'], pull: ['💪', 'Horse pull', 'Try the horse pull'], trip: ['🐴', 'Buggy ride', 'Take the family on a trip'], paint: ['🎨', 'Painter', 'Paint a wagon at the paint shop'] },
+  e1950: { drive_atv: ['🏍️', 'Motorbike', 'Ride a motorbike'], drive_utv: ['🚙', 'Jeep driver', 'Drive the farm jeep'] },
+  e2080: { drive_tractor: ['🛸', 'Hover driver', 'Drive a hover tractor'], drive_combine: ['🤖', 'Robo harvester', 'Drive the robo harvester'], drive_atv: ['🛸', 'Hover biker', 'Ride a hover bike'],
+    drive_utv: ['🛸', 'Hover buggy', 'Drive a hover buggy'], drive_semi: ['🚀', 'Sky hauler', 'Drive the sky hauler'], hauler: ['🛸', 'Drone, come here!', 'Call the hauler drone'], trip: ['🛸', 'Sky trip', 'Take the family on a trip'] },
+};
+const STICKER_ONLY = { rc: ['today'], robot: ['today', 'e2080'], phonehelp: ['today', 'e2080'], pizza: ['today', 'e2080'], trip: ['today', 'e1950', 'e1880', 'e2080'], bigtrip: ['today', 'e1950', 'e1880', 'e2080'] };
+const stickLook = S => { const o = (STICKER_ERA[era] || {})[S[0]]; return o ? [S[0], o[0], o[1], o[2], S[4]] : S; };
+const stickersHere = () => STICKERS.filter(S => !STICKER_ONLY[S[0]] || STICKER_ONLY[S[0]].includes(era)).map(stickLook);
 function sticker(id) {
   if (!started || stickers[id]) return;
-  const S = STICKERS.find(s => s[0] === id); if (!S) return;
+  const S0 = STICKERS.find(s => s[0] === id); if (!S0) return; const S = stickLook(S0);
   stickers[id] = today() + 1; stickQ.push(S); saveGame();
   if (!stickShow) showSticker();
 }
@@ -7497,13 +7517,13 @@ function stickerTick(dt) {
   for (const S of STICKERS) if (S[4] && !stickers[S[0]]) { let ok = false; try { ok = S[4](); } catch (e) {} if (ok) sticker(S[0]); }
 }
 function openStickers(back) {
-  const n = Object.keys(stickers).length;
-  openModal(`<h1>⭐ Sticker book</h1><p class="muted">You have <b>${n}</b> of ${STICKERS.length} stickers! Tap a spot to see how to get it.</p>
-    <div class="sbook">${STICKERS.map(([id, e, name, hint], k) => stickers[id]
+  const SH = stickersHere(), n = SH.filter(S => stickers[S[0]]).length;
+  openModal(`<h1>⭐ Sticker book</h1><p class="muted">You have <b>${n}</b> of ${SH.length} stickers! Tap a spot to see how to get it.</p>
+    <div class="sbook">${SH.map(([id, e, name, hint], k) => stickers[id]
       ? `<button class="stk got" data-act="info" data-arg="${k}" style="--r:${((k * 53) % 9 - 4) * 1.5}deg"><span>${e}</span><small>${name}</small></button>`
       : `<button class="stk" data-act="info" data-arg="${k}"><span>${e}</span><small>?</small></button>`).join('')}</div>
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
-    info: k => { const [id, e, name, hint] = STICKERS[+k]; toast(stickers[id] ? `${e} ${name} — you got it on day ${stickers[id]}!` : `${e} To get this one: ${hint}`, 'stk', stickers[id] ? 'good' : null); },
+    info: k => { const [id, e, name, hint] = SH[+k]; toast(stickers[id] ? `${e} ${name} — you got it on day ${stickers[id]}!` : `${e} To get this one: ${hint}`, 'stk', stickers[id] ? 'good' : null); },
     close: back || closeModal,
   });
 }
@@ -8801,7 +8821,7 @@ function progress3D(C, P) {
     C.spot(x + o[0], z + o[1], .75, `🖼️ ${a.t}`, () => openModal(`<h1>${a.e} ${a.t}</h1><p class="muted">Day ${a.d + 1}</p>${has ? `<img src="${photos[a.id]}" alt="" style="width:100%;border-radius:6px;border:6px solid #fdfaf0">` : `<div style="font-size:90px;text-align:center">${a.e}</div>`}<div class="row-btns"><button data-act="close">Close</button></div>`, { close: closeModal }));
   });
   // 2. the sticker board
-  if (P.board) { const [x, y, z, face] = P.board, got = STICKERS.filter(s => stickers[s[0]]);
+  if (P.board) { const [x, y, z, face] = P.board, got = stickersHere().filter(s => stickers[s[0]]);
     frame3D(C, x, y, z, face, 1.1, .75, (g, w, h) => { g.fillStyle = '#c8955c'; g.fillRect(0, 0, w, h); for (let k = 0; k < 160; k++) { g.fillStyle = 'rgba(90,50,20,.25)'; g.fillRect((k * 97) % w, (k * 53) % h, 2, 2); }
       g.fillStyle = '#fffaf0'; g.font = `bold ${h * .1}px system-ui`; g.textAlign = 'center'; g.fillText(got.length ? `⭐ ${got.length} sticker${got.length > 1 ? 's' : ''}` : '⭐ Stickers go here!', w / 2, h * .13);
       const cols = 10, cs = w / cols; got.slice(0, 40).forEach((s, i) => { g.font = `${cs * .7}px system-ui`; g.fillText(s[1], cs * (i % cols + .5), h * .2 + cs * (Math.floor(i / cols) + .75)); }); }, 360);
@@ -9339,11 +9359,36 @@ function horse3D(g, bx, x, z, coat, s) {   // a horse facing +x, with legs that 
   const tail = piv(x - .65 * s, 1.3 * s, z); part(tail, .1 * s, .55 * s, .1 * s, '#2a1a10', 0, -.25 * s, 0); tail.rotation.z = .5; A.push({ o: tail, k: 'tail', ph });
 }
 const hoverLift = (o, t) => !o ? 0 : o.kind === 'impl' ? (era === 'e2080' && !o.hasBoat ? .45 + Math.sin(t * 2.2 + ((o.attached || o).x || 0) * .01) * .08 : 0) : o.def && o.def.fly ? (o.alt || 0) * 2.4 : era === 'e2080' && o.cat && o.cat !== 'boat' && o.cat !== 'horse' ? .55 + Math.sin(t * 2.2 + (o.x || 0) * .01) * .08 : 0;
+function dino3D(g, bx, kind, col, L, W, s) {   // a dinosaur facing +x with walking legs, a nodding head and a swishing tail (see animEra3D)
+  const A = g.userData.anim || (g.userData.anim = []), dk = shade(col, -22), lt = shade(col, 22);
+  const piv = (px, py, pz) => { const p = new THREE.Group(); p.position.set(px, py, pz); g.add(p); return p; };
+  const part = (p, w, h, d, c, ox, oy, oz) => { const m = bx(w, h, d, c, 0, 0, 0); g.remove(m); m.position.set(ox, oy, oz); p.add(m); return m; };
+  const eyes = (p, x, y, w) => { for (const z of [-w, w]) { part(p, .07 * s, .09 * s, .04 * s, '#fff', x, y, z); part(p, .04 * s, .05 * s, .05 * s, '#111', x + .02 * s, y, z); } };
+  if (kind === 'raptor') {   // runs on two strong legs
+    const body = bx(1.1 * s, .5 * s, .45 * s, col, 0, 1.25 * s, 0); body.rotation.z = .12; bx(.9 * s, .12 * s, .3 * s, lt, 0, 1.0 * s, 0);
+    for (const [dz, ph] of [[-.16, 0], [.16, Math.PI]]) { const leg = piv(-.1 * s, 1.1 * s, dz * s); part(leg, .22 * s, .6 * s, .16 * s, dk, 0, -.3 * s, 0); part(leg, .12 * s, .5 * s, .12 * s, dk, .08 * s, -.75 * s, 0); part(leg, .3 * s, .08 * s, .18 * s, '#3b2a1a', .14 * s, -1.02 * s, 0); A.push({ o: leg, k: 'leg', ph, amp: .8 }); }
+    for (const dz of [-.2, .2]) bx(.25 * s, .08 * s, .06 * s, dk, .5 * s, 1.2 * s, dz * s);   // little arms
+    const head = piv(.5 * s, 1.45 * s, 0); part(head, .25 * s, .45 * s, .25 * s, col, .08 * s, .18 * s, 0).rotation.z = -.5; part(head, .55 * s, .28 * s, .3 * s, col, .38 * s, .42 * s, 0); part(head, .4 * s, .08 * s, .24 * s, '#f4efe4', .42 * s, .27 * s, 0); eyes(head, .45 * s, .5 * s, .15 * s); A.push({ o: head, k: 'head', ph: 0 });
+    const tail = piv(-.55 * s, 1.3 * s, 0); part(tail, .7 * s, .3 * s, .3 * s, col, -.35 * s, 0, 0); part(tail, .7 * s, .16 * s, .16 * s, col, -1.0 * s, .05 * s, 0); A.push({ o: tail, k: 'wag', ph: 0 });
+    return; }
+  const bl = kind === 'bronto' ? L * .5 : L * .66, bh = kind === 'bronto' ? 1.3 : 1.05, hip = kind === 'bronto' ? 1.1 : .9;
+  bx(bl, bh, W * .8, col, 0, hip + bh * .45, 0); bx(bl * .85, .15, W * .6, lt, 0, hip - .02, 0);   // body + belly
+  [[.32, -.3, 0], [.32, .3, Math.PI], [-.32, -.3, Math.PI], [-.32, .3, 0]].forEach(([dx, dz, ph]) => { const leg = piv(dx * bl, hip + .1, dz * W); part(leg, .42, hip + .1, .42, dk, 0, -(hip + .1) / 2, 0); part(leg, .5, .1, .5, '#3b2a1a', .04, -hip - .05, 0); A.push({ o: leg, k: 'leg', ph, amp: kind === 'bronto' ? .3 : .45 }); });
+  const tail = piv(-bl / 2, hip + bh * .55, 0); part(tail, L * .3, .5, .5, col, -L * .15, -.05, 0); part(tail, L * .3, .28, .28, col, -L * .42, -.15, 0); A.push({ o: tail, k: 'wag', ph: 1 });
+  if (kind === 'stego') for (const x of [-L * .3, -L * .38]) for (const z of [-.16, .16]) { const sp = part(tail, .08, .5, .08, '#f4efe4', x - L * .15, .2, z); sp.rotation.x = z * 3; }   // tail spikes
+  const head = piv(bl / 2, hip + bh * .6, 0);
+  if (kind === 'bronto') { const nk = part(head, .45, L * .5, .45, col, .3, L * .22, 0); nk.rotation.z = -.45; part(head, .75, .4, .42, col, .3 + L * .22, L * .44, 0); eyes(head, .55 + L * .22, L * .48, .2); }
+  else if (kind === 'trike') { part(head, .9, .75, .75, col, .45, -.05, 0); part(head, .15, 1.1, W * .95, lt, .05, .3, 0); for (const z of [-.22, .22]) part(head, .7, .09, .09, '#f4efe4', 1.05, .3, z); part(head, .35, .08, .08, '#f4efe4', .95, .1, 0); eyes(head, .7, .15, .3); }
+  else { part(head, .6, .45, .45, col, .3, -.25, 0); eyes(head, .48, -.15, .2); }
+  A.push({ o: head, k: 'head', ph: .5 });
+  if (kind === 'stego') for (let p = 0; p < 6; p++) { const pl = bx(.08, .55 + Math.sin(p / 5 * Math.PI) * .35, .5, p % 2 ? '#c0392b' : '#e67e22', -bl / 2 + .25 + p * bl / 6, hip + bh + .2, 0); pl.rotation.x = .1 * (p % 2 ? 1 : -1); }
+}
 function animEra3D(g, o, t) {   // horses walk when the team moves and swish their tails when they stand
   const A = g.userData.anim; if (!A) return;
   if (A.spin) { for (const r of A.spin) r.rotation[r.userData.ax] = t * (o.alt > 0 || Math.abs(o.speed || 0) > 1 ? 40 : 0); if (!A.length) return; } const sp = Math.abs(o.speed || 0), run = Math.min(1, sp / 25), f = t * (2 + run * 7);
   for (const a of A) {
-    if (a.k === 'leg') a.o.rotation.z = Math.sin(f + a.ph) * .55 * run;
+    if (a.k === 'leg') a.o.rotation.z = Math.sin(f + a.ph) * (a.amp || .55) * run;
+    else if (a.k === 'wag') a.o.rotation.y = Math.sin(t * (run ? 6 : 1.4) + a.ph) * (run ? .3 : .22);
     else if (a.k === 'head') a.o.rotation.z = Math.sin(f * 2 + a.ph) * .08 * run + (run < .05 ? Math.sin(t * .7 + a.ph) * .12 - .05 : 0);
     else a.o.rotation.x = Math.sin(t * (run ? 6 : 1.6) + a.ph) * (run ? .25 : .4);
   }
@@ -9413,18 +9458,8 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     bx(.06, .14, Wp * .85, '#ddd', Lp * .48, .65, 0); return true;
   }
   if (era === 'dino') {
-    const kind = cat === 'tractor' ? 'trike' : cat === 'combine' ? 'stego' : cat === 'semi' ? 'bronto' : 'raptor', s = cat === 'atv' || cat === 'utv' ? .7 : 1;
-    if (kind === 'raptor') {   // runs on two legs
-      bx(1.2 * s, .55 * s, .5 * s, col, 0, 1.2 * s, 0); bx(.6 * s, .35 * s, .35 * s, col, .8 * s, 1.55 * s, 0); bx(1.1 * s, .18 * s, .18 * s, col, -1.0 * s, 1.3 * s, 0);
-      for (const dz of [-.15, .15]) bx(.2 * s, .9 * s, .15 * s, shade(col, -20), 0, .45 * s, dz * s); return true; }
-    const bl = kind === 'bronto' ? L * .5 : L * .7; bx(bl, 1.1, W * .8, col, 0, 1.4, 0);
-    for (const dx of [-.3, .3]) for (const dz of [-.3, .3]) bx(.35, 1, .35, shade(col, -20), dx * bl, .5, dz * W);
-    bx(L * .35, .3, .3, col, -bl / 2 - L * .15, 1.4, 0);   // tail
-    if (kind === 'bronto') { const n = bx(.4, L * .45, .4, col, bl / 2 + .2, 1.9 + L * .2, 0); n.rotation.z = -.4; bx(.6, .35, .35, col, bl / 2 + .2 + L * .19, 1.9 + L * .42, 0); }
-    else bx(.8, .7, .7, col, bl / 2 + .3, 1.5, 0);
-    if (kind === 'trike') { bx(.15, 1, W * .9, shade(col, 25), bl / 2 + .1, 2.0, 0); for (const z of [-.2, .2]) bx(.6, .08, .08, '#f4efe4', bl / 2 + .9, 1.8, z); }
-    if (kind === 'stego') for (let p = 0; p < 5; p++) { const pl = bx(.4, .6, .08, '#c0392b', -bl / 2 + .3 + p * bl / 5, 2.2, 0); pl.rotation.z = .5; }
-    return true;
+    const kind = cat === 'tractor' ? 'trike' : cat === 'combine' ? 'stego' : cat === 'semi' ? 'bronto' : 'raptor';
+    dino3D(g, bx, kind, col, L, W, cat === 'atv' || cat === 'utv' || cat === 'car' ? .7 : 1); return true;
   }
   return false;
 }
