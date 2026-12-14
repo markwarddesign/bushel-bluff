@@ -139,6 +139,19 @@
   .set-row .sw { width: 58px; height: 32px; border-radius: 16px; background: #555; position: relative; flex: none; transition: background .2s; } .set-row .sw i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; } .set-row .sw.on { background: #2ecc71; } .set-row .sw.on i { left: 29px; }
   .set-row .seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .set-row .seg button { padding: 8px 12px; font-size: 14px; background: rgba(255,255,255,.08); color: #f4ecd0; border: 2px solid transparent; border-radius: 10px; } .set-row .seg button.on { border-color: #ffe27a; background: rgba(255,226,122,.18); font-weight: 700; }
   .grown { margin: 14px 0 6px; padding: 8px 12px; border: 1px dashed rgba(255,255,255,.25); border-radius: 12px; } .grown summary { cursor: pointer; font-weight: 700; } .gate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .pz-head { display: flex; align-items: center; gap: 14px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; } .pz-head h1 { margin: 0 0 6px; }
+  .pz-stat { display: flex; flex-wrap: wrap; gap: 6px; } .pz-stat span { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; } .pz-stat .pz-money { color: #ffe27a; border-color: rgba(255,226,122,.35); }
+  .pz-play { font-size: 18px; font-weight: 800; padding: 14px 26px; border-radius: 14px; }
+  .pz-body { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; } .pz-body .pz-sec:nth-child(-n+2) { grid-column: 1 / -1; } .pz-body .pz-sec:nth-child(4) .pz-grid { grid-template-columns: repeat(2, 1fr); }
+  .pz-sec { margin: 0; border-radius: 14px; padding: 10px 12px 12px; background: color-mix(in srgb, var(--c) 7%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+  .pz-sec h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+  .pz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 7px; }
+  .pz-t { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 74px; padding: 9px 4px 7px; border-radius: 12px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c) 45%, transparent); background: rgba(255,255,255,.06); color: #f4ecd0; border: 1px solid rgba(255,255,255,.1); font-size: 12px; font-weight: 700; line-height: 1.15; text-align: center; transition: transform .12s, background .12s, border-color .12s; }
+  .pz-t:hover, .pz-t:focus-visible { transform: translateY(-2px); background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); }
+  .pz-t .pz-e { font-size: 28px; line-height: 1; } .pz-t kbd { position: absolute; top: 5px; right: 6px; font-size: 10px; opacity: .65; padding: 1px 5px; }
+  .pz-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); } .pz-foot button { flex: 1; min-width: 120px; }
+  .pz-note { margin: 10px 0 0; font-size: 12px; }
+  @media (max-width: 560px) { .pz-body { grid-template-columns: 1fr; } .pz-grid, .pz-body .pz-sec:nth-child(4) .pz-grid { grid-template-columns: repeat(3, 1fr); } .pz-play { width: 100%; } .pz-t { min-height: 70px; font-size: 12px; } }
   .pk .pk-e { font-size: 24px; } .pk kbd { margin-left: auto; opacity: .7; font-size: 11px; }
   .card .kid-btn.on { background: rgba(255,182,193,.18); border: 1px solid #ffb6c1; }
   .card .kid-btn span { display: block; font-weight: 400; font-size: 12px; opacity: .75; }
@@ -6492,15 +6505,18 @@ function drawSky(g, now) {
 //  ⏸ Pause menu — Esc (or ⏸ on touch). The world stops while it's open.
 // =====================================================================
 function openPause(idle) {
-  const K = (k, t, act, e) => `<button class="pk" data-act="${act}">${e ? `<span class="pk-e">${e}</span>` : ''}<span>${t}</span>${isTouch || !k || /\p{Extended_Pictographic}/u.test(k) ? '' : `<kbd>${k}</kbd>`}</button>`;
-  openModal(`<h1>⏸ Paused</h1>${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}<p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
-    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="settings">⚙️ Settings</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
-    <h2>What do you want to do?</h2><div class="pkeys">
-      ${K('M', 'Map & travel', 'map', '🗺️')}${K('V', 'My vehicles', 'veh', '🚜')}${K('B', 'My jobs', 'jobs', '📋')}
-      ${K('K', 'Helpers', 'helpers', '👷')}${K('P', 'Planner & goals', 'planner', '📱')}${K('C', 'Call the grain truck', 'haul', '🚚')}
-      ${K('G', 'Sticker book', 'stk', '⭐')}${K('L', 'Collections', 'coll', '🦋')}${K('', 'Family album', 'album', '📖')}${K('O', 'Family farms', 'ffarms', '🏡')}${K('Y', 'Build', 'bld', '🏗️')}${K('', 'Paint shop', 'paint', '🖌️')}${K('', 'Decorate yard', 'decor', '🎨')}${eraHist().chores ? K('', 'Chores', 'chores', eraHist().chores.title.split(' ')[0]) : ''}${K('', 'History Book', 'hbook', '📚')}${K('', 'Time Machine', 'tm', '🕰️')}${K('Tab', 'Last vehicle', 'tab', '🔁')}${K('X', "I'm stuck!", 'stuck', '🆘')}${K('H', 'Help & tips', 'help', '❓')}
-    </div>
-    <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
+  const K = (k, t, act, e) => `<button class="pz-t" data-act="${act}"><span class="pz-e">${e}</span><span class="pz-l">${t}</span>${isTouch || !k ? '' : `<kbd>${k}</kbd>`}</button>`;
+  const sec = (title, col, tiles) => `<section class="pz-sec" style="--c:${col}"><h3>${title}</h3><div class="pz-grid">${tiles}</div></section>`;
+  const ch = eraHist().chores;
+  openModal(`<div class="pz-head"><div><h1>⏸ Paused</h1><div class="pz-stat"><span>${SEASONS[season].e} ${SEASONS[season].name}</span><span>📅 Day ${today() + 1}</span><span>🕒 ${clockStr()}</span><span class="pz-money">💰 ${fmt(money)}</span></div></div>
+      <button class="pz-play" data-act="resume">▶ Keep playing</button></div>
+    ${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}
+    <div class="pz-body">${sec('🚜 Farm work', '#f6c445', K('M', 'Map & travel', 'map', '🗺️') + K('V', 'My vehicles', 'veh', '🚜') + K('Tab', 'Last vehicle', 'tab', '🔁') + K('B', 'My jobs', 'jobs', '📋') + K('P', 'Planner & goals', 'planner', '📱') + K('K', 'Helpers', 'helpers', '👷') + K('C', 'Grain truck', 'haul', '🚚') + (ch ? K('', 'Chores', 'chores', ch.title.split(' ')[0]) : ''))}
+    ${sec('🏡 Home & family', '#f08fae', K('', 'Family album', 'album', '📖') + K('O', 'Family farms', 'ffarms', '👪') + K('Y', 'Build', 'bld', '🏗️') + K('', 'Decorate yard', 'decor', '🌷') + K('', 'Paint shop', 'paint', '🖌️'))}
+    ${sec('⭐ Collect & learn', '#7fd1c7', K('G', 'Sticker book', 'stk', '⭐') + K('L', 'Collections', 'coll', '🦋') + K('', 'History Book', 'hbook', '📚') + K('', 'Time Machine', 'tm', '🕰️'))}
+    ${sec('🛟 Need help?', '#9fb6ff', K('X', "I'm stuck!", 'stuck', '🆘') + K('H', 'Help & tips', 'help', '❓'))}</div>
+    <div class="pz-foot"><button class="sec" data-act="settings">⚙️ Settings</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
+    <p class="muted pz-note">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
     save: () => { saveGame(); cloudPush(true); toast('💾 Farm saved', 'save', 'good'); },
     quit: () => { saveGame(); cloudPush(true); closeModal(); if (driving) { driving.speed = 0; } started = false; openStart(); toast('💾 Farm saved — see you soon!', 'save', 'good'); },
@@ -6534,6 +6550,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 38, items: [
+    ['⏸', 'A tidier pause menu', 'Press Esc (or ⏸) to see the new menu: big buttons sorted into Farm work, Home & family, Collect & learn and Need help.'],
+  ] },
   { v: 37, items: [
     ['🏡', 'Houses that fit the times', 'In the 1880s you start in a homestead cabin and can grow into a Victorian farmhouse with a tower. The 1950s have bungalows and ranch houses with TV antennas. In 2084 homes are glowing solar domes with rooftop gardens.'],
     ['🍳', 'Old-time and future kitchens', 'Inside, 1880s homes have an icebox, a wood cookstove and an oil lamp, 1950s kitchens have a mint fridge and a radio, and 2084 homes have a smart fridge and a robot helper.'],
