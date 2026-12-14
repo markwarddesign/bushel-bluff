@@ -6282,7 +6282,7 @@ const EVENTS = [
       return favour && favour.kind === 'calf' ? `🐄 Uh-oh — ${favour.name} the calf got loose at ${favWho(favour.npc)}'s farm! Look for the pink ❗` : '🐄 A neighbour needs a hand today — look for the pink ❗'; } },
   { id: 'coin', w: 2, small: true, boost: () => money < 3000 ? 3 : 1, start: () => { const v = 10 * Math.round(rnd(10, 45)); money += v; stats.earned += v; return `🪙 Lucky! You found an old silver coin in the yard — worth ${fmt(v)}.`; } },
   { id: 'flat', w: 1, small: true, day0: false, when: () => !kidMode && ownedVeh().length > 0, boost: () => money < 3000 ? 0 : 1, start: () => { const v = pickOne(ownedVeh()); v.damage = Math.min(60, v.damage + 15); return `🛞 Flat tire! Your ${v.name} picked up a nail (+15% damage). Phone the mechanic from your Farm Office, or visit Valley Farm Equipment.`; } },
-  { id: 'balloons', w: 2, when: () => season !== 3, sky: 'balloons', start: () => '🎈 Hot-air balloon festival! Look up — balloons are drifting over the valley all day.' },
+  { id: 'balloons', w: 2, when: () => season !== 3, sky: 'balloons', start: () => FUTURE ? '🛸 Sky-ship parade! Glowing hover-blimps and a drone light show are cruising over the valley all day.' : '🎈 Hot-air balloon festival! Look up — balloons are drifting over the valley all day.' },
   { id: 'friend', w: 2, start: () => '🤗 Friendship Day — neighbours like you twice as much when you chat today.' },
   { id: 'market', w: 2, start: () => { prices = prices.map(p => Math.round(p * 1.1)); return "🧺 Farmers' market weekend — every grain price is up 10%."; } },
   { id: 'snowday', w: 3, when: () => season === 3, start: () => { weather.today = true; return "❄️ Snow day! School's closed — the kids want to go sledding."; } },
@@ -6369,7 +6369,21 @@ function brainHTML() {
 function drawSky(g, now) {
   const ev = [brain.ev, brain.ev2].find(e => e && e.sky && brain.day === today()); if (!ev) return;
   const t = now / 1000;
-  if (ev.sky === 'balloons') for (let k = 0; k < 4; k++) {
+  if (ev.sky === 'balloons' && FUTURE) {   // 2080s: sleek glowing sky-ships and a swirling drone light show
+    for (let k = 0; k < 3; k++) {
+      const x = ((t * (20 + k * 6) + k * 520) % (VW + 360)) - 180, y = 80 + k * 110 + Math.sin(t * .5 + k) * 10, L = 120 - k * 18, H = L * .28;
+      g.globalAlpha = .95; const gr = g.createLinearGradient(0, y - H / 2, 0, y + H / 2); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.6, '#cfdbe8'); gr.addColorStop(1, '#8fa3b8');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, L / 2, H / 2, 0, 0, 7); g.fill();
+      g.fillStyle = ['#36e2ff', '#b06bff', '#50ff8c'][k]; g.fillRect(x - L * .38, y - 2, L * .76, 4);   // glowing belt
+      g.fillStyle = 'rgba(20,30,45,.85)'; g.beginPath(); g.ellipse(x - L * .32, y - H * .1, L * .07, H * .18, 0, 0, 7); g.fill();   // cockpit window
+      g.fillStyle = '#9fb3c6'; g.beginPath(); g.moveTo(x + L * .42, y); g.lineTo(x + L * .56, y - H * .55); g.lineTo(x + L * .5, y); g.lineTo(x + L * .56, y + H * .55); g.fill();   // tail fins
+      g.fillStyle = `rgba(54,226,255,${.4 + Math.sin(t * 8 + k) * .3})`; g.beginPath(); g.arc(x + L * .58, y, 5, 0, 7); g.fill();   // engine glow
+      g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillStyle = '#1f3a66'; g.fillText(['VALLEY 2084', 'GROW SMART', 'HELLO FARMERS!'][k], x, y + H * .38);
+    }
+    const cx = VW * .5 + Math.sin(t * .2) * VW * .25, cy = 150;   // drone light show: a ring of lights that spins and pulses
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + t * .8, r = 60 + Math.sin(t * 1.5 + i * .5) * 18; g.fillStyle = ['#36e2ff', '#b06bff', '#50ff8c', '#ffd34d'][i % 4]; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .6, 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  } else if (ev.sky === 'balloons') for (let k = 0; k < 4; k++) {
     const x = ((t * (14 + k * 4) + k * 420) % (VW + 240)) - 120, y = 70 + k * 85 + Math.sin(t * .6 + k) * 12, r = 22 + (k % 2) * 6;
     const cols = [['#e74c3c', '#f1c40f'], ['#3498db', '#ecf0f1'], ['#9b59b6', '#f39c12'], ['#2ecc71', '#e67e22']][k];
     g.globalAlpha = .92; g.save(); g.beginPath(); g.ellipse(x, y, r, r * 1.15, 0, 0, 7); g.clip();
@@ -6427,6 +6441,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 35, items: [
+    ['🛸', 'A futuristic machine shed', 'In the 2080s your shed is a glowing hangar: arched light-up roof ribs, light strips, a hologram floor grid, charging pads, a robot arm at the workbench and a solar roof.'],
+    ['🚀', 'Sky-ship parade', 'No more hot-air balloons in 2084 — glowing hover-blimps and a drone light show fly over the valley instead.'],
+  ] },
   { v: 34, items: [
     ['🌆', 'A real town of the future', 'In the 2080s, roofs are covered in solar panels with glass skylights and drone landing pads, roads glow, streets have light pylons and charging posts — and shops have new names like Valley Robotics and Charge & Go.'],
   ] },
@@ -8583,10 +8601,17 @@ function drawShedRoof(g, s, a, count) {
   const x = s.x * TS, y = s.y * TS, w = s.w * TS, h = s.h * TS, lite = shade(s.roof, 24), dark = shade(s.roof, -16);
   g.globalAlpha = a;
   if (a > .9) for (const [o, al] of [[16, .07], [12, .1], [8, .14], [5, .12]]) { g.fillStyle = `rgba(0,0,0,${al})`; g.fillRect(x + o, y + o, w, h); }
+  if (FUTURE) {   // a 2080s hangar roof: solar cells, a glass ridge and glowing trim
+    const t = performance.now() / 1000; g.fillStyle = '#9aa8b6'; g.fillRect(x - 3, y - 3, w + 6, h + 6); g.fillStyle = '#eef3f8'; g.fillRect(x, y, w, h);
+    for (let yy = y + 6; yy + 14 <= y + h - 8; yy += 16) for (let xx = x + 6; xx + 14 <= x + w - 6; xx += 16) { if (Math.abs(yy + 7 - (y + h / 2)) < 10) continue; g.fillStyle = '#1f3a66'; g.fillRect(xx, yy, 14, 14); g.fillStyle = 'rgba(120,180,255,.35)'; g.fillRect(xx, yy, 14, 1); }
+    g.fillStyle = 'rgba(150,220,255,.6)'; g.fillRect(x + 4, y + h / 2 - 6, w - 8, 12);   // glass ridge
+    g.strokeStyle = `rgba(54,226,255,${.6 + Math.sin(t * 2) * .25})`; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = `rgba(176,107,255,${.5 + Math.sin(t * 3) * .3})`; g.fillRect(x, y + h - 5, w, 5);
+  } else {
   g.fillStyle = shade(s.roof, -45); g.fillRect(x - 3, y - 3, w + 6, h + 6);
   g.fillStyle = lite; g.fillRect(x, y, w, h / 2); g.fillStyle = dark; g.fillRect(x, y + h / 2, w, h / 2);
   g.fillStyle = 'rgba(0,0,0,.13)'; for (let k = 4; k < w; k += 6) g.fillRect(x + k, y, 1.5, h);
-  g.fillStyle = shade(s.roof, 40); g.fillRect(x, y + h / 2 - 2, w, 4);
+  g.fillStyle = shade(s.roof, 40); g.fillRect(x, y + h / 2 - 2, w, 4); }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + h - 5, w, 5);   // the open front edge
   g.globalAlpha = 1;
   if (a > .5) drawLabel(g, `🚜 ${s.name}${count ? ` · ${count} parked inside` : ' · drive in to park'}`, x + w / 2, y + h / 2 + 22);
@@ -9064,12 +9089,37 @@ function buildShed3D(s) {
   const walls = [], wallMat = () => new THREE.MeshLambertMaterial({ color: OLD_TOWN ? '#7a5536' : era === 'dino' ? '#8a7a5a' : FUTURE ? '#eef3f8' : era === 'e1950' ? '#a0522d' : s.roof === '#2f78c4' ? '#dfe6ec' : '#8d9399', transparent: true });   // wooden barn walls in the old days
   const wall = (x0, z0, x1, z1) => { const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0); const m = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 2, HW, along ? 2 : len), wallMat()); m.position.set((x0 + x1) / 2, HW / 2, (z0 + z1) / 2); scene.add(m); walls.push({ m, s: [x0, z0, x1, z1] }); };
   wall(-W / 2, -D / 2 + 1, W / 2, -D / 2 + 1); wall(-W / 2 + 1, -D / 2, -W / 2 + 1, D / 2); wall(W / 2 - 1, -D / 2, W / 2 - 1, D / 2);
-  const beamM = new THREE.MeshLambertMaterial({ color: '#6b5a48', transparent: true, opacity: .85 });
-  for (let z = -D / 2 + 2; z <= D / 2; z += 3) { const b = new THREE.Mesh(new THREE.BoxGeometry(W - 2, .25, .25), beamM); b.position.set(0, HW, z); scene.add(b); }
-  const head = new THREE.Mesh(new THREE.BoxGeometry(W, .6, .4), new THREE.MeshLambertMaterial({ color: s.roof, transparent: true })); head.position.set(0, HW, D / 2 - .15); scene.add(head);
-  const T0 = textTex([`🚜 ${s.name}`], { fs: 48, bg: s.roof, color: '#ffffff' }); const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2 / T0.a), new THREE.MeshBasicMaterial({ map: T0.t, transparent: true })); sign.position.set(0, HW + .65, D / 2 + .06); scene.add(sign); const front = [head, sign];
+  const beamM = new THREE.MeshLambertMaterial({ color: FUTURE ? '#eef3f8' : '#6b5a48', transparent: true, opacity: .85 });
+  for (let z = -D / 2 + 2; z <= D / 2; z += 3) { const b = new THREE.Mesh(new THREE.BoxGeometry(W - 2, .25, .25), beamM); b.position.set(0, HW, z); scene.add(b);
+    if (FUTURE) { const arc = new THREE.Mesh(new THREE.TorusGeometry(W / 2 - 1, .1, 8, 40, Math.PI), beamM); arc.scale.y = .35; arc.position.set(0, HW, z); scene.add(arc); const gl = new THREE.Mesh(new THREE.BoxGeometry(W - 3, .05, .08), new THREE.MeshBasicMaterial({ color: '#36e2ff' })); gl.position.set(0, HW - .16, z); scene.add(gl); } }   /* 2080s: arched white ribs with glowing strips */
+  const head = new THREE.Mesh(new THREE.BoxGeometry(W, .6, .4), new THREE.MeshLambertMaterial({ color: FUTURE ? '#eef3f8' : s.roof, transparent: true })); head.position.set(0, HW, D / 2 - .15); scene.add(head);
+  const T0 = textTex([`${FUTURE ? '🛸' : '🚜'} ${s.name}`], { fs: 48, bg: FUTURE ? '#1f3a66' : s.roof, color: FUTURE ? '#36e2ff' : '#ffffff' }); const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2 / T0.a), new THREE.MeshBasicMaterial({ map: T0.t, transparent: true })); sign.position.set(0, HW + .65, D / 2 + .06); scene.add(sign); const front = [head, sign];
   // a workbench and some tires for fun
   const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, .9, .8), M('#8a6a45')); bench.position.set(-W / 2 + 3.4, .45, -D / 2 + 2.5); scene.add(bench);
+  if (FUTURE) {   // 🛸 the 2080s hangar: glowing light strips, a hologram floor grid, charging pads, a robot arm and a spinning holo sign
+    bench.material = M('#eef3f8');
+    const glow = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o === undefined ? 1 : o });
+    const strip = (w, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .08, d), glow(c || '#36e2ff')); m.position.set(x, y, z); scene.add(m); return m; };
+    for (const y of [.15, HW - .35]) { strip(W - 4, .06, 0, y, -D / 2 + 2.04, y < 1 ? '#b06bff' : '#36e2ff'); for (const sx of [-1, 1]) strip(.06, D - 2.5, sx * (W / 2 - 2.04), y, .6, y < 1 ? '#b06bff' : '#36e2ff'); }
+    for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 2) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.03, D - 2), glow('#36e2ff', .18)); l.rotation.x = -Math.PI / 2; l.position.set(x, .012, .5); scene.add(l); }
+    for (let z = -D / 2 + 2; z <= D / 2; z += 2) { const l = new THREE.Mesh(new THREE.PlaneGeometry(W - 4, .03), glow('#36e2ff', .18)); l.rotation.x = -Math.PI / 2; l.position.set(0, .012, z); scene.add(l); }
+    for (let z = -D / 2 + 3.5; z <= D / 2 - 1; z += 3) { const p = new THREE.Mesh(new THREE.PlaneGeometry(W * .5, .5), glow('#ffffff', .9)); p.rotation.x = Math.PI / 2; p.position.set(0, HW - .15, z); scene.add(p); }   // ceiling light panels
+    for (let i = 0; i < nb; i++) { const x = -W / 2 + 2 + (i + .5) * bw; const pad = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32), glow('#50ff8c', .55)); pad.rotation.x = -Math.PI / 2; pad.position.set(x, .02, -D / 2 + 3.4); scene.add(pad);
+      const t0 = Math.random() * 6; pad.onBeforeRender = () => { pad.material.opacity = .35 + Math.sin(performance.now() / 500 + t0) * .25; }; }   // charging pads
+    for (const lx of [-W / 4, W / 4]) { const l = new THREE.PointLight('#36e2ff', 1.4, 18, 1.6); l.position.set(lx, HW - 1, -D / 4); scene.add(l); }
+    // robot arm at the workbench
+    const arm = new THREE.Group(); arm.position.set(-W / 2 + 3.4, .9, -D / 2 + 2.5); scene.add(arm);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.28, .34, .3, 16), M('#2b2f36')); base.position.y = .15; arm.add(base);
+    const j1 = new THREE.Group(); j1.position.y = .3; arm.add(j1); const s1 = new THREE.Mesh(new THREE.BoxGeometry(.16, 1.1, .16), M('#f39c12')); s1.position.y = .55; j1.add(s1);
+    const j2 = new THREE.Group(); j2.position.y = 1.1; j1.add(j2); const s2 = new THREE.Mesh(new THREE.BoxGeometry(.9, .13, .13), M('#f39c12')); s2.position.x = .45; j2.add(s2);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), glow('#36e2ff')); tip.position.x = .95; j2.add(tip);
+    s1.onBeforeRender = () => { const t = performance.now() / 1000; arm.rotation.y = Math.sin(t * .6) * 1.2; j1.rotation.z = Math.sin(t * .9) * .35; j2.rotation.z = -.5 + Math.sin(t * 1.3) * .5; tip.visible = Math.sin(t * 8) > 0; };
+    // spinning holo sign above the bench
+    const holo = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: '#36e2ff', wireframe: true, transparent: true, opacity: .8 })); holo.position.set(-W / 2 + 4.8, 2.4, -D / 2 + 2.6); scene.add(holo);
+    holo.onBeforeRender = () => { const t = performance.now() / 1000; holo.rotation.y = t; holo.rotation.x = t * .6; holo.position.y = 2.4 + Math.sin(t * 1.5) * .15; };
+    // a tool wall of glowing racks on the far right
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.6, .2), M('#dfe7ef')); r.position.set(W / 2 - 2.4 - i * .7, .8, -D / 2 + 2.15); scene.add(r); strip(.4, .04, W / 2 - 2.4 - i * .7, 1.2, -D / 2 + 2.27, i % 2 ? '#b06bff' : '#50ff8c'); }
+  } else
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 16), M('#222')); t.rotation.x = Math.PI / 2; t.position.set(W / 2 - 2.4, .2 + i * .4, -D / 2 + 2.5); scene.add(t); }
   for (let i = 0; i < 8; i++) { const tr = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 8), M(season === 3 ? '#3d6b52' : '#2f6b45')); c.position.y = 3; tr.add(c); const t = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 1.2, 6), M('#6b4a2a')); t.position.y = .6; tr.add(t); tr.position.set((i % 2 ? 1 : -1) * (W / 2 + 6 + (i * 7) % 9), 0, -D / 2 - 4 + i * 4.5); scene.add(tr); }
   // the machines: models follow the real 2D ones
