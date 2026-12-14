@@ -428,7 +428,6 @@ FIELDS.forEach((f, i) => {
 const HOUSE_ROOFS = ['#8e5a3a', '#4f6d7a', '#a3442f', '#6b8e23', '#7d5ba6', '#c27c2c'];
 const BUILDINGS = [
   { x: 4,   y: 19, w: 5,  h: 4,  name: '',                  roof: '#a3442f' },   // your house — labelled live by drawHomestead
-  { x: 11,  y: 19, w: 7,  h: 4,  name: 'Machine Shed',      roof: '#5c6670' },
   { x: 24,  y: 24, w: 5,  h: 4,  name: 'Farm Shop',         roof: '#2f6fa3' },
   { x: 83,  y: 18, w: 6,  h: 8,  name: 'Grain Elevator',    roof: '#9aa3ab', silo: true },
   { x: 166, y: 83, w: 8,  h: 9,  name: 'Valley Grain Mill', roof: '#a89a86', silo: true },
@@ -482,7 +481,7 @@ const ZONES = [
   { id: 'pit', x0: 172, y0: 175, x1: 190, y1: 179, label: 'Delgado Farm · deliveries', npc: 'rosa' },
   { id: 'pit', x0: 252, y0: 172, x1: 274, y1: 176, label: 'Brennan Agri · deliveries', npc: 'al' },
 ];
-const LAMPS = [[10, 24], [26, 28.6], [84, 28], [40.5, 24], [35, 15.3], [41.5, 16.5], [170, 94], [41, 32.5],
+const LAMPS = [[9.3, 19.6], [26, 28.6], [84, 28], [40.5, 24], [35, 15.3], [41.5, 16.5], [170, 94], [41, 32.5],
   [210, 61], [225, 61], [240, 61], [255, 61], [270, 61], [239, 45], [239, 80], [220, 76], [262, 108], [178, 176], [262, 173], [290, 26]];
 const LOT_SPOTS = [[31, 28], [35, 28], [39, 28], [43, 28], [46.3, 28], [35, 20.5], [45.6, 20.5], [31, 20.5]];
 const TRUCK_SPOTS = [[214, 79], [224, 79], [234, 79], [214, 88], [224, 88], [234, 88]];
@@ -616,6 +615,7 @@ function buildMap() {
     for (let y = gy + dir; y >= 0 && y < MH && getT(a, y) === T.GRASS; y += dir) fillT(a, y, b, y, T.DIRT);
   });
   for (const b of BUILDINGS) fillT(b.x, b.y, b.x + b.w - 1, b.y + b.h - 1, T.BUILD);
+  stampShed(HOME_SHED[0] + HOME_SHIFT[0], HOME_SHED[1] + HOME_SHIFT[1], HOME_SHED[2], HOME_SHED[3]);
   BIN_SITES.forEach(([x, y], i) => fillT(x, y, x + 2, y + 2, i < bins ? T.BUILD : T.YARD));
   buildDecor();
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) HRAW[y * MW + x] = rawHeight(x, y);
@@ -3933,8 +3933,8 @@ function newGame() {
     if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
   }
   FIELDS.forEach((f, i) => f.owned = i === 0);
-  vehicles = [makeVehicle('tractor', ...HP(6.5, 25.4), 0), makeVehicle('combine', ...HP(12.6, 24.6), 0), makeVehicle('atv', ...HP(17.2, 24.4), Math.PI / 2)];
-  impls = [makeImpl('cultivator', ...HP(4.5, 27.8), 0), makeImpl('seeder', ...HP(9.5, 27.8), 0), makeImpl('trailer', ...HP(14.3, 27.8), 0), makeImpl('header', 0, 0, 0)];
+  vehicles = [makeVehicle('tractor', ...HP(15, 22.4), -Math.PI / 2), makeVehicle('combine', ...HP(12.3, 22.8), -Math.PI / 2), makeVehicle('atv', ...HP(17.7, 22), -Math.PI / 2)];
+  impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];
   const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
   driving = null; [player.x, player.y] = HP(9, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
@@ -3974,7 +3974,7 @@ function readSave() {
 function loadGame() {
   const d = readSave(); if (!d) return false;
   bins = d.bins || 1; binStore = d.binStore || [0, 0, 0]; cooler = d.cooler || [];
-  buildMap(); computeFieldIndex(); build = normBuild(d.bd); applyBuild(); terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
+  buildMap(); computeFieldIndex(); build = normBuild(d.bd); shedClear(); applyBuild(); terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
   money = d.money; gameTime = d.gameTime; prices = d.prices; prevPrices = d.prevPrices;
   stats = Object.assign({ earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 }, d.stats); crew = d.crew || 0;
   FIELDS.forEach((f, i) => f.owned = !f.owner && !!(d.owned[i] || i === 0));
@@ -4019,6 +4019,7 @@ function loadGame() {
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
   kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
+  shedRescue();
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
 }
@@ -4420,6 +4421,7 @@ function render(now) {
   drawSeasonPlaces(g, now, onScreen);
   drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(10, 20), 700)) drawHomestead(g, now);
+  drawShedFloors(g, onScreen);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
     const x = z.x0 * TS, y = z.y0 * TS, w = (z.x1 - z.x0 + 1) * TS, h = (z.y1 - z.y0 + 1) * TS;
@@ -4443,6 +4445,7 @@ function render(now) {
   for (const n of npcs) if (onScreen(n.x, n.y, 60)) drawPerson(g, n.x, n.y, n.face, n);
   drawDog(g);
   if (!driving) drawPlayer(g);
+  drawShedRoofs(g, onScreen);
   drawTutMarker(g, now);
   // drifting cloud shadows
   for (let k = 0; k < 9; k++) {
@@ -5769,7 +5772,7 @@ const CHORES = [
   { id: 'eggs', e: '🥚', t: 'Collect the eggs', pay: [40, 90], done: n => `${n} found a basket of eggs and sold them at the farm stand` },
   { id: 'lemon', e: '🍋', t: 'Run a lemonade stand', pay: [20, 140], done: n => `${n}'s lemonade stand was a hit` },
   { id: 'veg', e: '🥕', t: 'Pick veggies in the garden', pay: [50, 100], done: n => `${n} picked a wagon of veggies for the farm stand` },
-  { id: 'shed', e: '🧹', t: 'Tidy the machine shed', pay: [0, 0], done: n => `${n} tidied the shed and polished the machines — every vehicle got a little repair` },
+  { id: 'shed', e: '🧹', t: 'Tidy the machine shed', pay: [0, 0], done: n => `${n} tidied the shed, parked loose machines in the bays and polished everything — every vehicle got a little repair` },
   { id: 'dog', e: '🐕', t: 'Walk the dog', pay: [0, 0], need: () => !!fam.dog, done: n => `${n} and ${fam.dog ? fam.dog.name : 'the dog'} had a great walk` },
 ];
 function helperList() {
@@ -5836,6 +5839,7 @@ function updateChores() {
       if (!ch) continue;
       const pay = ch.pay[1] ? 10 * Math.round(rnd(ch.pay[0], ch.pay[1]) / 10) : 0;
       if (pay) { money += pay; stats.earned += pay; }
+      if (ch.id === 'shed') parkInSheds();
       if (ch.id === 'shed') for (const v of vehicles) if (!v.npc && !v.wrecked) v.damage = Math.max(0, v.damage - 10);
       stats.chores = (stats.chores || 0) + 1;
       toast(`${ch.e} ${ch.done(kid.name)}${pay ? ` — +${fmt(pay)}` : ''}!`, null, 'good'); saveGame();
@@ -6052,6 +6056,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 14, items: [
+    ['🚜', 'A much bigger machine shed you can drive into', 'Your machine shed is now a big drive-in pole barn with parking bays. Drive your tractors, combine and tools right inside — the roof turns see-through when you go in. Need more room? Build more machine sheds in Build mode (🏗️ Y).'],
+  ] },
   { v: 13, items: [
     ['🖼️', 'Your house shows your life', 'Album photos hang on the walls, your stickers are on a board, the kids\' drawings are on the fridge, Grandma and Grandpa rock by the fire, and the heirloom tractor sits on the mantel. Decorations change with the seasons — wait till winter! 🎄'],
     ['🥖', 'Walk into the buildings you build', 'Bakery, café, general store, ice cream stand, greenhouse, guest cabin, big barn, chapel and tool shed all have insides now. Help out once a day for a bonus!'],
@@ -7333,6 +7340,7 @@ const BITEMS = {
   store:   ['🏪', 'General store', 12000, 3, 3, 4, null, '#2f78c4', 200, '+$200 a day'],
   clock:   ['🕰️', 'Clock tower', 10000, 2, 2, 5, null, '#8e8e8e', 0, 'Every town needs one'],
   chapel:  ['⛪', 'Little chapel', 15000, 3, 4, 5, null, '#f3ead2', 0, 'For family weddings'],
+  mshed:   ['🚜', 'Machine shed', 12000, 8, 7, 2, null, '#6b5a48', 0, 'Drive-in parking for 4 more machines'],
   ferris:  ['🎡', 'Ferris wheel', 20000, 3, 3, 5, null, '#9b59b6', 250, 'The fair comes to you: +$250 a day'],
 };
 const BASE_OK = new Set([T.GRASS, T.DIRT, T.YARD, T.TREE]);
@@ -7355,7 +7363,7 @@ function canBuildTile(x, y, obj) {
 }
 function applyBuild() {   // re-stamp your edits on a freshly built map
   for (const e of build.e) setT(e[0], e[1], T[e[2]] ?? T.GRASS);
-  for (const o of build.o) { const I = BITEMS[o.k]; if (I) for (let y = o.y; y < o.y + I[4]; y++) for (let x = o.x; x < o.x + I[3]; x++) setT(x, y, T.BUILD); }
+  for (const o of build.o) { const I = BITEMS[o.k]; if (o.k === 'mshed') stampShed(o.x, o.y, I[3], I[4]); else if (I) for (let y = o.y; y < o.y + I[4]; y++) for (let x = o.x; x < o.x + I[3]; x++) setT(x, y, T.BUILD); }
   LAND = null; syncBuildZones();
 }
 function normBuild(b) {
@@ -7406,7 +7414,7 @@ function buildClick0(cx, cy) {
   const near = (driving || player); if (Math.abs((x + .5) * TS - near.x) < TS && Math.abs((y + .5) * TS - near.y) < TS && (I[6] && SOLID.has(T[I[6]]) || !I[6])) { toast('You\'re standing there! Build somewhere else', 'bld', 'bad'); return; }
   money -= I[2];
   if (I[6]) { const e = editAt(x, y); if (e) { const old = Object.values(BITEMS).find(q => q[6] === e[2]); if (old) money += old[2]; e[2] = I[6]; } else build.e.push([x, y, I[6], origT(x, y)]); setT(x, y, T[I[6]]); invalidateTerrain(x, y); }
-  else { const u = []; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) u.push(getT(xx, yy)); build.o.push({ k, x, y, u, s: Math.floor(Math.random() * 1000) }); for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) { setT(xx, yy, T.BUILD); invalidateTerrain(xx, yy); } if (k === 'silo') bins++; sticker('builder'); if (I[8]) sticker('tycoon'); toast(`${I[0]} Built a ${I[1].toLowerCase()}!${I[8] ? ` It'll earn ${fmt(I[8])} every day.` : ''}`, 'bld', 'good'); sfxDing(); }
+  else { const u = []; for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) u.push(getT(xx, yy)); build.o.push({ k, x, y, u, s: Math.floor(Math.random() * 1000) }); if (k === 'mshed') stampShed(x, y, I[3], I[4], true); else for (let yy = y; yy < y + I[4]; yy++) for (let xx = x; xx < x + I[3]; xx++) { setT(xx, yy, T.BUILD); invalidateTerrain(xx, yy); } if (k === 'silo') bins++; sticker('builder'); if (I[8]) sticker('tycoon'); toast(`${I[0]} Built a ${I[1].toLowerCase()}!${I[8] ? ` It'll earn ${fmt(I[8])} every day.` : ''}`, 'bld', 'good'); sfxDing(); }
   blip(900, .05, .04); emit((x + I[3] / 2) * TS, (y + I[4] / 2) * TS, '#ffe27a', 10, 16, .5, 60, 2); buildBar();
 }
 function buildLoop(dt) {
@@ -7417,6 +7425,7 @@ function buildLoop(dt) {
   bmode.cx = clamp(bmode.cx, 0, MW * TS); bmode.cy = clamp(bmode.cy, 0, MH * TS);
 }
 function drawBuildObj(g, o, now, ghost) {
+  if (o.k === 'mshed') { const s = { x: o.x, y: o.y, w: BITEMS.mshed[3], h: BITEMS.mshed[4], name: 'Machine shed', roof: '#6b5a48' }; if (ghost) drawShedRoof(g, s, .6, 0); else drawShedFloor(g, s); return; }
   const I = BITEMS[o.k], P = TS, x = o.x * P, y = o.y * P, w = I[3] * P, h = I[4] * P, t = now / 1000, roof = I[7];
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 4, y + 6, w, h);
   if (o.k === 'windmill') { g.fillStyle = '#d8d2c0'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w * .3, 0, 7); g.fill(); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(t * 1.5); g.fillStyle = '#f5f0e0'; for (let q = 0; q < 4; q++) { g.rotate(Math.PI / 2); g.fillRect(-3, 0, 6, w * .55); } g.restore(); g.fillStyle = '#6b4a2a'; g.beginPath(); g.arc(x + w / 2, y + h / 2, 4, 0, 7); g.fill(); }
@@ -8088,6 +8097,76 @@ function furnishBuilt(C, k, o) {
     C.cyl(.02, H - 1.1, '#c9a35a', hw - .6, 1.1, hd - 1.2); C.cyl(.05, .3, '#c0392b', hw - .6, .8, hd - 1.2);
     C.spot(hw - 1.2, hd - 1.2, .8, '🔔 Ring the bell', () => { for (let q = 0; q < 3; q++) setTimeout(() => blip(523, .5, .06), q * 450); toast('🔔 Ding… dong… ding!', 'bell', 'good'); });
     C.spot(0, -hd + 2.1, .9, '🙏 Sit quietly', () => toast(pickOne(['It\'s peaceful in here. 🕊️', 'Sunlight pours through the coloured glass.', fam.spouse ? `You remember your wedding day with ${firstName(fam.spouse)} 💒` : 'One day there might be a wedding here… 💒']), 'pray'));
+  }
+}
+
+// =====================================================================
+//  🚜 Drive-in machine sheds — the big one at home plus any you build. Open on the south side, roof fades when you go in.
+// =====================================================================
+const HOME_SHED = [10, 19, 10, 9];   // home-local tiles: x, y, w, h
+function shedRects() {
+  const r = [{ key: 'home', x: HOME_SHED[0] + HOME_SHIFT[0], y: HOME_SHED[1] + HOME_SHIFT[1], w: HOME_SHED[2], h: HOME_SHED[3], name: 'Machine Shed', roof: '#5c6670' }];
+  if (build) for (const o of build.o) if (o.k === 'mshed') r.push({ key: o.x + ',' + o.y, x: o.x, y: o.y, w: BITEMS.mshed[3], h: BITEMS.mshed[4], name: 'Machine shed', roof: '#6b5a48' });
+  return r;
+}
+function stampShed(x, y, w, h, inval) { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { setT(xx, yy, yy === y || xx === x || xx === x + w - 1 ? T.BUILD : T.PAVE); if (inval) invalidateTerrain(xx, yy); } }
+function shedBays(s) {   // parking spots (world tiles) inside a shed
+  const x0 = s.x + 1, w = s.w - 2, y0 = s.y + 1, h = s.h - 1, nb = Math.max(1, Math.floor(w / 2.6)), rows = h >= 6 ? 2 : 1, out = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < nb; i++) out.push([x0 + (i + .5) * w / nb, y0 + (j + .5) * h / rows]);
+  return out;
+}
+const inShed = (s, px, py, pad) => px > (s.x + (pad || 0)) * TS && px < (s.x + s.w - (pad || 0)) * TS && py > (s.y + (pad || 0)) * TS && py < (s.y + s.h) * TS;
+function drawShedFloor(g, s) {
+  const x = s.x * TS, y = s.y * TS, w = s.w * TS, h = s.h * TS;
+  g.fillStyle = '#a3a39b'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(0,0,0,.06)'; for (let k = 0; k < s.w; k++) g.fillRect(x + k * TS, y, 1, h); for (let k = 0; k < s.h; k++) g.fillRect(x, y + k * TS, w, 1);
+  g.fillStyle = 'rgba(40,30,20,.18)'; for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(x + TS * (1.5 + ((k * 37 + s.x) % (s.w - 3))), y + TS * (2 + ((k * 53 + s.y) % (s.h - 3))), 10, 6, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#5a5a55'; g.fillRect(x, y, w, TS); g.fillRect(x, y, TS, h); g.fillRect(x + w - TS, y, TS, h);   // walls
+  const nb = Math.max(1, Math.floor((s.w - 2) / 2.6)); g.fillStyle = '#f1c40f';
+  for (let i = 1; i < nb; i++) { const lx = x + TS + i * (w - 2 * TS) / nb; for (let yy = y + TS + 6; yy < y + h - 6; yy += 18) g.fillRect(lx - 1.5, yy, 3, 10); }
+}
+function drawShedRoof(g, s, a, count) {
+  const x = s.x * TS, y = s.y * TS, w = s.w * TS, h = s.h * TS, lite = shade(s.roof, 24), dark = shade(s.roof, -16);
+  g.globalAlpha = a;
+  if (a > .9) for (const [o, al] of [[16, .07], [12, .1], [8, .14], [5, .12]]) { g.fillStyle = `rgba(0,0,0,${al})`; g.fillRect(x + o, y + o, w, h); }
+  g.fillStyle = shade(s.roof, -45); g.fillRect(x - 3, y - 3, w + 6, h + 6);
+  g.fillStyle = lite; g.fillRect(x, y, w, h / 2); g.fillStyle = dark; g.fillRect(x, y + h / 2, w, h / 2);
+  g.fillStyle = 'rgba(0,0,0,.13)'; for (let k = 4; k < w; k += 6) g.fillRect(x + k, y, 1.5, h);
+  g.fillStyle = shade(s.roof, 40); g.fillRect(x, y + h / 2 - 2, w, 4);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + h - 5, w, 5);   // the open front edge
+  g.globalAlpha = 1;
+  if (a > .5) drawLabel(g, `🚜 ${s.name}${count ? ` · ${count} parked inside` : ' · drive in to park'}`, x + w / 2, y + h / 2 + 22);
+}
+const shedFade = new Map();
+function drawShedFloors(g, onScreen) { for (const s of shedRects()) if (onScreen((s.x + s.w / 2) * TS, (s.y + s.h / 2) * TS, (s.w + s.h) * TS)) drawShedFloor(g, s); }
+function drawShedRoofs(g, onScreen) {
+  const me = driving || player;
+  for (const s of shedRects()) {
+    if (!onScreen((s.x + s.w / 2) * TS, (s.y + s.h / 2) * TS, (s.w + s.h) * TS)) continue;
+    const inn = inShed(s, me.x, me.y); let a = shedFade.get(s.key) ?? 1; a += ((inn ? .14 : 1) - a) * .15; shedFade.set(s.key, a);
+    const count = vehicles.filter(v => !v.npc && v.cat !== 'boat' && inShed(s, v.x, v.y, 1)).length + impls.filter(i => !i.attached && inShed(s, i.x, i.y, 1)).length;
+    drawShedRoof(g, s, a, count);
+  }
+}
+function parkInSheds() {   // the "tidy the shed" chore parks loose machines neatly in the bays
+  const spots = shedRects().flatMap(shedBays), used = new Set(), sheds = shedRects(); let n = 0;
+  const inAny = o => sheds.some(s => inShed(s, o.x, o.y, 1));
+  const free = () => { for (let i = 0; i < spots.length; i++) { if (used.has(i)) continue; const [x, y] = spots[i]; if (![...vehicles, ...impls].some(o => !used.has(o) && inAny(o) && Math.hypot(o.x - x * TS, o.y - y * TS) < 40)) { used.add(i); return spots[i]; } } return null; };
+  const movers = [...vehicles.filter(v => !v.npc && v !== driving && !['boat', 'horse', 'semi'].includes(v.cat)), ...impls.filter(i => !i.attached && !i.def.semi && i.type !== 'boatTrailer')].filter(o => !inAny(o));
+  for (const o of movers) { const p = free(); if (!p) break; o.x = p[0] * TS; o.y = p[1] * TS; o.angle = -Math.PI / 2; if (o.speed !== undefined) o.speed = 0; if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front); n++; }
+  return n;
+}
+function shedClear() {   // older farms: anything built where the bigger home shed now stands gets refunded
+  const [hx, hy, hw, hh] = HOME_SHED, sx = hx + HOME_SHIFT[0], sy = hy + HOME_SHIFT[1], inR = (x, y) => x >= sx && x < sx + hw && y >= sy && y < sy + hh; let refund = 0;
+  build.e = build.e.filter(e => { if (!inR(e[0], e[1])) return true; const I = Object.values(BITEMS).find(q => q[6] === e[2]); refund += I ? I[2] : 0; return false; });
+  build.o = build.o.filter(o => { const I = BITEMS[o.k], hit = o.x < sx + hw && o.x + I[3] > sx && o.y < sy + hh && o.y + I[4] > sy; if (hit) { refund += I[2]; if (o.k === 'silo') bins = Math.max(1, bins - 1); } return !hit; });
+  if (refund) { money += refund; setTimeout(() => toast(`🚜 Your machine shed got bigger! Things built in its way were refunded (+${fmt(refund)})`, null, 'good'), 2500); }
+}
+function shedRescue() {   // older farms: a machine parked where a new wall went up moves into a bay
+  if (fam) clearYardFor(HOME_SHED[0], HOME_SHED[1], HOME_SHED[0] + HOME_SHED[2] - 1, HOME_SHED[1] + HOME_SHED[3] - 1);
+  const bays = shedRects().flatMap(shedBays).concat(LOT_SPOTS);
+  for (const o of [...vehicles.filter(v => !v.npc), ...impls.filter(i => !i.attached)]) {
+    if (!SOLID.has(getT(Math.floor(o.x / TS), Math.floor(o.y / TS)))) continue;
+    const p = freeSpot(bays); o.x = p.x; o.y = p.y; o.angle = -Math.PI / 2; if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front);
   }
 }
 
