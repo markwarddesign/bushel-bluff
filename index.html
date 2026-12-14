@@ -2100,8 +2100,10 @@ function crash(v, kmh, other, sp) {
 }
 function placePlayerNear(v) {
   const c = Math.cos(v.angle), s = Math.sin(v.angle);
-  for (const r of [v.W / 2 + 14, v.W / 2 + 30, v.L / 2 + 18, v.L / 2 + 40]) for (let k = 0; k < 8; k++) {
-    const a = k * Math.PI / 4 + Math.PI / 2, lx = Math.cos(a) * r, ly = Math.sin(a) * r;
+  const side = [[-1, 0], [-1, -.35], [-1, .35], [1, 0], [1, -.35], [1, .35]];   // driver's (left) side first, beside the seat, then the right side
+  const tries = [v.W / 2 + 14, v.W / 2 + 26].flatMap(r => side.map(([sd, f]) => [f * v.L, sd * r]));
+  for (const r of [v.W / 2 + 14, v.W / 2 + 30, v.L / 2 + 18, v.L / 2 + 40]) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2; tries.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  for (const [lx, ly] of tries) {
     const px = v.x + lx * c - ly * s, py = v.y + lx * s + ly * c;
     if (!solidAt(px, py) && !impls.some(i => inOBB([px, py], implBody(i))) && !vehicles.some(o => inOBB([px, py], vehBody(o)))) { player.x = px; player.y = py; return true; }
   }
@@ -6346,6 +6348,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 30, items: [
+    ['🚂', 'Real steam threshers', 'In the 1880s the Case steam engine drives itself and pulls the threshing machine — no horses! Only the giant Holt harvester is pulled by its big mule team.'],
+    ['🔁', 'Switch vehicles in 3D', 'Tap 🔁 Switch vehicle in the shed to hop into any of your machines.'],
+    ['🚪', 'Get out on the driver’s side', 'You now climb out on the left side, right beside the seat.'],
+  ] },
   { v: 29, items: [
     ['📖', 'Real machines — learn about each one', 'Every tractor, combine, truck and tool now has its real name — John Deere, Case IH, Farmall, McCormick and more — with a 📖 button at the dealer (or in the 3D shed) to learn its true story.'],
     ['🧺', 'Start out like a real farmer', 'New 1880s and 1950s farms start with just the basics — no thresher or combine. At harvest, hire the threshing crew (or custom harvesters) at the Farm Office.'],
@@ -8778,10 +8785,24 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     const coat = ['#6d4c2f', '#3b2616', '#8a6a4a'][v.kind.length % 3];
     if (cat === 'atv' && !/utv/.test(v.kind)) { horse3D(g, bx, 0, 0, coat, 1.1); bx(.5, .1, .5, '#5a2a1a', -.05, 1.5, 0); return true; }   // riding horse with a saddle
     const cartL = cat === 'combine' ? L * .62 : L * .5, cx = -L / 2 + cartL / 2;
-    if (cat === 'combine') {   // steam traction engine + thresher
-      const boil = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, cartL * .7, 14), M('#2b2b2b')); boil.rotation.z = Math.PI / 2; boil.position.set(cx, 1.25, 0); g.add(boil);
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 1.3, 10), M('#1d1d1d')); st.position.set(cx + cartL * .3, 2.1, 0); g.add(st); bx(cartL * .35, .9, W * .7, '#8a5a2b', cx - cartL * .25, 1.4, 0);
-      wheel3D(g, M, .8, .25, cx - cartL * .3, W * .45, '#7a2a1a'); wheel3D(g, M, .8, .25, cx - cartL * .3, -W * .45, '#7a2a1a'); wheel3D(g, M, .45, .2, cx + cartL * .3, W * .4, '#7a2a1a'); wheel3D(g, M, .45, .2, cx + cartL * .3, -W * .4, '#7a2a1a');
+    if (cat === 'combine' && v.kind !== 'combineMega') {   // Case steam traction engine pulling the threshing machine — no horses
+      bx(L * .46, 1.2, W * .72, '#8a5a2b', -L * .27, 1.3, 0); bx(.5, .5, W * .3, '#c9a36a', -L / 2 - .1, 1.6, 0);
+      for (const sz of [-1, 1]) { wheel3D(g, M, .45, .18, -L * .4, sz * W * .4); wheel3D(g, M, .45, .18, -L * .14, sz * W * .4); }
+      bx(L * .12, .08, .1, '#2b2b2b', -L * .01, .6, 0);
+      const boil = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, L * .36, 16), M('#2b2b2b')); boil.rotation.z = Math.PI / 2; boil.position.set(L * .27, 1.45, 0); g.add(boil);
+      for (const q of [.15, .27, .39]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .06, 16), M('#b8892e')); band.rotation.z = Math.PI / 2; band.position.set(L * q, 1.45, 0); g.add(band); }
+      bx(.6, 1.3, .95, '#222', L * .07, 1.15, 0); bx(.6, .08, 1.1, '#5a3a1e', L * .02, .75, 0);   // firebox + footplate
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, 1.4, 10), M('#1d1d1d')); st.position.set(L * .43, 2.4, 0); g.add(st);
+      const fw = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .12, 16), M('#9a7a3a')); fw.rotation.x = Math.PI / 2; fw.position.set(L * .22, 1.6, -W * .38); g.add(fw);
+      for (const sz of [-1, 1]) { wheel3D(g, M, .85, .35, L * .1, sz * W * .48, '#7a2a1a'); wheel3D(g, M, .45, .2, L * .4, sz * W * .32, '#7a2a1a'); }
+      bx(.04, .9, .04, '#555', L * .1, 1.5, -.3);   // the steering wheel post
+      return true;
+    }
+    if (cat === 'combine') {   // Holt combined harvester: a big wooden thresher on a bull wheel, with the cutter bar out to the side, pulled by mules
+      bx(cartL * .8, 1.5, W * .7, '#8a5a2b', cx, 1.5, 0); bx(cartL * .3, .5, W * .5, '#6b4a2e', cx - cartL * .1, 2.5, 0);
+      bx(cartL * .35, .12, W * .9, '#b8892e', cx + cartL * .1, .55, W * .7);   // header sticking out to the right
+      wheel3D(g, M, 1.0, .35, cx, -W * .42, '#7a5536'); wheel3D(g, M, .5, .2, cx + cartL * .1, W * 1.1, '#7a5536'); wheel3D(g, M, .45, .2, cx - cartL * .35, W * .3);
+      bx(.35, .1, .5, '#5a3a1e', cx + cartL * .35, 2.3, 0);   // the driver's high seat
     } else {   // a wooden wagon or cart
       bx(cartL, .12, W * .8, '#9a6a3e', cx, .85, 0); for (const sz of [-1, 1]) bx(cartL, .35, .08, '#7b5230', cx, 1.08, sz * W * .4); bx(.08, .35, W * .8, '#7b5230', cx - cartL / 2, 1.08, 0); bx(.08, .35, W * .8, '#7b5230', cx + cartL / 2, 1.08, 0);
       bx(.35, .1, W * .5, '#5a3a1e', cx + cartL * .35, 1.35, 0);   // driver's bench
@@ -8790,7 +8811,8 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     }
     bx(L * .4, .08, .08, '#5a3a1e', -L / 2 + cartL + L * .2, .9, 0);   // the tongue
     const rows = cat === 'semi' ? 2 : v.kind === 'tractor4wd' ? 3 : 1, hx = -L / 2 + cartL + .9;
-    for (let r = 0; r < rows; r++) for (const z of [-.35, .35]) horse3D(g, bx, hx + r * 1.5, z, coat, .85);
+    const rows3 = cat === 'semi' ? 2 : v.kind === 'tractor4wd' ? 3 : v.kind === 'combineMega' ? 4 : 1, mule = v.kind === 'combineMega' || v.kind === 'semiHeavy';
+    for (let r = 0; r < rows3; r++) for (const z of (mule ? [-.6, 0, .6] : [-.35, .35])) horse3D(g, bx, hx + r * 1.5, z, mule ? '#6b5a4a' : coat, mule ? .72 : .85);
     return true;
   }
   if (era === 'e1950' && cat === 'tractor' && v.kind !== 'tractor4wd') {   // open-seat row-crop tractor (no cab in the 1950s)
@@ -8899,7 +8921,7 @@ function buildShed3D(s) {
   const k = 2 / TS, ox = (s.x + s.w / 2) * TS, oy = (s.y + s.h / 2) * TS, P = (x, y) => [(x - ox) * k, (y - oy) * k];
   const W = s.w * 2, D = s.h * 2, HW = 5.2;
   const root = document.createElement('div'); root.id = 'in3d';
-  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🗺️ Back to 2D</button><b>🚜 ${s.name}</b></div><div class="sh-btns"><button data-i="hitch" style="display:none">🔗 Hitch</button></div><div class="hc-hud" style="display:none"><b>🎯 Hitch view</b><div class="hc-gap"><i></i></div><span class="hc-txt"></span></div><button class="hc-go" style="display:none">🔗 CONNECT!</button><div class="i3tag" style="display:none"></div><div class="i3info" style="display:none"></div><div class="hc-ask" style="display:none"><span></span><div><button data-i="hy">🔗 Yes, hitch it</button> <button data-i="hn">No thanks</button></div></div><button class="i3use" style="display:none"></button>
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">🗺️ Back to 2D</button><button data-i="sw">🔁 Switch vehicle</button><b>🚜 ${s.name}</b></div><div class="sh-btns"><button data-i="hitch" style="display:none">🔗 Hitch</button></div><div class="hc-hud" style="display:none"><b>🎯 Hitch view</b><div class="hc-gap"><i></i></div><span class="hc-txt"></span></div><button class="hc-go" style="display:none">🔗 CONNECT!</button><div class="i3tag" style="display:none"></div><div class="i3info" style="display:none"></div><div class="hc-ask" style="display:none"><span></span><div><button data-i="hy">🔗 Yes, hitch it</button> <button data-i="hn">No thanks</button></div></div><button class="i3use" style="display:none"></button>
     <div class="i3help">${isTouch ? 'Drag on the left to walk / drive · buttons to get in and hitch' : 'WASD walk / drive · E get in / out · Q hitch / unhitch · drive out the door to go back to 2D'}</div>`;
   document.body.appendChild(root); document.body.classList.add('inside');
   const cvs = root.querySelector('canvas'), useBtn = root.querySelector('.i3use'), hitchBtn = root.querySelector('[data-i="hitch"]'), hcHud = root.querySelector('.hc-hud'), hcBar = root.querySelector('.hc-gap i'), hcTxt = root.querySelector('.hc-txt'), hcGo = root.querySelector('.hc-go'), hcAsk = root.querySelector('.hc-ask');
@@ -8937,6 +8959,7 @@ function buildShed3D(s) {
   const target = new THREE.Mesh(new THREE.TorusGeometry(.32, .05, 8, 24), new THREE.MeshBasicMaterial({ color: '#ffe27a' })); target.rotation.x = Math.PI / 2; target.visible = false; scene.add(target);
   const hc = { on: false, tool: null, ok: false, armed: null, no: null, ask: null };
   const hcYes = () => { if (hc.ask) { hc.armed = hc.ask; hc.ask = null; blip(700, .06, .04); } }, hcNo = () => { if (hc.ask) { hc.no = hc.ask; hc.ask = null; } };
+  root.querySelector('[data-i="sw"]').onclick = () => { if (!modalOpen) openSwitcher(); };
   root.querySelector('[data-i="hy"]').onclick = hcYes; root.querySelector('[data-i="hn"]').onclick = hcNo;
   const connect = () => { if (!driving || attachedOf(driving)) return; tryAttach(); if (attachedOf(driving)) { I.shake = .5; blip(180, .12, .09); setTimeout(() => blip(900, .1, .05), 120); for (let k = 0; k < 2; k++) toast('🔗 Clunk! Hooked up — nice backing!', 'att', 'good'); } };
   const hitchKey = () => { const was = driving && attachedOf(driving); tryAttach(); if (was && driving && !attachedOf(driving)) { hc.armed = null; hc.ask = null; hc.no = was; blip(300, .08, .05); } };
@@ -8986,7 +9009,7 @@ function buildShed3D(s) {
     }
     me.visible = true;
     if (driving) {   // sit in the seat / cab of whatever you're driving
-      const v = driving, L = v.def.L * k, c = v.cat, [sx, sy] = era === 'e1880' ? (c === 'atv' && !/utv/.test(v.kind) ? [-.05, 1.05] : [-L / 2 + L * .5 * .85, .95]) : era === 'dino' ? [0, c === 'atv' || c === 'utv' ? .9 : 1.65] : era === 'e1950' && (c === 'atv' || c === 'utv') ? [-L * .05, .65] : c === 'tractor' ? [-L * .16, .72] : c === 'atv' || c === 'utv' ? [-L * .08, .42] : c === 'combine' ? [L * .22, 1.4] : [L * .22, 1.05];
+      const v = driving, L = v.def.L * k, c = v.cat, [sx, sy] = era === 'e1880' ? (c === 'combine' && v.kind !== 'combineMega' ? [L * .02, .8] : c === 'atv' && !/utv/.test(v.kind) ? [-.05, 1.05] : [-L / 2 + L * .5 * .85, .95]) : era === 'dino' ? [0, c === 'atv' || c === 'utv' ? .9 : 1.65] : era === 'e1950' && (c === 'atv' || c === 'utv') ? [-L * .05, .65] : c === 'tractor' ? [-L * .16, .72] : c === 'atv' || c === 'utv' ? [-L * .08, .42] : c === 'combine' ? [L * .22, 1.4] : [L * .22, 1.05];
       const [vx, vz] = P(v.x, v.y); me.position.set(vx + Math.cos(v.angle) * sx, sy, vz + Math.sin(v.angle) * sx); me.rotation.y = -v.angle + Math.PI / 2;
       const turn = clamp(v.steer || 0, -1, 1) * .5; me.userData.legs.forEach(l => l.rotation.x = -Math.PI / 2); me.userData.arms.forEach((a, i) => a.rotation.x = -1.1 + (i ? turn : -turn) * .4);
     } else { const [x, z] = P(player.x, player.y); me.position.set(x, 0, z); me.rotation.y = -(player.a || 0) + Math.PI / 2; const moving = Object.values(inp()).some(Boolean), sw = moving ? Math.sin(I.t * 9) * .5 : 0; me.userData.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); me.userData.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
@@ -9184,7 +9207,17 @@ function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
   if (era === 'e1880') {
     const L = v.L, W = v.W, coat = ['#6d4c2f', '#3b2616', '#8a6a4a'][(v.kind.length) % 3];
     if (c === 'atv' && !/utv/.test(v.kind)) { drawHorse(g, 0, 0, 0, t, run, coat, false); return true; }
-    const rows = c === 'semi' ? 2 : v.kind === 'tractor4wd' ? 3 : 1, cartL = c === 'combine' ? L * .7 : L * .45;
+    if (c === 'combine' && v.kind !== 'combineMega') {   // a Case steam traction engine (front) pulling the threshing machine (back)
+      const sx = -L / 2, sl = L * .48, ex = L * .02; g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(sx + 3, -W / 2 + 3, L, W - 2);
+      g.fillStyle = '#8a5a2b'; g.fillRect(sx, -W * .38, sl, W * .76); g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.strokeRect(sx, -W * .38, sl, W * .76); g.fillStyle = '#c9a36a'; g.fillRect(sx - 6, -W * .12, 8, W * .24);   // separator + straw stacker
+      g.fillStyle = '#2b2b2b'; g.fillRect(sx + sl, -1.5, ex - sx - sl + 4, 3);   // drawbar
+      g.fillStyle = '#7a2a1a'; for (const sy of [-1, 1]) { g.fillRect(ex, sy * W / 2 - (sy > 0 ? 7 : 0), L * .2, 7); g.fillRect(L * .36, sy * W * .32 - (sy > 0 ? 4 : 0), L * .1, 4); }   // big drive wheels + front wheels
+      g.fillStyle = '#2b2b2b'; g.fillRect(ex + L * .04, -W * .2, L * .42, W * .4); g.fillStyle = '#b8892e'; for (const q of [.15, .28, .4]) g.fillRect(ex + L * q, -W * .2, 2, W * .4);   // boiler with brass bands
+      g.fillStyle = '#5a3a1e'; g.fillRect(ex - 2, -W * .24, L * .08, W * .48);   // the engineer's platform
+      g.fillStyle = '#111'; g.beginPath(); g.arc(ex + L * .44, 0, 4.5, 0, 7); g.fill(); g.fillStyle = '#9a7a3a'; g.beginPath(); g.arc(ex + L * .2, -W * .3, 5, 0, 7); g.fill();   // smokestack + flywheel
+      if (Math.random() < .25) emit(v.x + Math.cos(v.angle) * L * .44, v.y + Math.sin(v.angle) * L * .44, 'rgba(70,70,70,.7)', 1, 8, 1.6, 14, 4, -22);
+      return true; }
+    const rows = c === 'semi' ? 2 : v.kind === 'tractor4wd' ? 3 : v.kind === 'combineMega' ? 4 : 1, cartL = c === 'combine' ? L * .55 : L * .45;
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, cartL, W - 2);
     g.fillStyle = '#2b2b2b'; for (const yy of [-W / 2, W / 2 - 4]) for (const xx of [-L / 2 + 2, -L / 2 + cartL - 9]) g.fillRect(xx, yy, 8, 4);
     g.fillStyle = c === 'combine' ? '#8a5a2b' : '#9a6a3e'; g.fillRect(-L / 2, -W / 2 + 3, cartL, W - 6); g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.strokeRect(-L / 2, -W / 2 + 3, cartL, W - 6);
