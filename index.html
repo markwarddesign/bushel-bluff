@@ -41,6 +41,10 @@
   #exbar { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; background: rgba(20,28,18,.88); color: #f4ecd0; font: 14px system-ui; padding: 6px 8px 6px 14px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.4); white-space: nowrap; } @media (max-width: 900px) { #exbar span { display: none; } #exbar { padding: 4px; } } #exbar button { font: 600 14px system-ui; padding: 7px 12px; border-radius: 10px; border: 0; background: #ffe27a; color: #2a1d10; cursor: pointer; }
   #in3d .sh-btns { position: absolute; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); } #in3d .sh-btns button.hot { background: #ffe27a; color: #2a1d10; animation: shpulse 1s infinite; } @keyframes shpulse { 50% { transform: scale(1.07); } }
   #in3d .hc-hud { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.88); color: #f4ecd0; font: 15px system-ui; padding: 8px 14px; border-radius: 12px; text-align: center; width: min(380px, 86vw); } #in3d .hc-gap { height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); margin: 6px 0; overflow: hidden; } #in3d .hc-gap i { display: block; height: 100%; transition: width .1s; }
+  .hcard { background: #f4ecd0; color: #3a2a14; border-radius: 14px; padding: 14px 16px; border: 3px solid #b5873a; box-shadow: inset 0 0 0 2px #fff6dc; } .card .hcard h2 { margin: 4px 0 6px; color: #5a3a1e; font-size: 21px; text-transform: none; letter-spacing: 0; text-align: center; } .card .hcard p { font-size: 16px; line-height: 1.45; color: #3a2a14; } .card .hcard small { color: #6b5636; } .hcard .hc-e { font-size: 44px; text-align: center; } .hcard small { opacity: .7; }
+  .hbook { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; } .hb { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 12px; background: #f4ecd0; color: #3a2a14; font-weight: 700; font-size: 13px; border: 2px solid #b5873a; text-align: center; } .hb span { font-size: 30px; } .hb.lock { background: rgba(255,255,255,.06); color: #a9a389; border: 2px dashed rgba(255,255,255,.2); }
+  .mg-wrap { position: relative; } canvas.mg { width: 100%; max-width: 540px; aspect-ratio: 6 / 5; display: block; margin: 8px auto; border-radius: 12px; touch-action: none; background: #000; } .mg-hud { text-align: center; font-weight: 700; font-size: 16px; min-height: 22px; }
+  .era-row[disabled] { opacity: .5; }
   .era-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .era-row { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; background: rgba(255,255,255,.07); color: inherit; border: 2px solid transparent; border-radius: 14px; } .era-row:hover { border-color: #ffe27a; } .era-row.here { border-color: #2ecc71; } .era-row .era-e { font-size: 34px; } .era-row span:nth-child(2) { flex: 1; } .era-row small { opacity: .75; } .era-go { font-weight: 700; color: #ffe27a; }
   #in3d .i3tag { position: absolute; transform: translate(-50%, -100%); background: rgba(16,22,16,.85); color: #fff3c4; font: 600 14px system-ui; padding: 4px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; border: 1px solid rgba(255,226,122,.5); }
   #in3d .i3info { position: absolute; right: 12px; top: calc(110px + env(safe-area-inset-top)); width: min(300px, 80vw); background: rgba(16,22,16,.94); color: #f4ecd0; font: 14px system-ui; padding: 12px 14px; border-radius: 14px; border: 2px solid #ffe27a; } #in3d .i3info b { font-size: 17px; } #in3d .i3info p { margin: 6px 0 0; } #in3d .i3info .tip { color: #ffe27a; } #in3d .i3info .x { position: absolute; right: 6px; top: 4px; background: none; color: #fff; font-size: 20px; padding: 2px 8px; }
@@ -542,6 +546,7 @@ for (const b of BUILDINGS) { const G = groupOf(b.x, b.y); b.town = !!(G && G.tow
 for (const z of ZONES) { const [x, y] = RM(z.x0, z.y0); z.x1 += x - z.x0; z.y1 += y - z.y0; z.x0 = x; z.y0 = y; }
 [LAMPS, LOT_SPOTS, TRUCK_SPOTS, LAUNCH_SPOTS, BIN_SITES].forEach(list => list.forEach(RMp));
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
+{ const b = BUILDINGS.find(q => q.name === 'Valley School'), cx = Math.round(b.x + b.w / 2); ZONES.push({ id: 'school', x0: cx - 3, y0: b.y + b.h, x1: cx + 2, y1: b.y + b.h + 1, label: '🏫 Valley School · lessons, quiz & History Book', foot: true }); }
 { const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
 const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles: the fairgrounds (fair tent, pull, clay, bales, maze)
 {   // the County Fair lives on the fairgrounds with the bales and maze, not beside your farm (world tiles)
@@ -1119,7 +1124,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     if (b.name) {
       g.font = 'bold 12px system-ui'; const tw = g.measureText(b.name).width + 14;
       g.fillStyle = 'rgba(25,30,22,.85)'; g.fillRect(px + w / 2 - tw / 2, py + h + 2, tw, 18);
-      g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(b.name, px + w / 2, py + h + 15);
+      g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(eraLabel(b.name), px + w / 2, py + h + 15);
     }
   }
   if (season === 3) for (const b of BUILDINGS) {   // snow on the roofs
@@ -2399,6 +2404,7 @@ function doZone(z) {
   if (z.id === 'shop') openShop('office');
   else if (z.id === 'dealer') openShop('dealer');
   else if (z.id === 'timemachine') openTimeMachine();
+  else if (z.id === 'school') openSchool();
   else if (z.id === 'sell') openSell(z.buyer);
   else if (z.id === 'fish') startFishingOnFoot();
   else if (z.id === 'fair') inSeason('pull') && openFair();
@@ -3844,7 +3850,7 @@ function drawBigMap(g) {
     g.fillStyle = 'rgba(15,20,14,.85)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
     g.fillStyle = col; g.font = `bold ${Math.round(r * 1.15)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), cx, cy + .5); g.textBaseline = 'alphabetic';
   });
-  for (const [name, px, py] of PLACES) { g.font = 'bold 13px system-ui'; const tw = g.measureText(name).width + 10; g.fillStyle = 'rgba(20,26,18,.8)'; g.fillRect(x + px * s - tw / 2, y + py * s - 10, tw, 18); g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(name, x + px * s, y + py * s + 3); }
+  for (let [name, px, py] of PLACES) { name = eraLabel(name); g.font = 'bold 13px system-ui'; const tw = g.measureText(name).width + 10; g.fillStyle = 'rgba(20,26,18,.8)'; g.fillRect(x + px * s - tw / 2, y + py * s - 10, tw, 18); g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(name, x + px * s, y + py * s + 3); }
   for (const c of contracts.active) {
     let px, py;
     if (c.type === 'work') { const F = FIELDS[c.f]; px = (F.x0 + F.x1) / 2; py = (F.y0 + F.y1) / 2; } else { const z = ZONES.find(z => z.id === 'pit' && z.npc === c.npc); px = (z.x0 + z.x1) / 2; py = (z.y0 + z.y1) / 2; }
@@ -4155,7 +4161,7 @@ function loadGame() {
 // ---------- update ----------
 let roadTimer = 0, saveTimer = 0;
 function update(dt) {
-  if (era !== 'today') eraCritters(dt);
+  if (era !== 'today') { eraCritters(dt); pioneerTick(); }
   gameTime += dt * 6 * tsNow();
   const day = today();
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
@@ -4480,6 +4486,7 @@ function drawPlayer(g) {
   drawPerson(g, player.x, player.y, player.a, playerLook());
 }
 function drawLabel(g, s, x, y, color) {
+  if (era !== 'today') s = eraLabel(s);
   g.font = 'bold 11px system-ui'; const w = g.measureText(s).width + 10;
   g.fillStyle = 'rgba(20,26,18,.82)'; roundRect(g, x - w / 2, y - 9, w, 17, 4);
   g.fillStyle = color || '#ffe27a'; g.textAlign = 'center'; g.fillText(s, x, y + 3.5);
@@ -4705,7 +4712,7 @@ function updateHUD() {
     else if (z.id === 'pit') ctxHint = driving && sellable() ? `E · deliver grain to ${npcName(z.npc)}` : 'Deliveries: bring grain in a trailer or semi';
     else if (z.foot && driving) ctxHint = `E · get out to use the ${z.label.split(' ·')[0]}`;
     else if (z.id === 'sell') ctxHint = sellable() ? 'E · sell grain' : driving ? 'Bring grain in a combine, trailer or semi' : 'E · check prices';
-    else ctxHint = `E · ${z.label}`;
+    else ctxHint = `E · ${eraLabel(z.label)}`;
   } else if (!driving && nearWater(player)) ctxHint = 'F · fish here';
   else if (driving && (driving.cat === 'tractor' || driving.cat === 'combine') && fieldAt(driving.x, driving.y) >= 0 && attachedOf(driving) && attachedOf(driving).def.work) ctxHint = 'J · hire a worker to finish this field';
   let base;
@@ -5555,7 +5562,7 @@ const BUILD_INFO = {
   'Machine Shed': 'Where your tractors and tools park.', 'Farm Office': 'Your office: hire crew, buy land and grain bins, phone in orders.', 'Valley Farm Equipment': 'The machinery dealer in town: tractors, tools, boats, repairs and paint.', 'Time Machine': 'Travel to a farm in another era: 1880s, 1950s, the future, or dinosaur times!',
   'Grain Elevator': 'Sell your grain here: drive a full combine or trailer into the yellow area.', 'Valley Grain Mill': 'Another place to sell grain — pays extra for wheat.',
   'County Fair': 'Summer fun: tractor pull and clay shooting.', 'First Valley Bank': 'The town bank.', "Dot's Diner": 'Dot cooks here — and buys the fish you catch.',
-  'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "Ms. Okafor's school. The kids play in the yard.",
+  'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "The school: history lessons, quizzes and your History Book.",
   "Gus's Trucks & Trailers": 'Buy a semi truck to haul grain to the Rail Terminal.', 'Valley Church': "Pastor June's church, with a bell tower and a churchyard.",
   'Fuel & Go': 'The gas station.', 'Bloom & Book': "Sam's flower and book shop.", 'Valley Vet': 'Jess the vet looks after the animals here.',
   'Miller Farmhouse': "Hank Miller's house.", 'Miller Barn': "Hank Miller's barn.", 'Miller Bins': "Hank's grain bins.",
@@ -6155,7 +6162,7 @@ function openPause(idle) {
     <h2>What do you want to do?</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map', '🗺️')}${K('V', 'My vehicles', 'veh', '🚜')}${K('B', 'My jobs', 'jobs', '📋')}
       ${K('K', 'Helpers', 'helpers', '👷')}${K('P', 'Planner & goals', 'planner', '📱')}${K('C', 'Call the grain truck', 'haul', '🚚')}
-      ${K('G', 'Sticker book', 'stk', '⭐')}${K('L', 'Collections', 'coll', '🦋')}${K('', 'Family album', 'album', '📖')}${K('O', 'Family farms', 'ffarms', '🏡')}${K('Y', 'Build', 'bld', '🏗️')}${K('', 'Paint shop', 'paint', '🖌️')}${K('', 'Decorate yard', 'decor', '🎨')}${K('', 'Time Machine', 'tm', '🕰️')}${K('Tab', 'Last vehicle', 'tab', '🔁')}${K('X', "I'm stuck!", 'stuck', '🆘')}${K('H', 'Help & tips', 'help', '❓')}
+      ${K('G', 'Sticker book', 'stk', '⭐')}${K('L', 'Collections', 'coll', '🦋')}${K('', 'Family album', 'album', '📖')}${K('O', 'Family farms', 'ffarms', '🏡')}${K('Y', 'Build', 'bld', '🏗️')}${K('', 'Paint shop', 'paint', '🖌️')}${K('', 'Decorate yard', 'decor', '🎨')}${era === 'e1880' ? K('', 'Chores', 'chores', '🧈') : ''}${K('', 'History Book', 'hbook', '📚')}${K('', 'Time Machine', 'tm', '🕰️')}${K('Tab', 'Last vehicle', 'tab', '🔁')}${K('X', "I'm stuck!", 'stuck', '🆘')}${K('H', 'Help & tips', 'help', '❓')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -6172,6 +6179,8 @@ function openPause(idle) {
     help: () => { closeModal(); openHelp(false); },
     settings: () => openSettings(openPause),
     tm: () => openTimeMachine(openPause),
+    chores: () => openChores(openPause),
+    hbook: () => openHistBook(openPause),
     album: () => openAlbum(),
     stuck: () => { closeModal(); unstick(); },
     stk: () => openStickers(openPause),
@@ -6189,6 +6198,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 26, items: [
+    ['🐴', 'The real Pioneer 1880s', 'The 1880s farm is full of real history! Meet pioneer neighbors, fight grasshopper swarms and prairie fires, raise a barn, find the barn in a blizzard, thresh wheat, milk Bessie and churn butter.'],
+    ['📜', 'History cards & the Schoolhouse', 'Collect true history cards in your 📚 History Book. Visit the Valley School in town for a daily lesson and a quiz that pays $50 for every right answer.'],
+  ] },
   { v: 25, items: [
     ['⚙️', 'Easier settings', 'Settings now have their own screen with big on/off switches: Kid mode, sounds, the corner map, how fast the day goes and what the grain truck does. Find it in the menu (Esc) → ⚙️ Settings.'],
     ['🔇', 'Turn sounds off', 'New: switch all the game sounds off (and back on) in Settings.'],
@@ -7548,7 +7561,7 @@ function normBuild(b) {
   return out;
 }
 function buildIncome() { return build.o.reduce((s, o) => s + (BITEMS[o.k][8] || 0), 0); }
-function buildNewDay() { shedRepairs(); blindNewDay(); const inc = buildIncome(); if (!inc) return; money += inc; stats.earned += inc; toast(`🏘️ Your farm town earned ${fmt(inc)} today`, null, 'good'); }
+function buildNewDay() { shedRepairs(); blindNewDay(); pioneerNewDay(); const inc = buildIncome(); if (!inc) return; money += inc; stats.earned += inc; toast(`🏘️ Your farm town earned ${fmt(inc)} today`, null, 'good'); }
 function openBuild() {
   closeModal(); if (driving) driving.speed = 0;
   LAND = null; const p = driving || player;
@@ -8862,6 +8875,7 @@ const ERA_COLORS = { e1950: { tractor: '#c0392b', combine: '#c0392b', atv: '#5b7
 function applyEra() {
   const E = ERAS[era]; cv.style.filter = E.filter || '';
   for (const v of vehicles) if (VEH_DEFS[v.kind] && (!v.npc || eraName(v.kind))) v.name = eraName(v.kind) || VEH_DEFS[v.kind].name;
+  if (typeof npcs !== 'undefined' && npcs) { const t = npcs.find(n => n.id === 'teacher'); if (t) t.name = era === 'e1880' ? 'Miss Hart' : 'Ms. Okafor'; }
   document.title = era === 'today' ? 'Bushel Bluff — Farming Game' : `Bushel Bluff ${E.e} ${E.n}`;
 }
 function eraFarmInfo(e) {
@@ -8877,7 +8891,7 @@ function eraJump(to, mode) {   // save here, then reload straight into the other
 }
 function eraArrived(fresh) {
   applyEra(); const E = ERAS[era];
-  if (fresh && era !== 'today') openModal(`<h1>${E.e} Welcome to ${E.n}!</h1><p>${E.blurb}</p><p>This is a brand-new farm just for this era — your other farms are safe and waiting. Hop back any time at the <b>🕰️ Time Machine</b> in town.</p><div class="row-btns"><button data-act="close">Let's farm! 🌾</button></div>`, { close: () => { closeModal(); offerLesson(); } });
+  if (fresh && era !== 'today') openModal(`<h1>${E.e} Welcome to ${E.n}!</h1><p>${E.blurb}</p><p>This is a brand-new farm just for this era — your other farms are safe and waiting. Hop back any time at the <b>🕰️ Time Machine</b> in town.</p><div class="row-btns"><button data-act="close">Let's farm! 🌾</button></div>`, { close: () => { closeModal(); if (era === 'e1880') unlockHist('homestead', offerLesson); else offerLesson(); } });
   else { toast(`🕰️ Welcome ${era === 'today' ? 'back to today' : `to ${E.n}`}!`, null, 'good'); maybeWhatsNew(); }
 }
 function eraRows(pick) {
@@ -8974,6 +8988,212 @@ function drawCritters(g) {
     else { g.rotate(k.a); const L = (k.kind === 'bronto' ? 90 : k.kind === 'raptor' ? 34 : 60) * k.s; drawDino(g, L, L * .5, k.col, k.kind, k.t, k.wait > 0 ? 0 : .5); }
     g.restore(); }
 }
+
+// =====================================================================
+//  📜 History — real history cards, a History Book, the Schoolhouse, and pioneer mini-games
+// =====================================================================
+const HIST = {
+  homestead: { era: 'e1880', e: '🏡', t: 'The Homestead Act', x: 'In 1862, President Abraham Lincoln signed the Homestead Act. A family could claim 160 acres of land for a small fee. If they lived on it, built a home and farmed it for 5 years, the land became theirs. That was called “proving up.”', q: ['How many acres could a homesteader claim?', ['160 acres', '10 acres', '5,000 acres']] },
+  school: { era: 'e1880', e: '🏫', t: 'The one-room schoolhouse', x: 'Kids of all ages learned together in one room with one teacher. They wrote on small slates with chalk and read from McGuffey Readers. Many walked a long way to school — and some rode a horse!', q: ['What did pioneer kids write on at school?', ['Slates with chalk', 'Tablets', 'Phones']] },
+  sodhouse: { era: 'e1880', e: '🧱', t: 'Sod houses', x: 'The prairie had very few trees, so many settlers built houses from sod — blocks of earth held together by thick grass roots. “Soddies” stayed cool in summer and warm in winter, but sometimes dirt (and bugs!) dropped from the ceiling.', q: ['What were “soddies” made of?', ['Blocks of grassy earth', 'Bricks', 'Ice']] },
+  plow: { era: 'e1880', e: '⚒️', t: 'The steel plow', x: 'Prairie grass roots were so thick that old iron plows got stuck. In 1837 a blacksmith named John Deere made a plow of shiny steel that slid through the sticky soil. Teams of horses or oxen pulled it.', q: ['What pulled the plow on a pioneer farm?', ['Horses or oxen', 'Tractors', 'Trucks']] },
+  railroad: { era: 'e1880', e: '🚂', t: 'The railroad', x: 'Railroads crossed the plains and carried farmers’ wheat to big cities. New towns grew up beside the tracks, often with a grain elevator next to the station. The first railroad across the whole country was finished in 1869.', q: ['When was the first railroad across the whole country finished?', ['1869', '1776', '1950']] },
+  immigrants: { era: 'e1880', e: '🧳', t: 'Neighbors from far away', x: 'Many homesteaders came from other countries — Germany, Norway, Sweden, Bohemia (the Czech lands) and more. They brought their languages, recipes and songs, and neighbors from different places helped each other survive.', q: ['Which country did many homesteaders come from?', ['Norway', 'Antarctica', 'The Moon']] },
+  turkeyred: { era: 'e1880', e: '🌾', t: 'Turkey Red wheat', x: 'In 1874, Mennonite families moved from Russia to Kansas. They brought a tough winter wheat called Turkey Red. It grew well on the dry plains and helped make Kansas famous for wheat.', q: ['Who brought Turkey Red wheat to Kansas?', ['Mennonite immigrants', 'Pirates', 'The railroad agent']] },
+  exodusters: { era: 'e1880', e: '🏘️', t: 'Nicodemus, Kansas', x: 'After the Civil War, many Black families left the South to find freedom and land of their own. In 1877 they founded the town of Nicodemus, Kansas. In 1879 thousands more, called “Exodusters,” moved to Kansas to homestead.', q: ['Which Kansas town did Black homesteaders found in 1877?', ['Nicodemus', 'Hollywood', 'Chicago']] },
+  native: { era: 'e1880', e: '🪶', t: 'The first people of the Plains', x: 'Long before homesteaders came, the Great Plains were home to Native nations like the Lakota, Cheyenne, Pawnee and Osage. As settlers and railroads moved west, the U.S. government forced many Native people off their land and broke treaties — promises between nations. Native nations still live on the Plains today.', q: ['What is a treaty?', ['A promise between nations', 'A kind of plow', 'A train car']] },
+  catalog: { era: 'e1880', e: '📦', t: 'The mail-order catalog', x: 'In 1872 Montgomery Ward started a mail-order catalog. Farm families far from big stores could order tools, cloth and toys by mail, and the train brought them to town.', q: ['How did catalog orders get to pioneer families?', ['By train and mail', 'By drone', 'By email']] },
+  locust: { era: 'e1880', e: '🦗', t: 'The grasshopper plague', x: 'In 1874 giant clouds of Rocky Mountain locusts — a kind of grasshopper — swept over the plains. Swarms were so big they blocked out the sun! They ate crops, leaves and even clothes on the line.', q: ['What did the 1874 grasshopper swarms eat?', ['Crops and even clothes', 'Only weeds', 'Nothing at all']] },
+  fire: { era: 'e1880', e: '🔥', t: 'Prairie fires', x: 'Dry prairie grass burned fast in the wind — sometimes faster than a horse could run! Settlers plowed wide strips of bare dirt called firebreaks around their homes and beat out flames with wet sacks.', q: ['What is a firebreak?', ['A strip of bare plowed dirt', 'A fire truck', 'A broken match']] },
+  blizzard: { era: 'e1880', e: '❄️', t: 'The rope to the barn', x: 'Plains blizzards could come suddenly, with snow so thick you couldn’t see your own hand. Families tied a rope from the house to the barn so they could hold on and find their way to feed the animals.', q: ['Why did families tie a rope from the house to the barn?', ['To find their way in a blizzard', 'To dry laundry', 'To play tug-of-war']] },
+  barnraising: { era: 'e1880', e: '🔨', t: 'Barn raising', x: 'A barn was too big a job for one family, so the neighbors came to help. Working together, they could raise a barn’s frame in a single day — and afterwards there was food, music and sometimes a dance!', q: ['Who helped raise a pioneer barn?', ['The neighbors', 'Robots', 'Nobody']] },
+  threshing: { era: 'e1880', e: '⚙️', t: 'Threshing day', x: 'Threshing separates the grain from the stalks. A steam engine turned a long belt that ran the threshing machine. Neighbors worked together in a “threshing ring,” going farm to farm, and families cooked giant dinners for the crew.', q: ['What powered the threshing machine?', ['A steam engine', 'Electricity', 'Solar panels']] },
+  butter: { era: 'e1880', e: '🧈', t: 'Butter and egg money', x: 'Farm families churned cream into butter by moving a paddle up and down for a long time. Extra butter and eggs were traded at the general store for sugar, cloth and coffee — often called “egg money.”', q: ['What do you churn to make butter?', ['Cream', 'Water', 'Flour']] },
+  milk: { era: 'e1880', e: '🐄', t: 'Milking by hand', x: 'There were no milking machines yet. Someone milked the cows by hand every morning and every evening — even on holidays! Kids often did chores like this before school.', q: ['How often did pioneers milk their cows?', ['Every morning and evening', 'Once a year', 'Never']] },
+};
+const LESSON_ORDER = { e1880: ['school', 'sodhouse', 'plow', 'railroad', 'immigrants', 'turkeyred', 'exodusters', 'native', 'catalog'] };
+const TEACHERS = { e1880: ['Miss Abigail Hart', '👩‍🏫'], today: ['Ms. Okafor', '👩🏾‍🏫'] };
+const histNow = () => (stats.hist = stats.hist || {});
+function histAll() {   // the History Book shows cards from every one of your era farms on this device
+  const all = Object.assign({}, histNow());
+  for (const e of Object.keys(ERAS)) { if (e === era) continue; try { const d = JSON.parse(localStorage.getItem(saveKey(e))); Object.assign(all, (d && d.stats && d.stats.hist) || {}); } catch (er) { /* none */ } }
+  return all;
+}
+function showHist(id, after, isNew) {
+  const h = HIST[id], have = Object.keys(histAll()).length;
+  openModal(`<h1>${isNew ? '📜 New history card!' : '📜 History card'}</h1><div class="hcard"><div class="hc-e">${h.e}</div><h2>${h.t}</h2><p>${h.x}</p><small>${ERAS[h.era].e} ${ERAS[h.era].n}</small></div>${isNew ? `<p class="muted">Added to your 📚 History Book (${have}/${Object.keys(HIST).length}).</p>` : ''}<div class="row-btns"><button data-act="close">${isNew ? 'Cool! 🤩' : 'Close'}</button></div>`, { close: () => { closeModal(); if (after) after(); } });
+}
+function unlockHist(id, after) {
+  if (!HIST[id] || histNow()[id] !== undefined) { if (after) after(); return; }
+  histNow()[id] = today(); sfxDing(); saveGame(); showHist(id, after, true);
+}
+function openHistBook(back) {
+  const got = histAll(), ids = Object.keys(HIST);
+  openModal(`<h1>📚 History Book</h1><p class="muted">${Object.keys(got).length} of ${ids.length} cards. Earn cards by helping neighbors, doing chores and visiting the schoolhouse.</p><div class="hbook">${ids.map(id => got[id] !== undefined ? `<button class="hb" data-act="read" data-arg="${id}"><span>${HIST[id].e}</span>${HIST[id].t}</button>` : `<div class="hb lock"><span>❓</span>${ERAS[HIST[id].era].e} ???</div>`).join('')}</div><div class="row-btns"><button data-act="close">Back</button></div>`, {
+    read: id => showHist(id, () => openHistBook(back)), close: () => { closeModal(); if (back) back(); } });
+}
+function openSchool() {
+  const [tn, te] = TEACHERS[era] || TEACHERS.today, order = LESSON_ORDER[era], h = histNow(), next = order && order.find(id => h[id] === undefined);
+  const got = Object.keys(h).filter(id => HIST[id].era === era), lessonDone = stats.lessonDay === today(), quizDone = stats.quizDay === today();
+  const games = Object.entries(PIONEER_GAMES).filter(([k, gm]) => era === 'e1880' && h[gm.hist] !== undefined);
+  openModal(`<h1>🏫 ${era === 'e1880' ? 'One-Room Schoolhouse' : 'Valley School'}</h1><p>${te} <b>${tn}</b>: ${era === 'e1880' ? '“Good day! Come in, there’s room on the bench. What shall we learn?”' : era === 'today' ? '“Welcome! Want to see history for yourself? Take the 🕰️ Time Machine in town to the Pioneer 1880s — then come tell me what you learned!”' : '“Lessons for this era are coming soon! Try the Pioneer 1880s through the 🕰️ Time Machine.”'}</p>
+    <div class="era-list">
+    ${order ? `<button class="era-row" data-act="lesson" ${!next || lessonDone ? 'disabled' : ''}><span class="era-e">📜</span><span><b>Today's lesson</b><br><small>${!next ? 'You’ve learned every lesson here! ⭐' : lessonDone ? 'Come back tomorrow for the next lesson' : 'Learn something new about pioneer days'}</small></span></button>` : ''}
+    ${order ? `<button class="era-row" data-act="quiz" ${got.length < 2 || quizDone ? 'disabled' : ''}><span class="era-e">✏️</span><span><b>Quiz time</b><br><small>${got.length < 2 ? 'Collect 2 history cards first' : quizDone ? 'One quiz a day — great job today!' : 'Answer 3 questions — $50 for each right answer'}</small></span></button>` : ''}
+    <button class="era-row" data-act="book"><span class="era-e">📚</span><span><b>History Book</b><br><small>${Object.keys(histAll()).length} of ${Object.keys(HIST).length} cards</small></span></button>
+    ${games.length ? `<button class="era-row" data-act="games"><span class="era-e">🎮</span><span><b>Pioneer games</b><br><small>Play the games you’ve unlocked again</small></span></button>` : ''}
+    </div><div class="row-btns"><button data-act="close">Goodbye!</button></div>`, {
+    lesson: () => { stats.lessonDay = today(); unlockHist(next, openSchool); },
+    quiz: () => startQuiz(got),
+    book: () => openHistBook(openSchool),
+    games: () => openModal(`<h1>🎮 Pioneer games</h1><div class="era-list">${games.map(([k, gm]) => `<button class="era-row" data-act="go" data-arg="${k}"><span class="era-e">${gm.e}</span><span><b>${gm.title}</b><br><small>Just for fun — no prize when replaying</small></span></button>`).join('')}</div><div class="row-btns"><button data-act="back">Back</button></div>`, { go: k => playMini(PIONEER_GAMES[k], { practice: true, after: openSchool }), back: openSchool, close: openSchool }),
+    close: closeModal,
+  });
+}
+function startQuiz(ids) {
+  const qs = ids.slice().sort(() => Math.random() - .5).slice(0, 3); let i = 0, right = 0;
+  const ask = () => {
+    if (i >= qs.length) { stats.quizDay = today(); const pay = right * 50; money += pay; stats.earned += pay; saveGame(); if (right === qs.length) sfxAlert();
+      return openModal(`<h1>${right === qs.length ? '🌟 Perfect!' : right ? '👍 Good job!' : '📖 Keep learning!'}</h1><p>You got <b>${right} of ${qs.length}</b> right${pay ? ` and earned <b>${fmt(pay)}</b>` : ''}.</p><p>${TEACHERS[era][1]} “${right === qs.length ? 'Gold star for you!' : 'Read your History Book and try again tomorrow!'}”</p><div class="row-btns"><button data-act="close">Thank you!</button></div>`, { close: openSchool });
+    }
+    const h = HIST[qs[i]], [q, opts] = h.q, mix = opts.map((o, k) => [o, k]).sort(() => Math.random() - .5);
+    openModal(`<h1>✏️ Question ${i + 1} of ${qs.length}</h1><p style="font-size:18px">${h.e} ${q}</p><div class="era-list">${mix.map(([o, k]) => `<button class="era-row" data-act="a" data-arg="${k}"><span>${o}</span></button>`).join('')}</div>`, {
+      a: k => { const ok = +k === 0; if (ok) { right++; blip(880, .1, .05); } else blip(220, .15, .05);
+        openModal(`<h1>${ok ? '✅ Right!' : '❌ Not quite'}</h1><p>${ok ? '' : `The answer is <b>${opts[0]}</b>. `}${h.x}</p><div class="row-btns"><button data-act="next">Next</button></div>`, { next: () => { i++; ask(); } }); } });
+  };
+  ask();
+}
+// ---- mini-game engine: a canvas in a card, tap/click or keys ----
+function playMini(def, opt) {
+  opt = opt || {}; const W = 360, H = 300;
+  openModal(`<h1>${def.e} ${def.title}</h1><p class="muted">${def.how}</p><div class="mg-wrap"><canvas class="mg" width="${W}" height="${H}"></canvas><div class="mg-hud"></div></div><div class="row-btns"><button class="sec" data-act="quit">Stop</button></div>`, { quit: () => end(true) });
+  const c = modal.querySelector('canvas.mg'), g = c.getContext('2d'), hud = modal.querySelector('.mg-hud');
+  const m = { W, H, t: 0, left: def.secs || 0, score: 0, over: false, hud: '' }; if (def.init) def.init(m);
+  let last = performance.now(), raf = 0;
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+  c.addEventListener('pointerdown', e => { e.preventDefault(); if (!m.over && def.tap) def.tap(m, ...pt(e)); });
+  const kd = e => { if (m.over || !c.isConnected) return; if (def.key && def.key(m, e.code)) { e.preventDefault(); e.stopPropagation(); } };
+  addEventListener('keydown', kd, true);
+  const cleanup = () => { cancelAnimationFrame(raf); removeEventListener('keydown', kd, true); };
+  const loop = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; if (!c.isConnected) return cleanup();
+    if (!m.over) { m.t += dt; if (def.secs) m.left = Math.max(0, def.secs - m.t); if (def.tick) def.tick(m, dt); if ((def.secs && m.left <= 0) || m.win || m.lose) end(false); }
+    g.clearRect(0, 0, W, H); def.draw(g, m); hud.textContent = (def.secs ? `⏱️ ${Math.ceil(m.left)}  ` : '') + (m.hud || ''); raf = requestAnimationFrame(loop);
+  };
+  function end(quit) {
+    if (m.over) return; m.over = true; cleanup();
+    const r = def.done(m, quit), pay = opt.practice || quit ? 0 : (r.money || 0); money += pay; stats.earned += pay; saveGame();
+    const after = () => { if (def.hist && !quit && !opt.practice) unlockHist(def.hist, opt.after); else if (opt.after) opt.after(); else closeModal(); };
+    openModal(`<h1>${quit ? '🛑 Stopped' : r.title}</h1><p>${quit ? 'Maybe next time!' : r.text}</p>${pay ? `<p style="font-size:20px">💰 +${fmt(pay)}</p>` : ''}<div class="row-btns"><button data-act="ok">Continue</button></div>`, { ok: after, close: after });
+  }
+  raf = requestAnimationFrame(loop);
+}
+const grassBg = (g, m, col) => { g.fillStyle = col || '#c9b36a'; g.fillRect(0, 0, m.W, m.H); };
+const PIONEER_GAMES = {
+  hoppers: { e: '🦗', title: 'Shoo the grasshoppers!', hist: 'locust', secs: 25, how: 'Tap (or click) the grasshoppers before they reach the wheat!',
+    init: m => { m.bugs = []; m.eaten = 0; m.spawn = 0; },
+    tick: (m, dt) => { m.spawn -= dt; if (m.spawn <= 0) { m.spawn = Math.max(.25, .9 - m.t * .025); const s = Math.random() < .5 ? -1 : 1; m.bugs.push({ x: s < 0 ? -10 : m.W + 10, y: 20 + Math.random() * 120, vx: -s * (30 + Math.random() * 30), hop: Math.random() }); }
+      for (const b of m.bugs) { b.hop += dt * 3; b.x += b.vx * dt; b.y += (b.hop % 1 < .3 ? 60 : 12) * dt; if (b.y > 170 && !b.gone) { b.gone = true; m.eaten++; } }
+      m.bugs = m.bugs.filter(b => !b.gone && b.x > -20 && b.x < m.W + 20); m.hud = `Shooed: ${m.score}  ·  Wheat nibbled: ${m.eaten}`; },
+    tap: (m, x, y) => { const b = m.bugs.find(b => Math.hypot(b.x - x, b.y - y) < 26); if (b) { b.gone = true; m.score++; blip(700 + Math.random() * 300, .05, .04); } },
+    draw: (g, m) => { g.fillStyle = '#9ec4e8'; g.fillRect(0, 0, m.W, 170); g.fillStyle = 'rgba(60,60,40,' + Math.min(.4, m.t * .02) + ')'; g.fillRect(0, 0, m.W, 170);
+      g.fillStyle = '#d9b44a'; g.fillRect(0, 170, m.W, 130); g.strokeStyle = '#b8902e'; for (let x = 6; x < m.W; x += 12) { g.beginPath(); g.moveTo(x, 300); g.lineTo(x + 3, 172); g.stroke(); g.fillStyle = '#e9c55a'; g.fillRect(x + 1, 168, 5, 10); }
+      for (const b of m.bugs) { g.save(); g.translate(b.x, b.y); g.scale(Math.sign(b.vx) || 1, 1); g.fillStyle = '#5d8a2e'; g.beginPath(); g.ellipse(0, 0, 11, 5, 0, 0, 7); g.fill(); g.beginPath(); g.arc(10, -1, 4, 0, 7); g.fill(); g.strokeStyle = '#3e5c1e'; g.lineWidth = 2; g.beginPath(); g.moveTo(-2, 2); g.lineTo(-9, -6); g.lineTo(-12, 6); g.stroke(); g.fillStyle = '#111'; g.fillRect(11, -3, 2, 2); g.restore(); } },
+    done: m => ({ money: Math.min(400, m.score * 10), title: m.eaten < 5 ? '🎉 You saved the wheat!' : '😅 Phew — most of it is safe!', text: `You shooed ${m.score} grasshoppers. ${m.eaten ? `They only nibbled ${m.eaten} times.` : 'Not one nibble!'} Real pioneers banged pots, lit smoky fires and even dragged nets to fight the swarms.` }) },
+  fire: { e: '🔥', title: 'Prairie fire!', hist: 'fire', secs: 30, how: 'Tap the flames to beat them out with a wet sack. Keep the fire away from the house!',
+    init: m => { m.cols = 12; m.rows = 8; m.c = new Array(96).fill(0); for (let k = 0; k < 3; k++) m.c[Math.floor(Math.random() * 12)] = 1; m.acc = 0; },   // 0 grass, 1 fire, 2 burnt, 3 wet
+    tick: (m, dt) => { m.hud = `Flames out: ${m.score}`; m.acc += dt; if (m.acc < .55) return; m.acc = 0; const nx = m.c.slice();
+      for (let i = 0; i < 96; i++) if (m.c[i] === 1) { const x = i % 12, y = (i / 12) | 0; if (Math.random() < .35) nx[i] = 2; for (const [dx, dy, p] of [[0, 1, .45], [1, 0, .2], [-1, 0, .2], [0, -1, .05]]) { const X = x + dx, Y = y + dy; if (X < 0 || X >= 12 || Y < 0 || Y >= 8) continue; const j = Y * 12 + X; if (m.c[j] === 0 && Math.random() < p) { nx[j] = 1; if (Y === 7 && X >= 5 && X <= 6) m.lose = true; } } }
+      m.c = nx; if (m.t > 3 && !m.c.includes(1)) m.win = true; },
+    tap: (m, x, y) => { const X = Math.floor(x / 30), Y = Math.floor(y / 30) - 1; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (Y + dy) * 12 + X + dx; if (Y + dy >= 0 && Y + dy < 8 && X + dx >= 0 && X + dx < 12 && m.c[j] === 1) { m.c[j] = 3; m.score++; noiseBurst(.12, .2, 'lowpass', 500); } } },
+    draw: (g, m) => { g.fillStyle = '#7fae55'; g.fillRect(0, 0, m.W, m.H); g.fillStyle = '#87b0d8'; g.fillRect(0, 0, m.W, 30); for (let i = 0; i < 96; i++) { const x = (i % 12) * 30, y = ((i / 12) | 0) * 30 + 30, v = m.c[i]; g.fillStyle = v === 2 ? '#3a3228' : v === 3 ? '#5f7a3a' : '#c9b36a'; g.fillRect(x, y, 30, 30);
+      if (v === 0) { g.strokeStyle = '#a8924a'; g.beginPath(); g.moveTo(x + 8, y + 26); g.lineTo(x + 10, y + 12); g.moveTo(x + 20, y + 26); g.lineTo(x + 22, y + 10); g.stroke(); }
+      if (v === 1) { const f = Math.sin(m.t * 20 + i) * 3; g.fillStyle = '#e67e22'; g.beginPath(); g.moveTo(x + 4, y + 28); g.quadraticCurveTo(x + 15, y - 6 + f, x + 26, y + 28); g.fill(); g.fillStyle = '#f9d71c'; g.beginPath(); g.moveTo(x + 9, y + 28); g.quadraticCurveTo(x + 15, y + 6 - f, x + 21, y + 28); g.fill(); } }
+      g.fillStyle = '#8b5a2b'; g.fillRect(150, 262, 60, 34); g.fillStyle = '#6b4a2a'; g.beginPath(); g.moveTo(144, 264); g.lineTo(180, 244); g.lineTo(216, 264); g.fill(); g.fillStyle = '#ffe9a8'; g.fillRect(172, 276, 12, 20); },
+    done: m => ({ money: m.lose ? 100 : 400, title: m.lose ? '😮 The fire reached the yard!' : '🎉 You stopped the prairie fire!', text: m.lose ? 'Everyone is safe, and the neighbors helped put it out. Pioneers plowed wide firebreaks around their homes so fires couldn’t get close.' : `You beat out ${m.score} flames. Pioneers fought fires exactly like this — with wet sacks and a lot of courage!` }) },
+  churn: { e: '🧈', title: 'Churn the butter', hist: 'butter', secs: 30, how: 'Tap (or press Space) when the ring glows to push the dasher down. Keep the rhythm!',
+    init: m => { m.p = 0; m.push = 0; m.msg = ''; },
+    tick: (m, dt) => { m.push = Math.max(0, m.push - dt * 4); if (m.p >= 100) m.win = true; m.hud = `Butter: ${Math.floor(m.p)}%  ${m.msg}`; },
+    tap: m => { const ph = (m.t % .8) / .8, good = ph < .2 || ph > .85; m.p += good ? 9 : 3; m.push = 1; m.msg = good ? '✨ Great rhythm!' : ''; blip(good ? 520 : 300, .05, .04); },
+    key: (m, k) => k === 'Space' || k === 'Enter' ? (PIONEER_GAMES.churn.tap(m), true) : false,
+    draw: (g, m) => { grassBg(g, m, '#e8dcc2'); const ph = (m.t % .8) / .8, glow = ph < .2 || ph > .85;
+      g.strokeStyle = glow ? '#2ecc71' : 'rgba(0,0,0,.15)'; g.lineWidth = 8; g.beginPath(); g.arc(180, 150, 120, 0, 7); g.stroke();
+      g.fillStyle = '#a0703a'; g.beginPath(); g.moveTo(140, 250); g.lineTo(150, 110); g.lineTo(210, 110); g.lineTo(220, 250); g.fill(); g.strokeStyle = '#5a3a1e'; g.lineWidth = 3; for (const y of [140, 200, 240]) { g.beginPath(); g.moveTo(144, y); g.lineTo(216, y); g.stroke(); }
+      const dy = m.push * 30; g.fillStyle = '#6b4a2a'; g.fillRect(176, 40 + dy, 8, 90); g.beginPath(); g.arc(180, 40 + dy, 9, 0, 7); g.fill();
+      g.fillStyle = '#f7e08a'; g.fillRect(300, 250 - m.p * 2, 30, m.p * 2); g.strokeStyle = '#5a3a1e'; g.strokeRect(300, 50, 30, 200); },
+    done: m => ({ money: m.p >= 100 ? 250 : Math.floor(m.p * 1.5), title: m.p >= 100 ? '🧈 Fresh butter!' : '🥛 Almost butter!', text: m.p >= 100 ? 'You churned the cream into golden butter. A pioneer family would trade extra butter at the general store for sugar and cloth.' : 'Churning took a LONG time — pioneer kids often took turns so their arms could rest.' }) },
+  milk: { e: '🐄', title: 'Milk Bessie', hist: 'milk', secs: 20, how: 'Tap left, then right, then left… (or press ← and →). Switching sides fills the pail!',
+    init: m => { m.p = 0; m.side = 0; m.sq = [0, 0]; },
+    tick: (m, dt) => { m.sq = m.sq.map(v => Math.max(0, v - dt * 5)); if (m.p >= 100) m.win = true; m.hud = `Pail: ${Math.floor(m.p)}%`; },
+    tap: (m, x) => { const s = x < 180 ? 1 : 2; m.p += s !== m.side ? 4 : .8; if (s === m.side && Math.random() < .3) blip(140, .2, .05); m.side = s; m.sq[s - 1] = 1; },
+    key: (m, k) => k === 'ArrowLeft' || k === 'KeyA' ? (PIONEER_GAMES.milk.tap(m, 0), true) : k === 'ArrowRight' || k === 'KeyD' ? (PIONEER_GAMES.milk.tap(m, 300), true) : false,
+    draw: (g, m) => { grassBg(g, m, '#d8c59a'); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(180, 70, 150, 70, 0, 0, 7); g.fill(); g.fillStyle = '#222'; for (const [x, y, r] of [[110, 50, 30], [230, 80, 25], [170, 30, 18]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+      g.fillStyle = '#f5b7c5'; g.beginPath(); g.ellipse(180, 140, 55, 30, 0, 0, 7); g.fill(); for (const [k, x] of [[0, 160], [1, 200]]) { g.fillRect(x - 6, 160, 12, 22 - m.sq[k] * 8); }
+      for (const [k, x] of [[0, 160], [1, 200]]) if (m.sq[k] > .3) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 182); g.lineTo(180, 230); g.stroke(); }
+      g.fillStyle = '#9aa4ad'; g.beginPath(); g.moveTo(140, 220); g.lineTo(220, 220); g.lineTo(210, 290); g.lineTo(150, 290); g.fill(); g.fillStyle = '#fff'; const h = m.p * .6; g.fillRect(152, 290 - h, 56, h);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.font = 'bold 20px system-ui'; g.fillText('◀ tap', 20, 280); g.fillText('tap ▶', 280, 280); },
+    done: m => ({ money: m.p >= 100 ? 200 : Math.floor(m.p * 1.2), title: m.p >= 100 ? '🥛 A full pail!' : '🐄 Good try!', text: 'Bessie gives milk every day, so pioneers milked her every morning AND every evening — even on Christmas!' }) },
+  barn: { e: '🔨', title: 'Barn raising', hist: 'barnraising', secs: 0, how: 'Tap (or press Space) when the marker is in the green to heave the wall up together. Raise all 4 walls!',
+    init: m => { m.walls = 0; m.tries = 0; m.pos = 0; m.dir = 1; m.flash = 0; },
+    tick: (m, dt) => { m.pos += m.dir * dt * (1 + m.walls * .3); if (m.pos > 1) { m.pos = 1; m.dir = -1; } if (m.pos < 0) { m.pos = 0; m.dir = 1; } m.flash = Math.max(0, m.flash - dt); if (m.walls >= 4) m.win = true; m.hud = `Walls up: ${m.walls}/4 · Heaves: ${m.tries}`; },
+    tap: m => { m.tries++; const z = .5, w = .12; if (Math.abs(m.pos - z) < w) { m.walls++; m.flash = .5; blip(660, .1, .06); } else blip(200, .1, .04); },
+    key: (m, k) => k === 'Space' || k === 'Enter' ? (PIONEER_GAMES.barn.tap(m), true) : false,
+    draw: (g, m) => { g.fillStyle = '#9ec4e8'; g.fillRect(0, 0, m.W, 200); g.fillStyle = '#7fae55'; g.fillRect(0, 200, m.W, 100);
+      g.fillStyle = '#b5651d'; for (let k = 0; k < 4; k++) { const up = k < m.walls; g.save(); g.translate(60 + k * 80, 200); g.rotate(up ? 0 : -1.35); g.fillRect(-4, -110, 8, 110); g.fillRect(-30, -110, 60, 8); g.fillRect(-30, -55, 60, 6); g.restore(); }
+      for (let k = 0; k < 6; k++) { g.fillStyle = ['#c0392b', '#2f78c4', '#8e44ad', '#16a085', '#d35400', '#2c3e50'][k]; g.beginPath(); g.arc(30 + k * 60, 225 + (m.flash ? -6 : 0), 9, 0, 7); g.fill(); g.fillStyle = '#e8c27a'; g.beginPath(); g.arc(30 + k * 60, 210 + (m.flash ? -6 : 0), 7, 0, 7); g.fill(); }
+      g.fillStyle = '#333'; g.fillRect(30, 260, 300, 18); g.fillStyle = '#2ecc71'; g.fillRect(30 + 300 * .38, 260, 300 * .24, 18); g.fillStyle = '#fff'; g.fillRect(30 + 300 * m.pos - 3, 254, 6, 30);
+      if (m.flash) { g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText('HEAVE! 💪', 110, 120); } },
+    done: m => ({ money: Math.max(150, 500 - m.tries * 25), title: '🎉 The barn is up!', text: `It took ${m.tries} heaves with your neighbors. Afterwards everyone shared a huge supper and a fiddle dance — that’s a real barn raising!` }) },
+  blizzard: { e: '❄️', title: 'The rope to the barn', hist: 'blizzard', secs: 0, how: 'A blizzard! Hold on to the rope: tap left or right (or press ← →) to stay on it until you reach the barn.',
+    init: m => { m.y = 270; m.x = 180; m.v = 0; m.off = 0; m.snow = Array.from({ length: 120 }, () => [Math.random() * 360, Math.random() * 300]); },
+    rope: y => 180 + Math.sin(y / 38) * 70,
+    tick: (m, dt) => { const r = PIONEER_GAMES.blizzard.rope; m.y -= dt * 22; m.x += m.v * dt + Math.sin(m.t * 1.7) * 30 * dt; m.v *= .9; const d = Math.abs(m.x - r(m.y)); if (d > 26) { m.off += dt; if (m.off > .7) { m.y = Math.min(270, m.y + 40); m.x = r(m.y); m.off = 0; m.score++; } } else m.off = 0; if (m.y < 30) m.win = true; m.hud = d > 26 ? '⚠️ Grab the rope!' : '🪢 Holding the rope'; for (const s of m.snow) { s[0] += 140 * dt; s[1] += 60 * dt; if (s[0] > 360) s[0] -= 360; if (s[1] > 300) s[1] -= 300; } },
+    tap: (m, x) => { m.v += x < 180 ? -140 : 140; },
+    key: (m, k) => k === 'ArrowLeft' || k === 'KeyA' ? (m.v -= 140, true) : k === 'ArrowRight' || k === 'KeyD' ? (m.v += 140, true) : false,
+    draw: (g, m) => { const r = PIONEER_GAMES.blizzard.rope; g.fillStyle = '#dfe7ee'; g.fillRect(0, 0, m.W, m.H); g.fillStyle = '#8b2e1e'; g.fillRect(140, 0, 80, 26); g.fillStyle = '#6b4a2a'; g.fillRect(150, 286, 60, 14);
+      g.strokeStyle = '#a07a3a'; g.lineWidth = 4; g.beginPath(); for (let y = 20; y <= 290; y += 6) g[y === 20 ? 'moveTo' : 'lineTo'](r(y), y); g.stroke();
+      g.fillStyle = '#c0392b'; g.beginPath(); g.arc(m.x, m.y, 8, 0, 7); g.fill(); g.fillStyle = '#5a3a1e'; g.beginPath(); g.arc(m.x, m.y - 2, 5, 0, 7); g.fill();
+      const fog = g.createRadialGradient(m.x, m.y, 30, m.x, m.y, 140); fog.addColorStop(0, 'rgba(240,245,250,0)'); fog.addColorStop(1, 'rgba(240,245,250,.97)'); g.fillStyle = fog; g.fillRect(0, 0, m.W, m.H);
+      g.fillStyle = '#fff'; for (const [x, y] of m.snow) g.fillRect(x, y, 3, 3); },
+    done: m => ({ money: 300, title: '🐮 You made it to the barn!', text: `The animals are fed and warm. ${m.score ? `You lost the rope ${m.score} time${m.score > 1 ? 's' : ''} — that’s why pioneers never let go!` : 'You never let go of the rope — smart pioneer!'}` }) },
+  thresh: { e: '⚙️', title: 'Threshing day', hist: 'threshing', secs: 25, how: 'Wheat bundles ride the belt. Tap (or press Space) when a bundle is in the feeder to thresh it!',
+    init: m => { m.b = []; m.sp = 0; m.miss = 0; m.cool = 0; },
+    tick: (m, dt) => { m.sp -= dt; if (m.sp <= 0) { m.sp = .7 + Math.random() * .7; m.b.push({ x: -20 }); } for (const b of m.b) b.x += dt * (80 + m.t * 2); for (const b of m.b) if (b.x > 330 && !b.done) { b.done = 'miss'; m.miss++; } m.b = m.b.filter(b => b.x < 380); m.hud = `Sacks of grain: ${m.score}  ·  Missed: ${m.miss}`; },
+    tap: m => { if (m.cool > m.t) return; const b = m.b.find(b => !b.done && b.x > 250 && b.x < 320); if (b) { b.done = 'ok'; m.score++; blip(500, .06, .05); } else { m.cool = m.t + .5; blip(180, .08, .04); } },   // a wasted grab costs half a second
+    key: (m, k) => k === 'Space' || k === 'Enter' ? (PIONEER_GAMES.thresh.tap(m), true) : false,
+    draw: (g, m) => { grassBg(g, m, '#bfa86a'); g.fillStyle = '#555'; g.fillRect(0, 170, 330, 16); g.fillStyle = '#7a4a24'; g.fillRect(250, 120, 110, 110); g.fillStyle = 'rgba(46,204,113,.35)'; g.fillRect(250, 160, 70, 30);
+      g.fillStyle = '#222'; g.fillRect(20, 60, 60, 40); g.fillRect(70, 30, 10, 30); if (Math.sin(m.t * 6) > 0) { g.fillStyle = 'rgba(80,80,80,.5)'; g.beginPath(); g.arc(75, 20 - (m.t * 30 % 20), 10, 0, 7); g.fill(); } g.strokeStyle = '#333'; g.lineWidth = 2; g.beginPath(); g.moveTo(80, 80); g.lineTo(300, 125); g.stroke();
+      for (const b of m.b) if (b.done !== 'ok') { g.fillStyle = b.done === 'miss' ? '#8a7a40' : '#e9c55a'; g.fillRect(b.x - 12, 150, 24, 22); g.strokeStyle = '#a07a3a'; g.beginPath(); g.moveTo(b.x - 12, 162); g.lineTo(b.x + 12, 162); g.stroke(); }
+      g.fillStyle = '#e8dcc2'; for (let k = 0; k < Math.min(12, m.score); k++) { g.beginPath(); g.ellipse(270 + (k % 4) * 22, 260 - Math.floor(k / 4) * 16, 9, 7, 0, 0, 7); g.fill(); } },
+    done: m => ({ money: Math.min(400, m.score * 20), title: '🌾 Threshing done!', text: `You filled ${m.score} sacks of grain. Now the threshing ring moves on to the next neighbor’s farm — and the cooks start on dinner for the whole crew!` }) },
+};
+// ---- 1880s people, problems and chores ----
+const PIONEER_EVENTS = [
+  { season: 0, game: 'barn', who: '🧔 Lars Olsen', say: 'Ja, good morning, neighbor! Today we raise my new barn. Many hands make light work — will you help?' },
+  { season: 1, game: 'hoppers', who: '👩🏾‍🌾 Hattie Freeman', say: 'Grasshoppers! A great cloud of them is coming from the west — it’s blocking out the sun! Quick, save your wheat!' },
+  { season: 2, game: 'fire', who: '👨‍🌾 Jacob Friesen', say: 'Smoke on the horizon — prairie fire! The wind is blowing it this way. Grab a wet sack!' },
+  { season: 2, game: 'thresh', who: '🚂 Silas Pike, the station agent', say: 'The threshing crew is here with the steam engine! Feed the bundles in — the train for the city leaves tomorrow.' },
+  { season: 3, game: 'blizzard', who: '❄️ Blizzard!', say: 'The sky turned white in minutes. The animals in the barn need feeding — hold tight to the rope so you don’t get lost!' },
+];
+let pioneerPending = null;
+function pioneerNewDay() {
+  if (era !== 'e1880') return;
+  const opts = PIONEER_EVENTS.filter(ev => ev.season === season); if (opts.length && today() > 0 && Math.random() < .45) pioneerPending = pickOne(opts);
+  setTimeout(() => toast('🐄 Morning chores: milk Bessie and churn the butter — Menu (Esc) → 🧈 Chores', 'chores'), 2500);
+}
+function pioneerTick() {
+  if (!pioneerPending || modalOpen || inside || !started || visiting || mini) return;
+  const ev = pioneerPending; pioneerPending = null; const gm = PIONEER_GAMES[ev.game];
+  openModal(`<h1>${gm.e} ${gm.title}</h1><p style="font-size:17px"><b>${ev.who}:</b> “${ev.say}”</p><div class="row-btns"><button data-act="go">Let's go! ${gm.e}</button><button class="sec" data-act="no">Not now</button></div>`, { go: () => playMini(gm), no: () => { closeModal(); toast(`${ev.who.split(' ').slice(1).join(' ')} and the neighbors handled it this time.`, null); }, close: closeModal });
+}
+function openChores(back) {
+  const cd = stats.choreDay || (stats.choreDay = {});
+  const row = (k, e, t, d) => `<button class="era-row" data-act="go" data-arg="${k}" ${cd[k] === today() ? 'disabled' : ''}><span class="era-e">${e}</span><span><b>${t}</b><br><small>${cd[k] === today() ? '✅ Done today — come back tomorrow' : d}</small></span></button>`;
+  openModal(`<h1>🧈 Homestead chores</h1><p>Pioneer kids helped with chores every single day.</p><div class="era-list">${row('milk', '🐄', 'Milk Bessie', 'Fill the pail with fresh milk')}${row('churn', '🧈', 'Churn the butter', 'Turn cream into butter to trade in town')}</div><div class="row-btns"><button data-act="close">Back</button></div>`, {
+    go: k => { cd[k] = today(); playMini(PIONEER_GAMES[k], { after: () => openChores(back) }); }, close: () => { closeModal(); if (back) back(); } });
+}
+var ERA_LABELS_ = { e1880: [["Dot's Diner", "Dot's Boarding House"], ['Valley Farm Equipment', 'Blacksmith & Implements'], ["Gus's Trucks & Trailers", "Gus's Livery Stable"], ['Fuel & Go', 'Feed & Seed'], ['Valley Vet', 'Horse Doctor'], ['Bloom & Book', 'General Store'], ['Grain Elevator', 'Railroad Depot & Elevator'], ['Valley School', 'One-Room Schoolhouse'], ['Rail Grain Terminal', 'Railroad Freight Yard']] };
+function eraLabel(s) { const L = era !== 'today' && typeof ERA_LABELS_ !== 'undefined' && ERA_LABELS_[era]; if (!L || !s) return s; for (const [a, b] of L) if (s.includes(a)) s = s.replace(a, b); return s; }
 
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
