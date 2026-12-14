@@ -2119,14 +2119,14 @@ function updateAI(v, dt) {
     const dx = s.to.x - v.x, dy = s.to.y - v.y, dd = Math.hypot(dx, dy);
     if (dd < 2) { ai.i++; return; }
     if (!turnToward(v, Math.atan2(dy, dx), dt)) { placeAttached(im); return; }
-    const mv = Math.min(dd, v.work * KMH * dt * (ai.npc ? Math.max(1, timeScale / 2) : 1));
+    const mv = Math.min(dd, v.work * KMH * dt * (ai.npc ? Math.max(1, tsNow() / 2) : 1));
     v.x += Math.cos(v.angle) * mv; v.y += Math.sin(v.angle) * mv; v.speed = mv / dt;
     placeAttached(im); workImpl(im, v, dt);
     return;
   }
   if (s.finish) {
     if (!ai.left) { ai.left = []; for (let y = field.y0; y <= field.y1; y++) for (let x = field.x0; x <= field.x1; x++) if (needsOp(im.def.work, idx(x, y))) ai.left.push(idx(x, y)); }
-    ai.acc += dt * 8 * Math.max(1, timeScale / 2);
+    ai.acc += dt * 8 * Math.max(1, tsNow() / 2);
     while (ai.acc >= 1 && ai.left.length) {
       ai.acc--; const i = ai.left.pop();
       if (applyOp(im.def.work, i % MW, Math.floor(i / MW), im, v, true)) emit((i % MW + .5) * TS, (Math.floor(i / MW) + .5) * TS, workColors[im.def.work], 4, 20, .8, 20);
@@ -2564,7 +2564,7 @@ const weather = { today: false, lv: 0, acc: 0 };
 function updateWeather(dt) {
   weather.lv += ((weather.today ? 1 : 0) - weather.lv) * Math.min(1, dt * .4);
   if (weather.lv > .5) {
-    weather.acc += dt * 6 * timeScale;   // game minutes of rain
+    weather.acc += dt * 6 * tsNow();   // game minutes of rain
     if (weather.acc >= 10) { const k = Math.floor(weather.acc / 10); weather.acc -= k * 10; for (const i of fIdx) if (fState[i] === 2) fPlant[i] -= 5 * k; }
   }
 }
@@ -3763,11 +3763,12 @@ if (isTouch) addEventListener('load', () => { if (innerHeight > innerWidth) setT
 // ---------- time ----------
 const TIME_SPEEDS = [0, 0.25, 0.5, 1, 4, 12];
 const timeLabel = s => s === 0 ? 'clock paused' : `${s}×`;
+const tsNow = () => driving && timeScale > 1 ? 1 : timeScale;   // fast time waits while you drive yourself
 function setTimeSpeed(dir, wrap) {
   let i = TIME_SPEEDS.indexOf(timeScale); if (i < 0) i = 3;
   i += dir; i = wrap ? (i + TIME_SPEEDS.length) % TIME_SPEEDS.length : clamp(i, 0, TIME_SPEEDS.length - 1);
   timeScale = TIME_SPEEDS[i];
-  toast(`Time speed: ${timeLabel(timeScale)}${timeScale === 0 ? ' — crops won\'t grow' : ''}`, 'time');
+  toast(`Time speed: ${timeLabel(timeScale)}${timeScale === 0 ? ' — crops won\'t grow' : driving && timeScale > 1 ? ' — starts when you get out (normal speed while driving)' : ''}`, 'time');
 }
 function clockStr() { const m = Math.floor(gameTime % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 let lastDay = 0;
@@ -3900,7 +3901,7 @@ function loadGame() {
 // ---------- update ----------
 let roadTimer = 0, saveTimer = 0;
 function update(dt) {
-  gameTime += dt * 6 * timeScale;
+  gameTime += dt * 6 * tsNow();
   const day = today();
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
   const inp = cutscene ? {} : touchVec ? touchInput() : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
@@ -3908,8 +3909,8 @@ function update(dt) {
   for (const v of vehicles) {
     if (v.ai) {   // your helpers keep pace with the clock: faster time = more work done, slow time = slower work
       if (v.ai.npc) updateAI(v, dt);
-      else if (timeScale > 1) { for (let k = 0; k < Math.round(timeScale) && v.ai; k++) updateAI(v, dt); }
-      else if (timeScale > 0) updateAI(v, dt * timeScale);
+      else if (tsNow() > 1) { for (let k = 0; k < Math.round(tsNow()) && v.ai; k++) updateAI(v, dt); }
+      else if (tsNow() > 0) updateAI(v, dt * tsNow());
     }
     if (v.flip > 0) v.flip = Math.max(0, v.flip - dt);
     if ((v.wrecked || v.damage > 55) && Math.random() < dt * (v.wrecked ? 10 : 3)) emit(v.x, v.y, 'rgba(70,70,70,.6)', 1, 10, 1.6, 10, 4, -22);
@@ -4388,7 +4389,7 @@ function stateDesc(i) {
 const nearWater = p => nearestWaterDir(p.x, p.y, 2) !== null;
 function updateHUD() {
   const day = today() + 1, dk = darkness();
-  let h = `<div class="big">${fmt(money)}</div><div>${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${timeLabel(timeScale)}</span></div><div class="sep"></div>`;
+  let h = `<div class="big">${fmt(money)}</div><div>${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${tsNow() !== timeScale ? `${timeLabel(timeScale)} (1× while driving)` : timeLabel(timeScale)}</span></div><div class="sep"></div>`;
   if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
@@ -5860,7 +5861,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(timeScale, .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); }
+  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
