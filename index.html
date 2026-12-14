@@ -41,6 +41,7 @@
   #exbar { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; background: rgba(20,28,18,.88); color: #f4ecd0; font: 14px system-ui; padding: 6px 8px 6px 14px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.4); white-space: nowrap; } @media (max-width: 900px) { #exbar span { display: none; } #exbar { padding: 4px; } } #exbar button { font: 600 14px system-ui; padding: 7px 12px; border-radius: 10px; border: 0; background: #ffe27a; color: #2a1d10; cursor: pointer; }
   #in3d .sh-btns { position: absolute; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); } #in3d .sh-btns button.hot { background: #ffe27a; color: #2a1d10; animation: shpulse 1s infinite; } @keyframes shpulse { 50% { transform: scale(1.07); } }
   #in3d .hc-hud { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.88); color: #f4ecd0; font: 15px system-ui; padding: 8px 14px; border-radius: 12px; text-align: center; width: min(380px, 86vw); } #in3d .hc-gap { height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); margin: 6px 0; overflow: hidden; } #in3d .hc-gap i { display: block; height: 100%; transition: width .1s; }
+  .era-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .era-row { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; background: rgba(255,255,255,.07); color: inherit; border: 2px solid transparent; border-radius: 14px; } .era-row:hover { border-color: #ffe27a; } .era-row.here { border-color: #2ecc71; } .era-row .era-e { font-size: 34px; } .era-row span:nth-child(2) { flex: 1; } .era-row small { opacity: .75; } .era-go { font-weight: 700; color: #ffe27a; }
   #in3d .i3tag { position: absolute; transform: translate(-50%, -100%); background: rgba(16,22,16,.85); color: #fff3c4; font: 600 14px system-ui; padding: 4px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; border: 1px solid rgba(255,226,122,.5); }
   #in3d .i3info { position: absolute; right: 12px; top: calc(110px + env(safe-area-inset-top)); width: min(300px, 80vw); background: rgba(16,22,16,.94); color: #f4ecd0; font: 14px system-ui; padding: 12px 14px; border-radius: 14px; border: 2px solid #ffe27a; } #in3d .i3info b { font-size: 17px; } #in3d .i3info p { margin: 6px 0 0; } #in3d .i3info .tip { color: #ffe27a; } #in3d .i3info .x { position: absolute; right: 6px; top: 4px; background: none; color: #fff; font-size: 20px; padding: 2px 8px; }
   #in3d .hc-ask { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.92); border: 2px solid #ffe27a; color: #f4ecd0; font: 600 17px system-ui; padding: 10px 14px; border-radius: 14px; text-align: center; white-space: nowrap; } #in3d .hc-ask div { margin-top: 8px; } #in3d .hc-ask [data-i="hy"] { background: #ffe27a; color: #2a1d10; }
@@ -299,36 +300,47 @@ function setUnits(mph) { useMph = mph; try { localStorage.setItem('bb.units', mp
 const T = { GRASS: 0, ROAD: 1, YARD: 2, FIELD: 3, FENCE: 4, BUILD: 5, WATER: 6, BRIDGE: 7, TREE: 8, DIRT: 9, RAMP: 10, PAVE: 11, ROCK: 12 };
 const SOLID = new Set([T.FENCE, T.BUILD, T.WATER, T.TREE, T.ROCK]);
 const SAVE_KEY = 'harvestValley.v3', OLD_SAVES = [['harvestValley.v2', 180], ['harvestValley.v1', 90]];
+const ERAS = {   // 🕰️ every era is its own farm; 'today' is the original save
+  today: { n: 'Today', e: '🚜', yr: '', blurb: 'Modern tractors, combines and big fields.' },
+  e1950: { n: '1950s Family Farm', e: '📻', yr: '1952', blurb: 'Little red tractors, farm pickups and old grain trucks.', filter: 'sepia(.35) saturate(.9) contrast(1.03)' },
+  e1880: { n: 'Pioneer 1880s', e: '🐴', yr: '1884', blurb: 'Horses pull the plow and a steam thresher does the harvest.', filter: 'sepia(.6) saturate(.8)' },
+  e2080: { n: 'Future 2080s', e: '🤖', yr: '2084', blurb: 'Hover-tractors, robot harvesters and buzzing drones.', filter: 'saturate(1.2) hue-rotate(-10deg) contrast(1.05)' },
+  dino: { n: 'Dinosaur Times', e: '🦕', yr: 'long, long ago', blurb: 'A triceratops pulls your plow and dinosaurs wander the valley!', filter: 'saturate(1.35) hue-rotate(-14deg)' },
+};
+const ERA_KEY = 'harvestValley.era';
+let era = (() => { try { const e = localStorage.getItem(ERA_KEY); return ERAS[e] ? e : 'today'; } catch (er) { return 'today'; } })();
+const eraSlot = e => (e || era) === 'today' ? 'main' : 'era-' + (e || era);
 // ---------- Game Clubhouse profiles: avatar + cloud save (the game still plays fine offline / as a guest) ----------
 const CLUB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8787' : 'https://clubhouse-api.mark-8a5.workers.dev';
 const CLUB_GAME = 'farming-sim';
 const club = () => window.Clubhouse && window.Clubhouse.profile ? window.Clubhouse : null;
-const saveKey = () => club() ? SAVE_KEY + '.' + club().profile.id : SAVE_KEY;
-let started = false, cloudAt = 0, cloudBusy = false, cloudNote = '';
+const saveKey = e => (club() ? SAVE_KEY + '.' + club().profile.id : SAVE_KEY) + ((e || era) === 'today' ? '' : '.era-' + (e || era));
+let clubSettled = false, started = false, cloudAt = 0, cloudBusy = false, cloudNote = '';
 function cloudPush(force) {
   const C = club(); if (!C || !started || visiting || cloudBusy || (!force && Date.now() - cloudAt < 60000)) return;
   const raw = localStorage.getItem(saveKey()); if (!raw) return;
   cloudBusy = true; cloudAt = Date.now();
-  C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`).then(() => { cloudNote = 'saved'; }, () => { cloudNote = 'offline'; }).finally(() => { cloudBusy = false; });
+  C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`, eraSlot()).then(() => { cloudNote = 'saved'; }, () => { cloudNote = 'offline'; }).finally(() => { cloudBusy = false; });
 }
 // pull the profile's cloud farm into this device's slot when it is newer; a guest farm on this device moves into a brand-new profile
 async function cloudPull() {
   const C = club(); if (!C) return;
-  let cloud = null; try { cloud = await C.load(CLUB_GAME); } catch (e) { return; }
+  let cloud = null; try { cloud = await C.load(CLUB_GAME, eraSlot()); } catch (e) { return; }
   const key = saveKey(); let local = null; try { local = JSON.parse(localStorage.getItem(key)); } catch (e) { /* corrupt */ }
   if (cloud && cloud.data && (!local || (cloud.data.savedAt || 0) > (local.savedAt || 0))) localStorage.setItem(key, JSON.stringify(cloud.data));
-  else if (!cloud && !local && localStorage.getItem(SAVE_KEY)) { localStorage.setItem(key, localStorage.getItem(SAVE_KEY)); toast('🌾 Your farm on this device now belongs to your profile', null, 'good'); }
+  else if (era === 'today' && !cloud && !local && localStorage.getItem(SAVE_KEY)) { localStorage.setItem(key, localStorage.getItem(SAVE_KEY)); toast('🌾 Your farm on this device now belongs to your profile', null, 'good'); }
 }
 function loadClubhouse() {
   const sc = document.createElement('script'); sc.src = CLUB_API + '/sdk.js'; sc.async = true;
-  sc.onload = async () => { await Clubhouse.ready(); await cloudPull(); if (!started) openHelp(true); };
+  sc.onload = async () => { await Clubhouse.ready(); await cloudPull(); clubSettled = true; if (!started) openHelp(true); };
+  sc.onerror = () => { clubSettled = true; if (!started) openHelp(true); };
   document.head.appendChild(sc);
 }
 async function signOutProfile() {
   const C = club(); if (!C) return;
   if (!confirm(`Sign out of ${C.profile.name}? Your farm is saved to your profile — sign back in on any device to keep playing.`)) return;
   closeModal();
-  if (started) { saveGame(); try { const raw = localStorage.getItem(saveKey()); if (raw) await C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`); } catch (e) { /* offline: it's still on this device */ } }
+  if (started) { saveGame(); try { const raw = localStorage.getItem(saveKey()); if (raw) await C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`, eraSlot()); } catch (e) { /* offline: it's still on this device */ } }
   try { await C.signOut(); } catch (e) {}
   started = false; newGame(); openStart(); toast('👋 Signed out — see you next time!', null, 'good');
 }
@@ -536,6 +548,9 @@ const DEALER_LOT = [409, 128, 444, 155], DEALER_SPOTS = [412, 418, 424, 430, 436
 BUILDINGS.push({ x: 420, y: 130, w: 14, h: 6, name: 'Valley Farm Equipment', roof: '#2e8b57', town: false });
 ZONES.push({ id: 'dealer', x0: 420, y0: 136, x1: 433, y1: 137, label: 'Valley Farm Equipment · tractors, tools, boats, repairs', foot: true });
 PLACES.push(['Valley Farm Equipment', 427, 133]);
+BUILDINGS.push({ x: 425, y: 114, w: 10, h: 6, name: 'Time Machine', roof: '#6a1b9a', town: false });
+ZONES.push({ id: 'timemachine', x0: 427, y0: 120, x1: 432, y1: 121, label: '🕰️ Time Machine · farm in other eras', foot: true });
+PLACES.push(['🕰️ Time Machine', 430, 112]);
 ZONES.push({ id: 'maze', x0: 79, y0: 48, x1: 83, y1: 49, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70, y0: 52, x1: 74, y1: 55, label: 'Hay Bale Stack-Off', foot: true });
 { const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
 const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
@@ -1339,7 +1354,7 @@ let crew = 0, binStore = [0, 0, 0], cooler = [];
 
 function makeVehicle(kind, x, y, a) {
   const d = VEH_DEFS[kind];
-  return { kind, def: d, cat: d.cat, name: d.name, x, y, angle: a, speed: 0, steer: 0, L: d.L, W: d.W, wb: d.wb, road: d.road, work: d.work || d.road, color: d.color,
+  return { kind, def: d, cat: d.cat, name: (typeof eraName === 'function' && eraName(kind)) || d.name, x, y, angle: a, speed: 0, steer: 0, L: d.L, W: d.W, wb: d.wb, road: d.road, work: d.work || d.road, color: d.color,
            hitch: null, front: null, fill: 0, crop: -1, cap: d.cap || 0, pipe: 0, unloading: false, damage: 0, wrecked: false, flip: 0, ai: null, npc: null };
 }
 function makeImpl(type, x, y, a) { const d = IMPL_DEFS[type]; return { kind: 'impl', type, def: d, x, y, angle: a, folded: true, foldT: 0, attached: null, fill: 0, crop: -1, cap: d.cap || 0, seed: 0, hasBoat: false, boatType: null, boatDamage: 0, npc: null }; }
@@ -2375,6 +2390,7 @@ function interact() {
 function doZone(z) {
   if (z.id === 'shop') openShop('office');
   else if (z.id === 'dealer') openShop('dealer');
+  else if (z.id === 'timemachine') openTimeMachine();
   else if (z.id === 'sell') openSell(z.buyer);
   else if (z.id === 'fish') startFishingOnFoot();
   else if (z.id === 'fair') inSeason('pull') && openFair();
@@ -2644,12 +2660,23 @@ function openStart() {
   if (inside) exitHouse();
   if (visiting) { visiting = null; saveOverride = null; photos = null; visitBar(); }
   const hasSave = !!readSave();
+  const jump = (() => { try { return sessionStorage.getItem('hvEraJump'); } catch (er) { return null; } })();
+  if (jump) {   // arriving through the Time Machine
+    if (!clubSettled) { openModal(`<h1>🕰️ Traveling through time…</h1><p style="text-align:center;font-size:40px">🌀</p><p>Arriving in ${ERAS[era].e} ${ERAS[era].n}…</p>`, {}, { plain: true }); return; }
+    try { sessionStorage.removeItem('hvEraJump'); } catch (er) { /* fine */ }
+    closeModal();
+    if (jump !== 'new!' && hasSave && loadGame()) { started = true; eraArrived(false); }
+    else { newGame(); started = true; saveGame(); cloudPush(true); eraArrived(true); }
+    return;
+  }
+  const E = ERAS[era];
   openModal(`<div class="hero"><div class="sun"></div><div class="cloud"></div><div class="logo">🌾</div><h1>Bushel Bluff</h1><div class="land"><div class="tag">Big fields · good neighbours · your farm</div></div></div>
     ${profileRow(true)}
-    <div class="start-btns">${hasSave ? '<button data-act="cont">▶ Continue your farm</button><button class="sec" data-act="new">Start a new farm</button>' : '<button data-act="new">▶ Start farming</button>'}</div>
+    <div class="start-btns">${hasSave ? `<button data-act="cont">▶ Continue your farm${era !== 'today' ? `<br><small>${E.e} ${E.n}</small>` : ''}</button><button class="sec" data-act="new">Start a new farm</button>` : '<button data-act="new">▶ Start farming</button>'}<button class="sec" data-act="tm">🕰️ Time Machine — farm in other eras</button></div>
     <button class="link" data-act="howto">Controls &amp; how to play</button>`, {
-    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); maybeWhatsNew(); setTimeout(() => checkMail(true), 4000); },
-    new: () => { if (hasSave && !confirm('Start a new farm? This replaces your saved farm.')) return; newGame(); started = true; saveGame(); cloudPush(true); closeModal(); offerLesson(); },
+    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); applyEra(); maybeWhatsNew(); setTimeout(() => checkMail(true), 4000); },
+    new: () => { if (!hasSave) { newGame(); started = true; saveGame(); cloudPush(true); closeModal(); applyEra(); offerLesson(); return; } openEraPicker(); },
+    tm: () => openTimeMachine(openStart),
     prof: () => { closeModal(); openProfile(true); },
     out: signOutProfile,
     howto: () => { closeModal(); openGuide(openStart); },
@@ -4018,7 +4045,7 @@ function saveGame() {
 function readSave() {
   if (saveOverride) return saveOverride;
   try { const d = JSON.parse(localStorage.getItem(saveKey())); if (d && d.st) return d; } catch (e) { /* corrupt */ }
-  if (club()) return null;   // old-format saves belong to the guest slot
+  if (club() || era !== 'today') return null;   // old-format saves belong to the guest slot of today's farm
   for (const [key, OW] of OLD_SAVES) {
     try {
       const o = JSON.parse(localStorage.getItem(key));
@@ -4083,6 +4110,7 @@ function loadGame() {
 // ---------- update ----------
 let roadTimer = 0, saveTimer = 0;
 function update(dt) {
+  if (era !== 'today') eraCritters(dt);
   gameTime += dt * 6 * tsNow();
   const day = today();
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
@@ -4276,7 +4304,7 @@ const BODY = {
 };
 function drawVehicle(g, v) {
   g.save(); g.translate(v.x, v.y); g.rotate(v.angle + (v.flip > 0 ? v.flip * 9 : 0) + (v.wrecked ? .2 : 0));
-  BODY[v.cat](g, v); drawDeco(g, v);
+  if (era === 'today' || !eraDrawVeh(g, v)) BODY[v.cat](g, v); drawDeco(g, v);
   if (v.damage > 25 || v.wrecked) {
     g.fillStyle = `rgba(30,20,10,${v.wrecked ? .5 : v.damage / 320})`; g.fillRect(-v.L / 2 + 3, -v.W / 2 + 3, v.L - 6, v.W - 6);
     g.strokeStyle = 'rgba(20,10,0,.55)'; g.lineWidth = 1;
@@ -4285,6 +4313,7 @@ function drawVehicle(g, v) {
   g.restore();
 }
 function drawCar(g, c) {
+  if (era !== 'today' && eraDrawCar(g, c)) return;
   g.save(); g.translate(c.x, c.y); g.rotate(c.draw);
   const L = c.L, W = c.W;
   g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, L, W);
@@ -4496,6 +4525,7 @@ function render(now) {
   for (const c of cars) if (onScreen(c.x, c.y, 60)) drawCar(g, c);
   for (const v of vehicles) if (v.cat !== 'boat' && onScreen(v.x, v.y, 120)) drawVehicle(g, v);
   for (const im of impls) if ((im.def.rigid || im.def.semi) && onScreen(im.x, im.y, 200)) drawImpl(g, im);
+  if (critters.length) drawCritters(g);
   for (const p of parts) { g.globalAlpha = clamp(p.life / p.max, 0, 1) * .85; g.fillStyle = p.color; g.fillRect(p.x, p.y, p.s, p.s); }
   g.globalAlpha = 1;
   for (const n of npcs) if (onScreen(n.x, n.y, 60)) drawPerson(g, n.x, n.y, n.face, n);
@@ -4580,7 +4610,7 @@ function stateDesc(i) {
 const nearWater = p => nearestWaterDir(p.x, p.y, 2) !== null;
 function updateHUD() {
   const day = today() + 1, dk = darkness();
-  let h = `<div class="big">${fmt(money)}</div><div>${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${tsNow() !== timeScale ? `${timeLabel(timeScale)} (1× while driving)` : timeLabel(timeScale)}</span></div><div class="sep"></div>`;
+  let h = `<div class="big">${fmt(money)}</div><div>${era !== 'today' ? `${ERAS[era].e} ${ERAS[era].yr} · ` : ''}${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${tsNow() !== timeScale ? `${timeLabel(timeScale)} (1× while driving)` : timeLabel(timeScale)}</span></div><div class="sep"></div>`;
   if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
@@ -5477,7 +5507,7 @@ let viewL = 0, viewT = 0, bmView = null;
 const bmWorld = (cx, cy) => { const b = bmView; if (!b) return null; const tx = (cx - b.x) / b.s, ty = (cy - b.y) / b.s; return tx < 0 || ty < 0 || tx >= MW || ty >= MH ? null : [tx * TS, ty * TS]; };
 const tipEl = document.getElementById('tip');
 const BUILD_INFO = {
-  'Machine Shed': 'Where your tractors and tools park.', 'Farm Office': 'Your office: hire crew, buy land and grain bins, phone in orders.', 'Valley Farm Equipment': 'The machinery dealer in town: tractors, tools, boats, repairs and paint.',
+  'Machine Shed': 'Where your tractors and tools park.', 'Farm Office': 'Your office: hire crew, buy land and grain bins, phone in orders.', 'Valley Farm Equipment': 'The machinery dealer in town: tractors, tools, boats, repairs and paint.', 'Time Machine': 'Travel to a farm in another era: 1880s, 1950s, the future, or dinosaur times!',
   'Grain Elevator': 'Sell your grain here: drive a full combine or trailer into the yellow area.', 'Valley Grain Mill': 'Another place to sell grain — pays extra for wheat.',
   'County Fair': 'Summer fun: tractor pull and clay shooting.', 'First Valley Bank': 'The town bank.', "Dot's Diner": 'Dot cooks here — and buys the fish you catch.',
   'Town Hall': 'The contract board: jobs from neighbours that pay well.', 'Valley School': "Ms. Okafor's school. The kids play in the yard.",
@@ -6112,6 +6142,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 24, items: [
+    ['🕰️', 'Farm in different eras!', 'Visit the new Time Machine in town (or tap Time Machine on the start screen) to start a farm in the Pioneer 1880s, the 1950s, the Future 2080s — or Dinosaur Times! Each era is its own farm, and your farm today stays safe.'],
+  ] },
   { v: 23, items: [
     ['🏷️', 'What’s that tool?', 'In the 3D shed, the tool or machine closest to you now has a name tag. Tap or click anything to see what it is and how to hitch it.'],
   ] },
@@ -8478,7 +8511,7 @@ function exploreTick() {   // walking, driving or opening anything brings the ca
 // =====================================================================
 let shedSkip = null, shed3dBusy = false;
 function shedEnterTick() {
-  if (!hasWebGL || !started || inside || mini || modalOpen || bmode || decor || bigMap || visiting || shed3dBusy) return;
+  if (!hasWebGL || !started || inside || mini || modalOpen || bmode || decor || bigMap || visiting || shed3dBusy || era === 'e1880' || era === 'dino') return;   // horses & dinos stay 2D
   const me = driving || player; if (driving && driving.cat === 'boat') return;
   const s = shedRects().find(r => inShed(r, me.x, me.y, 1));
   if (!s) { shedSkip = null; return; }
@@ -8495,7 +8528,7 @@ async function enterShed3D(s) {
   } finally { shed3dBusy = false; }
 }
 function vehModel3D(v, k, M) {
-  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = v.color || v.def.color || '#c0392b', cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
+  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = v.paint || (ERA_COLORS[era] || {})[v.cat] || v.color || v.def.color || '#c0392b', cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
   const wheel = (r, w, x, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), M('#1d1d1d')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .45, r * .45, w + .02, 10), M('#f1c40f')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); };
   const glass = new THREE.MeshLambertMaterial({ color: '#9ed3ef', transparent: true, opacity: .55 });
   if (cat === 'combine') {
@@ -8762,6 +8795,133 @@ function openBlindDate() {
   openModal(`<h1>💘 Your blind date</h1><p>Dot winks and leads you to the corner booth. There's a candle, two slices of pie… and sitting across from you is…</p>
     <p style="font-size:22px;text-align:center"><b>${n.name}!</b></p><p class="muted">"${SWEET[id].hi}"</p><p class="muted">Pick the answers ${first} would love. (Hint: what does ${he} do all day?)</p>
     <div class="row-btns"><button data-act="go">Say hi 😊</button></div>`, { go: ask });
+}
+
+// =====================================================================
+//  🕰️ Eras — a separate farm in each era; the Time Machine in town hops between them
+// =====================================================================
+const ERA_NAMES = {
+  e1950: { tractor: 'Little Red Tractor', tractorBig: 'Big Red Tractor', tractor4wd: 'Twin-Engine Giant', combine: 'Pull-Type Combine', combineBig: 'Self-Propelled Combine', combineMega: 'Super Combine', atv: 'Farm Pickup', atvSport: 'Hot Rod Pickup', utv: 'Farm Jeep', utvSport: 'Army Surplus Jeep', semi: 'Grain Truck', semiHeavy: 'Big Rig' },
+  e1880: { tractor: 'Horse Team', tractorBig: 'Big Horse Team', tractor4wd: 'Six-Horse Hitch', combine: 'Steam Thresher', combineBig: 'Big Steam Thresher', combineMega: 'Giant Steam Thresher', atv: 'Riding Horse', atvSport: 'Racing Horse', utv: 'Pony Cart', utvSport: 'Fancy Buggy', semi: 'Freight Wagon', semiHeavy: 'Big Freight Wagon' },
+  e2080: { tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
+  dino: { tractor: 'Triceratops', tractorBig: 'Big Triceratops', tractor4wd: 'Ankylosaurus', combine: 'Stegosaurus Harvester', combineBig: 'Big Stego Harvester', combineMega: 'Mega Stego Harvester', atv: 'Raptor', atvSport: 'Speedy Raptor', utv: 'Baby Trike', utvSport: 'Zippy Raptor', semi: 'Brontosaurus', semiHeavy: 'Mega Brontosaurus' },
+};
+const eraName = kind => (ERA_NAMES[era] || {})[kind] || null;
+const ERA_COLORS = { e1950: { tractor: '#c0392b', combine: '#c0392b', atv: '#5b7fa6', utv: '#6b7d4f', semi: '#a0522d' }, e2080: { tractor: '#e9f3ff', combine: '#dfe9f5', atv: '#e9f3ff', utv: '#e9f3ff', semi: '#e9f3ff' }, dino: { tractor: '#7aa55a', combine: '#a67c52', atv: '#c98d3e', utv: '#8fbf5a', semi: '#6f9a8b' } };
+function applyEra() {
+  const E = ERAS[era]; cv.style.filter = E.filter || '';
+  for (const v of vehicles) if (VEH_DEFS[v.kind] && (!v.npc || eraName(v.kind))) v.name = eraName(v.kind) || VEH_DEFS[v.kind].name;
+  document.title = era === 'today' ? 'Bushel Bluff — Farming Game' : `Bushel Bluff ${E.e} ${E.n}`;
+}
+function eraFarmInfo(e) {
+  try { const d = JSON.parse(localStorage.getItem(saveKey(e))); if (d && d.st) return `Day ${Math.floor((d.gameTime || 0) / 1440) + 1} · ${fmt(d.money || 0)}`; } catch (er) { /* none */ }
+  return null;
+}
+function eraJump(to, mode) {   // save here, then reload straight into the other era's farm
+  const go = () => { try { localStorage.setItem(ERA_KEY, to); sessionStorage.setItem('hvEraJump', mode || 'go'); } catch (er) { /* private mode */ } removeEventListener('beforeunload', saveGame); location.reload(); };
+  if (!started || visiting) return go();
+  saveGame(); const C = club(), raw = localStorage.getItem(saveKey());
+  openModal(`<h1>🕰️ Whoooosh…</h1><p style="text-align:center;font-size:40px">🌀</p><p>Saving your farm and warming up the Time Machine…</p>`, {}, { plain: true });
+  if (C && raw) C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`, eraSlot()).catch(() => {}).finally(go); else setTimeout(go, 600);
+}
+function eraArrived(fresh) {
+  applyEra(); const E = ERAS[era];
+  if (fresh && era !== 'today') openModal(`<h1>${E.e} Welcome to ${E.n}!</h1><p>${E.blurb}</p><p>This is a brand-new farm just for this era — your other farms are safe and waiting. Hop back any time at the <b>🕰️ Time Machine</b> in town.</p><div class="row-btns"><button data-act="close">Let's farm! 🌾</button></div>`, { close: () => { closeModal(); offerLesson(); } });
+  else { toast(`🕰️ Welcome ${era === 'today' ? 'back to today' : `to ${E.n}`}!`, null, 'good'); maybeWhatsNew(); }
+}
+function eraRows(pick) {
+  return Object.entries(ERAS).map(([k, E]) => { const info = eraFarmInfo(k), here = k === era && started;
+    return `<button class="era-row ${here ? 'here' : ''}" data-act="${pick}" data-arg="${k}"><span class="era-e">${E.e}</span><span><b>${E.n}</b>${E.yr ? ` <small>${E.yr}</small>` : ''}<br><small>${here ? '📍 You are here' : info ? `Your farm: ${info}` : E.blurb}</small></span><span class="era-go">${here ? '' : info ? 'Go ➜' : 'Start ➜'}</span></button>`; }).join('');
+}
+function openTimeMachine(back) {
+  openModal(`<h1>🕰️ Time Machine</h1><p>Every era has its own farm. Pick one to travel there — your farm here is saved first.</p><div class="era-list">${eraRows('go')}</div><div class="row-btns"><button class="sec" data-act="close">Stay here</button></div>`, {
+    go: k => { if (k === era && started) return; eraJump(k, 'go'); },
+    close: () => { closeModal(); if (back) back(); },
+  });
+}
+function openEraPicker() {
+  openModal(`<h1>🌾 Start a new farm</h1><p>When do you want to farm?</p><div class="era-list">${eraRows('pick')}</div><div class="row-btns"><button class="sec" data-act="close">Back</button></div>`, {
+    pick: k => { if (eraFarmInfo(k) && !confirm(`You already have a farm in ${ERAS[k].n}. Start over there? That farm will be replaced.`)) return; eraJump(k, 'new!'); },
+    close: () => { closeModal(); openStart(); },
+  });
+}
+// ---- era drawings (2D) ----
+function drawDino(g, L, W, color, kind, t, run) {
+  const s = L / 46, leg = Math.sin(t * 12) * 4 * run * s;
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(2, 3, L * .45, W * .42, 0, 0, 7); g.fill();
+  g.fillStyle = shade(color, -30); for (const [lx, ly, d] of [[.18, -.38, 1], [.18, .38, -1], [-.2, -.4, -1], [-.2, .4, 1]]) { g.beginPath(); g.ellipse(lx * L + leg * d, ly * W, 5 * s, 4 * s, 0, 0, 7); g.fill(); }
+  g.strokeStyle = color; g.lineWidth = W * .3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-L * .2, 0); g.quadraticCurveTo(-L * .42, Math.sin(t * 4) * 3, -L * .55, Math.sin(t * 4 + 1) * 5); g.stroke();   // tail
+  g.fillStyle = color; g.beginPath(); g.ellipse(-L * .02, 0, L * .3, W * .36, 0, 0, 7); g.fill();
+  if (kind === 'bronto') { g.lineWidth = W * .2; g.beginPath(); g.moveTo(L * .2, 0); g.quadraticCurveTo(L * .4, Math.sin(t * 2) * 4, L * .55, 0); g.stroke(); g.beginPath(); g.ellipse(L * .56, 0, 5 * s, 4 * s, 0, 0, 7); g.fill(); }
+  else { g.beginPath(); g.ellipse(L * .3, 0, L * .13, W * .22, 0, 0, 7); g.fill(); }
+  g.lineCap = 'butt';
+  if (kind === 'trike') { g.fillStyle = shade(color, -18); g.beginPath(); g.ellipse(L * .2, 0, L * .06, W * .38, 0, 0, 7); g.fill(); g.fillStyle = '#f4ecd0'; for (const yy of [-.12, .12]) { g.beginPath(); g.moveTo(L * .36, yy * W); g.lineTo(L * .5, yy * W * 1.5); g.lineTo(L * .36, yy * W + 2); g.fill(); } }
+  if (kind === 'stego') { g.fillStyle = '#c0392b'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * L * .09 - 4 * s, 0); g.lineTo(k * L * .09, -W * .1); g.lineTo(k * L * .09 + 4 * s, 0); g.lineTo(k * L * .09, W * .1); g.fill(); } }
+  if (kind === 'raptor') { g.fillStyle = shade(color, -35); for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(-L * .1 + k * L * .07, (k % 2 ? 1 : -1) * W * .1, 2 * s, 0, 7); g.fill(); } }
+  g.fillStyle = '#111'; for (const yy of [-1, 1]) { g.beginPath(); g.arc(kind === 'bronto' ? L * .58 : L * .36, yy * (kind === 'bronto' ? 2 : W * .1), 1.4 * s, 0, 7); g.fill(); }
+}
+function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
+  const c = v.cat, t = performance.now() / 1000, run = Math.min(1, Math.abs(v.speed) / 25), col = v.paint || (ERA_COLORS[era] || {})[c] || v.color;
+  if (c === 'boat' || c === 'horse') return false;
+  if (era === 'e1880') {
+    const L = v.L, W = v.W, coat = ['#6d4c2f', '#3b2616', '#8a6a4a'][(v.kind.length) % 3];
+    if (c === 'atv' && !/utv/.test(v.kind)) { drawHorse(g, 0, 0, 0, t, run, coat, false); return true; }
+    const rows = c === 'semi' ? 2 : v.kind === 'tractor4wd' ? 3 : 1, cartL = c === 'combine' ? L * .7 : L * .45;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, cartL, W - 2);
+    g.fillStyle = '#2b2b2b'; for (const yy of [-W / 2, W / 2 - 4]) for (const xx of [-L / 2 + 2, -L / 2 + cartL - 9]) g.fillRect(xx, yy, 8, 4);
+    g.fillStyle = c === 'combine' ? '#8a5a2b' : '#9a6a3e'; g.fillRect(-L / 2, -W / 2 + 3, cartL, W - 6); g.strokeStyle = '#5a3a1e'; g.lineWidth = 2; g.strokeRect(-L / 2, -W / 2 + 3, cartL, W - 6);
+    g.strokeStyle = 'rgba(70,45,20,.6)'; g.lineWidth = 1; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(-L / 2 + k * cartL / 4, -W / 2 + 4); g.lineTo(-L / 2 + k * cartL / 4, W / 2 - 4); g.stroke(); }
+    if (c === 'combine') { g.fillStyle = '#333'; g.beginPath(); g.arc(-L / 2 + cartL * .3, 0, 5, 0, 7); g.fill(); if (Math.random() < .15) emit(v.x - Math.cos(v.angle) * L * .25, v.y - Math.sin(v.angle) * L * .25, 'rgba(90,90,90,.7)', 1, 8, 1.6, 12, 4, -20); }
+    g.fillStyle = '#d63031'; g.beginPath(); g.arc(-L / 2 + cartL - 6, 0, 4, 0, 7); g.fill(); g.fillStyle = '#7b5230'; g.beginPath(); g.arc(-L / 2 + cartL - 6, 0, 5.5, 0, 7); g.fill(); g.fillStyle = '#9a6a3e'; g.beginPath(); g.arc(-L / 2 + cartL - 6, 0, 3, 0, 7); g.fill();
+    g.save(); g.scale(.55, .55); const x0 = (-L / 2 + cartL + 22) / .55;
+    for (let r = 0; r < rows; r++) for (const yy of (c === 'combine' && r === 0 ? [-12, 12] : [-12, 12])) drawHorse(g, x0 + r * 52, yy, 0, t + r * .3 + yy * .01, run, coat, true);
+    g.restore(); return true;
+  }
+  if (era === 'dino') {
+    const kind = c === 'tractor' ? 'trike' : c === 'combine' ? 'stego' : c === 'semi' ? 'bronto' : 'raptor';
+    if (c === 'combine' || c === 'semi') { g.fillStyle = '#8a6a44'; g.fillRect(-v.L / 2, -v.W / 2 + 4, v.L * .35, v.W - 8); }
+    g.save(); if (c === 'combine' || c === 'semi') g.translate(v.L * .12, 0); drawDino(g, c === 'combine' || c === 'semi' ? v.L * .8 : v.L * 1.05, v.W * 1.05, col, kind, t, run); g.restore();
+    if (v === driving) { g.fillStyle = '#d63031'; g.beginPath(); g.arc(-2, 0, 4, 0, 7); g.fill(); g.fillStyle = '#e3c16f'; g.beginPath(); g.arc(-2, 0, 3, 0, 7); g.fill(); }
+    return true;
+  }
+  if (era === 'e2080') {
+    const p = .6 + Math.sin(t * 5) * .2; g.fillStyle = `rgba(0,240,255,${.22 * p})`; g.beginPath(); g.ellipse(0, 0, v.L * .62, v.W * .7, 0, 0, 7); g.fill();
+    g.save(); g.translate(0, -2); BODY[c](g, Object.assign({}, v, { color: col })); g.restore();
+    g.fillStyle = `rgba(0,230,255,${p})`; g.fillRect(-v.L / 2 + 2, -v.W / 2 - 1, v.L - 4, 2); g.fillRect(-v.L / 2 + 2, v.W / 2 - 1, v.L - 4, 2);
+    return true;
+  }
+  if (era === 'e1950') { BODY[c](g, Object.assign({}, v, { color: col })); return true; }
+  return false;
+}
+function eraDrawCar(g, c) {   // town traffic changes with the times
+  if (era === 'e1880') { g.save(); g.translate(c.x, c.y); g.rotate(c.draw); g.fillStyle = '#3b2a1a'; g.fillRect(-c.L / 2, -c.W / 2 + 2, c.L * .5, c.W - 4); g.fillStyle = '#222'; g.fillRect(-c.L / 2 + 1, -c.W / 2, 6, 3); g.fillRect(-c.L / 2 + 1, c.W / 2 - 3, 6, 3); g.scale(.45, .45); drawHorse(g, (c.L * .25) / .45 + 10, 0, 0, performance.now() / 1000, .6, '#5a3c22', true); g.restore(); return true; }
+  if (era === 'dino') { g.save(); g.translate(c.x, c.y); g.rotate(c.draw); drawDino(g, c.L, c.W, c.color || '#7aa55a', 'raptor', performance.now() / 1000, .7); g.restore(); return true; }
+  if (era === 'e2080') { g.fillStyle = 'rgba(0,240,255,.25)'; g.beginPath(); g.ellipse(c.x, c.y, c.L * .6, c.L * .45, 0, 0, 7); g.fill(); }
+  return false;
+}
+// ---- era critters: dinosaurs wander, drones buzz, chickens peck ----
+let critters = [];
+function eraCritters(dt) {
+  if (era === 'today' || era === 'e1950') { critters.length = 0; return; }
+  const want = era === 'dino' ? 7 : era === 'e2080' ? 5 : 4;
+  critters = critters.filter(k => Math.hypot(k.x - player.x, k.y - player.y) < 1100);
+  while (critters.length < want) { const a = Math.random() * 7, r = 500 + Math.random() * 400, x = player.x + Math.cos(a) * r, y = player.y + Math.sin(a) * r; if (solidAt(x, y)) break;
+    critters.push({ x, y, a: Math.random() * 7, s: era === 'dino' ? .7 + Math.random() * 1.4 : 1, kind: era === 'dino' ? pickOne(['trike', 'bronto', 'stego', 'raptor', 'trike']) : era === 'e2080' ? 'drone' : 'chicken', col: pickOne(['#7aa55a', '#a67c52', '#6f9a8b', '#c98d3e', '#8fbf5a']), t: Math.random() * 9, wait: 0 }); }
+  for (const k of critters) {
+    k.t += dt; if (k.wait > 0) { k.wait -= dt; continue; }
+    const sp = k.kind === 'drone' ? 70 : k.kind === 'chicken' ? 18 : k.kind === 'raptor' ? 45 : 14;
+    if (Math.random() < dt * .3) k.a += (Math.random() - .5) * 2; if (Math.random() < dt * .1 && k.kind !== 'drone') k.wait = 1 + Math.random() * 3;
+    const nx = k.x + Math.cos(k.a) * sp * dt, ny = k.y + Math.sin(k.a) * sp * dt;
+    if (k.kind !== 'drone' && solidAt(nx, ny)) k.a += Math.PI * .7; else { k.x = nx; k.y = ny; }
+    if (k.kind === 'bronto' && Math.random() < dt * .02 && Math.hypot(k.x - player.x, k.y - player.y) < 300) toast('🦕 RRRAWR! (a friendly brontosaurus says hi)', 'roar');
+  }
+}
+function drawCritters(g) {
+  for (const k of critters) { g.save(); g.translate(k.x, k.y);
+    if (k.kind === 'drone') { const h = 14 + Math.sin(k.t * 3) * 3; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(0, h, 9, 4, 0, 0, 7); g.fill(); g.rotate(k.a); g.strokeStyle = '#ccd6e0'; g.lineWidth = 2; g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, 7); g.moveTo(-7, 7); g.lineTo(7, -7); g.stroke(); g.fillStyle = 'rgba(0,230,255,.9)'; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill(); g.fillStyle = 'rgba(220,240,255,.5)'; for (const [x, y] of [[-7, -7], [7, 7], [-7, 7], [7, -7]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }
+    else if (k.kind === 'chicken') { g.rotate(k.a); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 5, 4, 0, 0, 7); g.fill(); g.beginPath(); g.arc(5, 0, 2.6, 0, 7); g.fill(); g.fillStyle = '#e74c3c'; g.fillRect(5, -1, 2, 2); g.fillStyle = '#f39c12'; g.fillRect(7, -.5, 2, 1.5); }
+    else { g.rotate(k.a); const L = (k.kind === 'bronto' ? 90 : k.kind === 'raptor' ? 34 : 60) * k.s; drawDino(g, L, L * .5, k.col, k.kind, k.t, k.wait > 0 ? 0 : .5); }
+    g.restore(); }
 }
 
 // ---------- main loop ----------
