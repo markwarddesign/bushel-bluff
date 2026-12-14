@@ -151,6 +151,15 @@
   .pz-t .pz-e { font-size: 28px; line-height: 1; } .pz-t kbd { position: absolute; top: 5px; right: 6px; font-size: 10px; opacity: .65; padding: 1px 5px; }
   .pz-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); } .pz-foot button { flex: 1; min-width: 120px; }
   .mback { flex: none; margin-right: 10px; padding: 7px 12px; font-size: 14px; font-weight: 700; border-radius: 999px; background: rgba(255,255,255,.08); color: #f4ecd0; border: 1px solid rgba(232,212,138,.45); box-shadow: none; } .mb > .mback { margin-bottom: 10px; }
+  .card.phcard { background: transparent; border: 0; box-shadow: none; width: auto; max-width: 380px; } .card.phcard .mb { padding: 0; overflow: visible; }
+  .ph { margin: 0 auto; max-width: 340px; border-radius: 34px; padding: 12px 14px 10px; background: linear-gradient(160deg, #1d3557, #0f1b2d); border: 3px solid #0a0f18; box-shadow: inset 0 0 0 2px rgba(255,255,255,.08); }
+  .ph-fut { background: linear-gradient(160deg, rgba(20,40,70,.95), rgba(40,10,70,.95)); border-color: #36e2ff; box-shadow: 0 0 24px rgba(54,226,255,.45), inset 0 0 18px rgba(54,226,255,.2); }
+  .ph-bar { display: flex; justify-content: space-between; font-size: 12px; color: #e8f0ff; padding: 0 8px 8px; } .ph-title { text-align: center; font-weight: 800; color: #fff; margin-bottom: 10px; }
+  .ph-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+  .ph-app { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; box-shadow: none; padding: 0; color: #fff; font-size: 11px; font-weight: 600; }
+  .ph-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; box-shadow: 0 3px 8px rgba(0,0,0,.35); transition: transform .12s; } .ph-app:hover .ph-ic { transform: scale(1.08); }
+  .ph-fut .ph-ic { background: rgba(54,226,255,.12) !important; border: 1px solid rgba(54,226,255,.6); box-shadow: 0 0 10px rgba(54,226,255,.35); border-radius: 50%; }
+  .ph-home { width: 110px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.6); margin: 14px auto 2px; cursor: pointer; }
   .pz-note { margin: 10px 0 0; font-size: 12px; }
   @media (max-width: 560px) { .pz-body { grid-template-columns: 1fr; } .pz-grid, .pz-body .pz-sec:nth-child(4) .pz-grid { grid-template-columns: repeat(3, 1fr); } .pz-play { width: 100%; } .pz-t { min-height: 70px; font-size: 12px; } }
   .pk .pk-e { font-size: 24px; } .pk kbd { margin-left: auto; opacity: .7; font-size: 11px; }
@@ -1383,6 +1392,8 @@ const VEH_DEFS = {
   drone:     { name: 'Spray Drone', cat: 'air', fly: true, hover: true, L: 26, W: 26, wb: 14, road: 45, acc: 110, spray: 3, color: '#e9edf2', armor: .6, repair: 12, price: 18000, desc: 'Fly it over fences and buildings. Press F over your field to spray fertilizer.' },
   duster:    { name: 'Crop Duster', cat: 'air', fly: true, L: 56, W: 72, wb: 30, road: 160, acc: 70, spray: 6, color: '#f1c40f', armor: 1, repair: 40, price: 75000, desc: 'A spray plane. Speed up to take off, press F over your fields to spray, slow down to land.' },
   pickup:    { name: 'Work Truck',     cat: 'car', L: 46, W: 22, wb: 29, road: 110, acc: 85, hitch: true, tow: 'light', seats: 3, color: '#e9ecef', armor: 1.3, repair: 20, price: 38000, desc: 'A pickup with a bed for tools and feed. Tows a boat trailer.' },
+  pickupHD:  { name: 'Dually Truck',   cat: 'car', L: 54, W: 27, wb: 34, road: 105, acc: 80, hitch: true, tow: 'light', seats: 5, color: '#1d1d1d', armor: 1.6, repair: 26, price: 68000, desc: 'A crew-cab one-ton with four back tires. Big, loud and tough.' },
+  pickupMax: { name: 'Giant Farm Truck', cat: 'car', L: 64, W: 29, wb: 40, road: 95, acc: 65, hitch: true, tow: 'light', seats: 5, color: '#8b0000', armor: 2, repair: 34, price: 115000, desc: 'The biggest pickup in the valley — towering wheels and a huge bed.' },
   famcar:    { name: 'Family Car',     cat: 'car', L: 38, W: 19, wb: 25, road: 115, acc: 95, seats: 5, color: '#c0392b', armor: 1, repair: 14, price: 24000, desc: 'A comfy car for the family.' },
   van:       { name: 'Family Van',     cat: 'car', L: 46, W: 22, wb: 30, road: 100, acc: 75, seats: 7, color: '#2f6fa3', armor: 1.1, repair: 18, price: 34000, desc: 'Room for the whole family and the dog.' },
   boatJon:   { name: 'Jon Boat',       cat: 'boat', water: true, L: 36, W: 15, wb: 22, road: 22, acc: 35, color: '#7d8a6a', armor: .8, repair: 8,  price: 3500, desc: 'Aluminum boat + trailer. Slow but steady.' },
@@ -1391,7 +1402,7 @@ const VEH_DEFS = {
 const SHOP_VEHICLES = ['atv', 'atvSport', 'utv', 'utvSport'];
 const SHOP_FARM = ['tractor', 'tractorBig', 'tractor4wd', 'combine', 'combineBig', 'combineMega'];
 const SHOP_BOATS = ['boatJon', 'boatBass'];
-const SHOP_FAMILY = ['pickup', 'famcar', 'van'];
+const SHOP_FAMILY = ['pickup', 'pickupHD', 'pickupMax', 'famcar', 'van'];
 const shopAir = () => ({ today: ['drone', 'duster'], e1950: ['duster'], e2080: ['drone'] })[era] || [];   // no airplanes before 1903!
 const TRUCK_ITEMS = ['semi', 'semiHeavy'];
 
@@ -1415,6 +1426,8 @@ const IMPL_DEFS = {
 const MACHINES = {
   today: {
     pickup: ['Ford F-150', 'The Ford F-Series has been the best-selling pickup truck in America for over 40 years. Farmers use pickups to haul tools, feed and fencing — and to tow the boat to the lake!'],
+    pickupHD: ['Ram 3500 Dually', 'A heavy-duty one-ton pickup with “dually” back wheels — two tires on each side — so it can pull huge trailers. A favourite of farmers and ranchers.'],
+    pickupMax: ['Ford F-650 Super Duty', 'Not really a pickup — a medium-duty truck! It is as big as a delivery truck, with wheels taller than a kid. Some farmers use them to haul big trailers and equipment.'],
     famcar: ['Subaru Outback', 'A tough station wagon with all-wheel drive, popular with families who live down long gravel roads.'],
     van: ['Honda Odyssey', 'A minivan with sliding doors and room for 7 or 8 people. Minivans became the classic family car in the 1980s and 90s.'],
     tractor: ['John Deere 6R 145', 'A mid-size John Deere tractor with about 145 horsepower. Like most modern tractors it can steer itself with GPS while the farmer watches the screens in the cab. John Deere tractors have been green and yellow for about 100 years.'],
@@ -1449,6 +1462,8 @@ const MACHINES = {
   },
   e1950: {
     pickup: ['Ford F-1 Pickup', 'Ford\'s first F-Series truck came out in 1948. Rounded fenders and a wooden bed floor — a farm favourite.'],
+    pickupHD: ['Chevrolet 3800 One-Ton', 'Chevy\'s biggest pickup of the early 1950s, part of the "Advance Design" trucks. Farmers used them for heavy loads of feed and grain.'],
+    pickupMax: ['International L-160 Farm Truck', 'A big International Harvester truck from 1950–52 with a wooden stake bed for hauling grain, hay and livestock to town.'],
     famcar: ['Chevrolet Bel Air', 'A two-tone 1950s family car with lots of shiny chrome. The Bel Air first came out in 1950.'],
     van: ['Volkswagen Microbus', 'The VW Type 2 "bus" started in 1950. Its engine is in the back, and the whole family fits inside.'],
     duster: ['Boeing-Stearman Model 75', 'After World War II, thousands of Stearman biplanes that had trained Army and Navy pilots were sold off cheap. Pilots turned them into crop dusters by adding a hopper for dust or spray. Two wings let them fly slow and low over the fields.'],
@@ -1482,6 +1497,8 @@ const MACHINES = {
   },
   e1880: {
     pickup: ['Farm Wagon', 'A sturdy wooden wagon pulled by two horses. Farmers used it for everything: hauling grain, hay, fence posts — and kids riding on top!'],
+    pickupHD: ['Four-Horse Freight Wagon', 'A heavy wagon with tall wheels, pulled by four horses, for hauling big loads to the railroad.'],
+    pickupMax: ['Big Hay Rack Wagon', 'An extra-long wagon with high wooden racks for stacking a mountain of hay.'],
     famcar: ['Top Buggy', 'A light one-horse buggy with a folding top. The family "car" of the 1880s — no engine needed!'],
     van: ['Surrey Carriage', 'A carriage with two rows of seats and a fringe on top, pulled by a horse. Big enough for the whole family to ride to church on Sunday.'],
     tractor: ['Percheron Team', 'Percherons are big, strong draft horses from France. They were the most popular farm horses in America in the 1880s.'],
@@ -4214,7 +4231,7 @@ addEventListener('keydown', e => {
     case 'KeyY': visiting ? toast('You can only build on your own farm!', 'bld') : openBuild(); break;
     case 'KeyN': toggleMinimap(); break;
     case 'KeyB': openJobs(); break;
-    case 'KeyP': openPlanner(); break;
+    case 'KeyP': if (PHONE_ERA()) openPhone(); else openPlanner(); break;
     case 'KeyV': openSwitcher(); break;
     case 'KeyC': callHauler(); break;
     case 'KeyX': unstick(); break;
@@ -4560,12 +4577,14 @@ function rider(g, x, y) {
 const beacon = () => `rgba(255,170,0,${Math.sin(performance.now() / 120) > 0 ? .95 : .3})`;
 const BODY = {
   car(g, v) {   // pickup, family car or van, seen from above
-    const L = v.L, W = v.W, k = v.kind, col = v.color, t2 = era === 'e1950';
-    drawShadow(g, L, W + 2); g.fillStyle = '#1b1b1b';
+    const L = v.L, W = v.W, k = /pickup/.test(v.kind) ? 'pickup' : v.kind, big = v.kind !== 'pickup' && k === 'pickup', col = v.color, t2 = era === 'e1950';
+    drawShadow(g, L + (big ? 6 : 0), W + (big ? 8 : 2)); g.fillStyle = '#1b1b1b';
+    if (big) for (const sy of [-1, 1]) { g.fillRect(-L * .3 - 6, sy * (W / 2 + 1) - 3, 12, 6); if (v.kind === 'pickupMax') g.fillRect(L * .28 - 6, sy * (W / 2 + 1) - 3, 12, 6); }   /* dually back tires / giant wheels */
     for (const xx of [-L * .3, L * .28]) for (const sy of [-1, 1]) { g.save(); g.translate(xx, sy * (W / 2 - 1)); if (xx > 0) g.rotate(v.steer * .5); g.fillRect(-5, -2.5, 10, 5); g.restore(); }
     g.fillStyle = col; g.beginPath(); g.roundRect(-L / 2, -W / 2 + 1, L, W - 2, t2 ? 8 : 5); g.fill();
     if (t2 && k !== 'pickup') { g.fillStyle = '#f4efe4'; g.beginPath(); g.roundRect(-L / 2 + 2, -W / 2 + 3, L - 4, W - 6, 6); g.fill(); g.fillStyle = col; g.fillRect(-L / 2 + 2, -2, L - 4, 4); }   // 1950s two-tone
     const roof0 = k === 'pickup' ? -L * .08 : k === 'van' ? -L * .42 : -L * .22, roof1 = k === 'pickup' ? L * .2 : k === 'van' ? L * .3 : L * .18;
+    if (big) { g.fillStyle = '#d9d9d9'; g.fillRect(L / 2 - 2, -W / 2 + 2, 3, W - 4); g.fillStyle = '#ffd34d'; for (const yy of [-W * .2, 0, W * .2]) g.fillRect(roof0 + 4, yy - 1, 3, 2); }   /* chrome bumper + roof clearance lights */
     if (k === 'pickup') { g.fillStyle = shade(col, -40); g.fillRect(-L / 2 + 2, -W / 2 + 3, L * .4, W - 6); g.strokeStyle = shade(col, -60); g.lineWidth = 1; g.strokeRect(-L / 2 + 2, -W / 2 + 3, L * .4, W - 6); }
     g.fillStyle = '#9ec9e8'; g.beginPath(); g.roundRect(roof0 - 3, -W / 2 + 3, roof1 - roof0 + 7, W - 6, 4); g.fill();   // glass
     g.fillStyle = shade(col, 18); g.beginPath(); g.roundRect(roof0, -W / 2 + 4, roof1 - roof0, W - 8, 4); g.fill();   // roof
@@ -6160,6 +6179,45 @@ function landSpot(wx, wy) {   // nearest tile you can stand on
   return null;
 }
 let stuckT = 0, stuckTold = false; const stuckP = {};
+// ---------- 📱 Your phone (today) / holo-phone (2084) ----------
+const PHONE_ERA = () => era === 'today' || era === 'e2080';
+function phoneHelp() {   // roadside help: unstick, or a mobile mechanic for the nearest broken machine
+  if (driving && stuckT > 2) { unstick(); return; }
+  const me = driving || player, mine = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+  if (!mine.length) { if (driving) { unstick(); return; } toast(`📞 "${era === 'e2080' ? 'Help-bot here! ' : ''}Everything looks fine on our end — call back if you get stuck!"`, 'phone'); return; }
+  const v = mine[0], c = Math.round(repairCost(v) * 1.3 / 10) * 10;
+  openModal(`<h1>🆘 ${era === 'e2080' ? 'Repair drone' : 'Mobile mechanic'}</h1><p>${v.wrecked ? 'Your ' + v.name + ' is wrecked.' : `Your ${v.name} is ${Math.round(v.damage)}% damaged.`} ${era === 'e2080' ? 'A repair drone can fly out and fix it right where it is' : 'A mechanic can drive out and fix it right where it is'} for <b>${fmt(c)}</b> (a little more than the shop).</p>
+    <div class="row-btns"><button data-act="fix" ${money < c ? 'disabled' : ''}>Fix it — ${fmt(c)}</button><button class="sec" data-act="phone">Back</button></div>`, {
+    fix: () => { if (money < c) return; money -= c; v.damage = 0; if (v.wrecked) { v.wrecked = false; v.flip = 0; } emit(v.x, v.y, '#ffe27a', 16, 20, .6, 80, 2); toast(`🔧 ${era === 'e2080' ? 'The repair drone' : 'The mechanic'} fixed your ${v.name}!`, 'phone', 'good'); sticker('phonehelp'); saveGame(); closeModal(); },
+    phone: openPhone, close: closeModal });
+}
+function openPhone() {
+  if (!PHONE_ERA()) return openPlanner();
+  const fut = era === 'e2080', h = (gameTime % 1440) / 60, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  const app = (act, e, t, c) => `<button class="ph-app" data-act="${act}"><span class="ph-ic" style="background:${c}">${e}</span><span>${t}</span></button>`;
+  const home = () => { const [x, y] = HPH(7, 25.6); player.x = x; player.y = y; camX = x; camY = y; };
+  openModal(`<div class="ph ${fut ? 'ph-fut' : ''}"><div class="ph-bar"><b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b><span>${fut ? '◉ 6G · ⚡ 100%' : '▂▄▆ · 🔋 87%'}</span></div>
+    <div class="ph-title">${fut ? '🔮 Holo-phone' : '📱 My phone'}</div>
+    <div class="ph-grid">
+      ${app('help', '🆘', 'Get help', '#e74c3c')}${app('haul', '🚚', 'Grain truck', '#e67e22')}${app('order', '🛒', 'Order parts', '#27ae60')}${app('ride', fut ? '🚖' : '🚕', fut ? 'Robo-taxi' : 'Ride home', '#f1c40f')}
+      ${app('plan', '📋', 'Planner', '#2f78c4')}${app('jobs', '💼', 'Jobs', '#8e44ad')}${app('map', '🗺️', 'Maps', '#16a085')}${app('cam', '📷', 'Camera', '#34495e')}
+      ${app('food', fut ? '🛸' : '🍕', fut ? 'Drone snack' : 'Pizza', '#d35400')}${app('text', '💬', 'Messages', '#2ecc71')}${app('prices', '📈', 'Prices', '#2c3e50')}${app('trip', '🚐', 'Family trip', '#c0392b')}
+    </div><div class="ph-home" data-act="close"></div></div>`, {
+    close: closeModal,
+    help: phoneHelp,
+    haul: () => { closeModal(); if (driving && driving.cat === 'combine') callHauler(); else toast('🚚 The grain truck comes to your combine — call it while you are harvesting.', 'phone'); },
+    order: () => openShop('office'),
+    ride: () => { if (driving) return toast(`You're driving the ${driving.name} — get out first, then call a ride.`, 'phone'); if (money < 40) return toast('A ride home costs $40', 'phone', 'bad'); money -= 40; closeModal(); home(); toast(fut ? '🚖 The robo-taxi zips you home ($40)' : '🚕 A ride drops you off at home ($40)', 'phone', 'good'); },
+    plan: () => { closeModal(); openPlanner(); },
+    jobs: () => { closeModal(); openJobs(); },
+    map: () => { closeModal(); bigMap = true; },
+    cam: () => takePhoto(),
+    food: () => { if (money < 25) return toast('Snacks cost $25', 'phone', 'bad'); money -= 25; closeModal(); toast(fut ? '🛸 A delivery drone drops off a warm snack box! ($25)' : '🍕 Pizza delivered! Everybody gets a slice. ($25)', 'phone', 'good'); sticker('pizza'); },
+    text: () => toast(`💬 ${fam.spouse ? firstName(fam.spouse) : 'Grandma'}: "${pickOne(fam.spouse ? ['Supper at six! ❤️', 'Can you grab milk on the way home?', 'The kids say hi! 👋', 'Proud of you, farmer!'] : ['Eat your veggies! 🥕', 'Call me sometime, sweetie ❤️', 'Your crops look lovely this year!', 'Don\'t work too hard!'])}"`, 'phone'),
+    prices: () => toast(`📈 ${CROPS.map((c, i) => `${c.name} ${fmt(prices[i])}${prices[i] >= prevPrices[i] ? '▲' : '▼'}`).join(' · ')} per 1000 L`, 'phone'),
+    trip: () => openTrips(),
+  }, { cls: 'phcard' });
+}
 function unstick() {
   stuckT = 0;
   if (driving) {
@@ -6599,7 +6657,7 @@ function openPause(idle) {
   openModal(`<div class="pz-head"><div><h1>⏸ Paused</h1><div class="pz-stat"><span>${SEASONS[season].e} ${SEASONS[season].name}</span><span>📅 Day ${today() + 1}</span><span>🕒 ${clockStr()}</span><span class="pz-money">💰 ${fmt(money)}</span></div></div>
       <button class="pz-play" data-act="resume">▶ Keep playing</button></div>
     ${idle === true ? '<p class="idle">😴 Nobody was playing for a while, so we paused the farm and saved. Time, helpers and wages are stopped until you come back.</p>' : idle === 'away' ? '<p class="idle">👋 Welcome back! The farm waited for you while you were away.</p>' : ''}
-    <div class="pz-body">${sec('🚜 Farm work', '#f6c445', K('M', 'Map & travel', 'map', '🗺️') + K('V', 'My vehicles', 'veh', '🚜') + K('Tab', 'Last vehicle', 'tab', '🔁') + K('B', 'My jobs', 'jobs', '📋') + K('P', 'Planner & goals', 'planner', '📱') + K('K', 'Helpers', 'helpers', '👷') + K('C', 'Grain truck', 'haul', '🚚') + (ch ? K('', 'Chores', 'chores', ch.title.split(' ')[0]) : ''))}
+    <div class="pz-body">${sec('🚜 Farm work', '#f6c445', K('M', 'Map & travel', 'map', '🗺️') + K('V', 'My vehicles', 'veh', '🚜') + K('Tab', 'Last vehicle', 'tab', '🔁') + K('B', 'My jobs', 'jobs', '📋') + (PHONE_ERA() ? K('P', 'Phone', 'phone', '📱') + K('', 'Planner & goals', 'planner', '📋') : K('P', 'Planner & goals', 'planner', '📋')) + K('K', 'Helpers', 'helpers', '👷') + K('C', 'Grain truck', 'haul', '🚚') + (ch ? K('', 'Chores', 'chores', ch.title.split(' ')[0]) : ''))}
     ${sec('🏡 Home & family', '#f08fae', K('', 'Family trip', 'trip', '🚐') + K('', 'Family album', 'album', '📖') + K('O', 'Family farms', 'ffarms', '👪') + K('Y', 'Build', 'bld', '🏗️') + K('', 'Decorate yard', 'decor', '🌷') + K('', 'Paint shop', 'paint', '🖌️'))}
     ${sec('⭐ Collect & learn', '#7fd1c7', K('G', 'Sticker book', 'stk', '⭐') + K('L', 'Collections', 'coll', '🦋') + K('', 'History Book', 'hbook', '📚') + K('', 'Time Machine', 'tm', '🕰️'))}
     ${sec('🛟 Need help?', '#9fb6ff', K('X', "I'm stuck!", 'stuck', '🆘') + K('H', 'Help & tips', 'help', '❓'))}</div>
@@ -6623,6 +6681,7 @@ function openPause(idle) {
     hbook: () => openHistBook(openPause),
     album: sub(() => openAlbum()),
     trip: sub(() => openTrips()),
+    phone: sub(() => { closeModal(); openPhone(); }),
     stuck: () => { closeModal(); unstick(); },
     stk: () => openStickers(openPause),
     coll: sub(() => openCollections()),
@@ -6639,6 +6698,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 41, items: [
+    ['📱', 'Your phone', 'Today and in 2084, tap 📱 (or press P) to use your phone: call for help when a machine breaks, order parts, get a ride home, order pizza, text the family and more. In 2084 it\'s a glowing holo-phone!'],
+    ['🛻', 'BIG trucks', "Gus's now sells a Ram 3500 dually and a giant Ford F-650 — farmers like them big!"],
+  ] },
   { v: 40, items: [
     ['🚗', 'A real car dealership', "Gus's in town is now Gus's Cars & Trucks: family cars, vans, work trucks, ATVs, side-by-sides and semis. (In the 1880s it's the livery stable, with horses and carriages.) Valley Farm Equipment sells tractors, combines and tools."],
   ] },
@@ -7275,6 +7338,8 @@ const STICKERS = [
   ['drive_boat', '🚤', 'Captain', 'Drive a boat on the lake'],
   ['drive_horse', '🐎', 'Giddy-up!', 'Ride your horse'],
   ['boing', '🧸', 'Boing!', 'Bump into something in Kid mode'],
+  ['phonehelp', '📞', 'Help is on the way', 'Call for help on your phone'],
+  ['pizza', '🍕', 'Special delivery', 'Order a snack on your phone'],
   ['trip', '🚐', 'Road trip', 'Take the family on a trip'],
   ['bigtrip', '👨‍👩‍👧‍👦', 'Whole gang', 'Drive 5 or more people on one trip'],
   ['rc', '🚜', 'Sandbox driver', 'Drive the RC tractor in the backyard sandbox'],
@@ -9321,7 +9386,7 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
 // what you ride ON (a horse, a dinosaur) vs. what you get IN — the words follow the era
 const rideOn = v => v.cat === 'horse' || (era === 'e1880' && (v.cat === 'atv' && !/utv/.test(v.kind))) || era === 'dino';
 function getInWords(v) {
-  const e = v.cat === 'horse' || (era === 'e1880' && v.cat === 'atv' && !/utv/.test(v.kind)) ? '🐴' : era === 'dino' ? '🦕' : era === 'e1880' ? (v.cat === 'combine' ? '⚙️' : '🐎') : v.cat === 'boat' ? '🚤' : v.cat === 'air' ? (v.def.hover ? '🛸' : '✈️') : v.cat === 'atv' || v.cat === 'utv' ? (era === 'e1950' ? '🛻' : '🏍️') : v.cat === 'semi' ? '🚚' : v.cat === 'car' ? (v.kind === 'pickup' ? '🛻' : v.kind === 'van' ? '🚐' : '🚗') : '🚜';
+  const e = v.cat === 'horse' || (era === 'e1880' && v.cat === 'atv' && !/utv/.test(v.kind)) ? '🐴' : era === 'dino' ? '🦕' : era === 'e1880' ? (v.cat === 'combine' ? '⚙️' : '🐎') : v.cat === 'boat' ? '🚤' : v.cat === 'air' ? (v.def.hover ? '🛸' : '✈️') : v.cat === 'atv' || v.cat === 'utv' ? (era === 'e1950' ? '🛻' : '🏍️') : v.cat === 'semi' ? '🚚' : v.cat === 'car' ? (/pickup/.test(v.kind) ? '🛻' : v.kind === 'van' ? '🚐' : '🚗') : '🚜';
   return rideOn(v) ? `${e} Get on the ${v.name}` : era === 'e1880' && v.cat !== 'combine' ? `${e} Drive the ${v.name}` : `${e} Get in the ${v.name}`;
 }
 function vehModel3D(v, k, M) {
@@ -9363,12 +9428,13 @@ function vehModel3D(v, k, M) {
     const ex = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 8), M('#444')); ex.position.set(L * .3, 1.55, W * .12); g.add(ex);
     const rr = v.def.L > 50 ? .78 : .62; wheel(rr, .42, -L * .22, W * .5); wheel(rr, .42, -L * .22, -W * .5); wheel(rr * .58, .28, L * .32, W * .42); wheel(rr * .58, .28, L * .32, -W * .42);
   } else if (cat === 'car') {   // pickup / car / van
-    const k2 = v.kind, H0 = k2 === 'van' ? 1.25 : 1; bx(L * .96, .55 * H0, W * .9, col, 0, .75, 0);
+    const k2 = /pickup/.test(v.kind) ? 'pickup' : v.kind, lift = v.kind === 'pickupMax' ? .45 : v.kind === 'pickupHD' ? .15 : 0, H0 = k2 === 'van' ? 1.25 : 1, n0 = g.children.length; bx(L * .96, .55 * H0, W * .9, col, 0, .75, 0);
     const c0 = k2 === 'pickup' ? -L * .08 : k2 === 'van' ? -L * .44 : -L * .24, c1 = k2 === 'pickup' ? L * .2 : k2 === 'van' ? L * .3 : L * .18, ch = k2 === 'van' ? .85 : .6;
     const cab = bx(c1 - c0, ch, W * .82, '#333', (c0 + c1) / 2, 1.05 + ch / 2 + (k2 === 'van' ? .1 : 0), 0); cab.material = glass; bx(c1 - c0 + .05, .06, W * .86, col, (c0 + c1) / 2, 1.1 + ch + (k2 === 'van' ? .1 : 0), 0);
     if (k2 === 'pickup') { for (const sz of [-1, 1]) bx(L * .4, .35, .06, col, -L * .28, 1.2, sz * W * .43); bx(.06, .35, W * .86, col, -L * .48, 1.2, 0); }
     for (const sz of [-1, 1]) { bx(.05, .12, .22, '#fff6c0', L * .48, .85, sz * W * .3); bx(.05, .1, .2, '#c0392b', -L * .48, .85, sz * W * .3); }
-    for (const xx of [L * .3, -L * .3]) { wheel(.38, .26, xx, W * .45); wheel(.38, .26, xx, -W * .45); }
+    for (const m of g.children.slice(n0)) m.position.y += lift * 1.4;   /* lifted body on big wheels */
+    const wr = .38 + lift * .9; for (const xx of [L * .3, -L * .3]) { wheel(wr, .26, xx, W * .45); wheel(wr, .26, xx, -W * .45); if (lift && xx < 0) { wheel(wr, .26, xx, W * .62); wheel(wr, .26, xx, -W * .62); } }
   } else if (cat === 'atv' || cat === 'utv') {
     bx(L * .8, .35, W * .7, col, 0, .55, 0); bx(L * .3, .2, W * .4, '#222', -L * .05, .8, 0); bx(.08, .35, W * .5, '#444', L * .3, .95, 0);
     wheel(.28, .22, L * .32, W * .45); wheel(.28, .22, L * .32, -W * .45); wheel(.28, .22, -L * .32, W * .45); wheel(.28, .22, -L * .32, -W * .45);
@@ -9661,7 +9727,7 @@ function openBlindDate() {
 const ERA_NAMES = {
   e1950: { tractor: 'Little Red Tractor', tractorBig: 'Big Red Tractor', tractor4wd: 'Twin-Engine Giant', combine: 'Pull-Type Combine', combineBig: 'Self-Propelled Combine', combineMega: 'Super Combine', atv: 'Farm Pickup', atvSport: 'Hot Rod Pickup', utv: 'Farm Jeep', utvSport: 'Army Surplus Jeep', semi: 'Grain Truck', semiHeavy: 'Big Rig' },
   e1880: { tractor: 'Horse Team', tractorBig: 'Big Horse Team', tractor4wd: 'Six-Horse Hitch', combine: 'Steam Thresher', combineBig: 'Big Steam Thresher', combineMega: 'Giant Steam Thresher', atv: 'Riding Horse', atvSport: 'Racing Horse', utv: 'Pony Cart', utvSport: 'Fancy Buggy', semi: 'Freight Wagon', semiHeavy: 'Big Freight Wagon' },
-  e2080: { pickup: 'Hover Pickup', famcar: 'Bubble Car', van: 'Sky Van', drone: 'Swarm Sprayer Drone', tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
+  e2080: { pickupHD: 'Titan Hover Truck', pickupMax: 'Mega Hover Hauler', pickup: 'Hover Pickup', famcar: 'Bubble Car', van: 'Sky Van', drone: 'Swarm Sprayer Drone', tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
   dino: { tractor: 'Triceratops', tractorBig: 'Big Triceratops', tractor4wd: 'Ankylosaurus', combine: 'Stegosaurus Harvester', combineBig: 'Big Stego Harvester', combineMega: 'Mega Stego Harvester', atv: 'Raptor', atvSport: 'Speedy Raptor', utv: 'Baby Trike', utvSport: 'Zippy Raptor', semi: 'Brontosaurus', semiHeavy: 'Mega Brontosaurus' },
 };
 const eraName = kind => { const m = machineInfo(kind); return m ? m[0] : (ERA_NAMES[era] || {})[kind] || null; };
