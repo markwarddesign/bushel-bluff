@@ -6735,6 +6735,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 47, items: [
+    ['💥', 'Demolish in Build mode', 'The Remove tool is now 💥 Demolish: knock down anything you built (you get your money back), or clear trees, rocks and fences on your land for $20 each. Build mode also works in your house yard now, and the item buttons respond again.'],
+  ] },
   { v: 46, items: [
     ['🏗️', 'Build mode fits your era', 'Each era now builds things from its own time: a blacksmith shop, corn cribs and a steam carousel in the 1880s; a dairy bar, diner and blue Harvestore silos in the 1950s; a vertical farm, drone café and sky wheel in 2084; and cave homes, a fern garden and a dino vet hut in Dinosaur Times. Anything you already built stays put.'],
   ] },
@@ -8238,11 +8241,11 @@ function closeBuild() {
 function buildBar() {
   let b = document.getElementById('decorbar'); if (!b) { b = document.createElement('div'); b.id = 'decorbar'; b.className = 'panel'; document.body.appendChild(b); }
   const L = farmLevel(), next = FARM_LEVELS[L], inc = buildIncome();
-  b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm">🧹 Remove</button><button class="dbtn done" data-d="done">✅ Done</button></div>
+  b.innerHTML = `<div class="dtop"><b>🏗️ Build your farm</b><span>⭐ Level ${L} · ${LEVEL_NAMES[L - 1]}${next !== undefined ? ` <span class="muted">(next at ${fmt(next)} earned)</span>` : ''}</span><span>🏘️ ${fmt(inc)}/day</span><span class="muted">${isTouch ? 'Drag to move · tap to build' : 'WASD / drag to move · click to build'} · ${fmt(money)}</span><button class="dbtn ${bmode.rm ? 'on' : ''}" data-d="rm" title="Knock down things you built, or clear trees, rocks and fences on your land">💥 Demolish</button><button class="dbtn done" data-d="done">✅ Done</button></div>
     <div class="ditems">${Object.entries(BITEMS).filter(([id]) => !BHIDE.has(id)).map(([id, I]) => { const lock = I[5] > L; return `<button class="dbtn ${!bmode.rm && bmode.sel === id ? 'on' : ''} ${lock ? 'lock' : ''}" data-d="${id}" title="${I[1]}${I[9] ? ' — ' + I[9] : ''}"><span>${lock ? '🔒' : I[0]}</span><small>${I[1]}<br>${lock ? 'Level ' + I[5] : fmt(I[2])}</small></button>`; }).join('')}</div>`;
   b.onclick = e => { const t = e.target.closest('[data-d]'); if (!t) return; const d = t.dataset.d; audio();
     if (d === 'done') { closeBuild(); return; }
-    if (d === 'rm') bmode.rm = !bmode.rm;
+    if (d === 'rm') { bmode.rm = !bmode.rm; if (bmode.rm) toast('💥 Demolish — click something you built to knock it down (you get your money back), or clear a tree, rock or fence on your land for $' + DEMO_COST, 'bld'); }
     else { const I = BITEMS[d]; if (I[5] > farmLevel()) { toast(`🔒 The ${I[1].toLowerCase()} unlocks at farm level ${I[5]} — earn ${fmt(FARM_LEVELS[I[5] - 1])} in total`, 'bld', 'bad'); return; } bmode.sel = d; bmode.rm = false; if (I[9]) toast(`${I[0]} ${I[1]} — ${I[9]}`, 'bld'); }
     buildBar(); };
 }
@@ -8253,12 +8256,17 @@ function buildFits(x, y, k) { const I = BITEMS[k]; for (let yy = y; yy < y + I[4
   if (SHED_KINDS[k]) for (let yy = y + I[4]; yy < y + I[4] + 2; yy++) for (let xx = x + 1; xx < x + I[3] - 1; xx++) if (SOLID.has(getT(xx, yy)) || objAt(xx, yy)) return false;   // keep the open front clear so you can drive in
   return true; }
 function buildClick(cx, cy) { const r = buildClick0(cx, cy); syncBuildZones(); return r; }
+const DEMO_COST = 20, DEMO_OK = new Set([T.TREE, T.ROCK, T.FENCE]);
+const canDemo = (x, y) => onMyLand(x, y) && !editAt(x, y) && !objAt(x, y) && DEMO_OK.has(getT(x, y)) && !(fieldId[idx(x, y)] >= 0) && !zoneAt((x + .5) * TS, (y + .5) * TS);
 function buildClick0(cx, cy) {
   const [x, y] = buildTile(cx, cy);
   if (bmode.rm) {
     const o = objAt(x, y);
     if (o) { const I = BITEMS[o.k]; build.o = build.o.filter(q => q !== o); let q = 0; for (let yy = o.y; yy < o.y + I[4]; yy++) for (let xx = o.x; xx < o.x + I[3]; xx++, q++) { const e = editAt(xx, yy); setT(xx, yy, e ? T[e[2]] : (o.u && o.u[q] !== undefined ? o.u[q] : T.GRASS)); invalidateTerrain(xx, yy); } if (BIN_ADD[o.k]) bins = Math.max(1, bins - BIN_ADD[o.k]); money += I[2]; toast(`Took down the ${I[1].toLowerCase()} (+${fmt(I[2])} back)`, 'bld'); buildBar(); return; }
-    const e = editAt(x, y); if (e) { build.e = build.e.filter(q => q !== e); setT(x, y, e[3]); invalidateTerrain(x, y); const I = Object.values(BITEMS).find(q => q[6] === e[2]); if (I) money += I[2]; buildBar(); }
+    if (canDemo(x, y)) { if (money < DEMO_COST) { toast(`You need ${fmt(DEMO_COST)} to clear that`, 'bld', 'bad'); return; } const t = getT(x, y); money -= DEMO_COST; build.e.push([x, y, 'GRASS', t]); setT(x, y, T.GRASS); invalidateTerrain(x, y); blip(160, .12, .08); emit((x + .5) * TS, (y + .5) * TS, t === T.TREE ? '#4a7a32' : t === T.ROCK ? '#9a9a9a' : '#8a5a3a', 14, 30, .6, 80, 3); buildBar(); return; }
+    if (!onMyLand(x, y) && DEMO_OK.has(getT(x, y))) { toast('That isn\'t your land — you can only knock things down on your own land', 'bld', 'bad'); return; }
+    const e = editAt(x, y); if (e && e[2] === 'GRASS' && DEMO_OK.has(e[3])) return;   // already cleared
+    if (e) { build.e = build.e.filter(q => q !== e); setT(x, y, e[3]); invalidateTerrain(x, y); const I = Object.values(BITEMS).find(q => q[6] === e[2]); if (I) money += I[2]; buildBar(); }
     return;
   }
   const k = bmode.sel, I = BITEMS[k];
@@ -8310,7 +8318,7 @@ function drawBuild(g, now, onScreen) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (onMyLand(x, y) && canBuildTile(x, y, false)) g.fillRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2);
   if (bmode.hover) {
     const [x, y] = bmode.hover;
-    if (bmode.rm) { const o = objAt(x, y); g.strokeStyle = '#ff6b6b'; g.lineWidth = 3; if (o) { const I = BITEMS[o.k]; g.strokeRect(o.x * TS, o.y * TS, I[3] * TS, I[4] * TS); } else if (editAt(x, y)) g.strokeRect(x * TS, y * TS, TS, TS); }
+    if (bmode.rm) { const o = objAt(x, y); g.strokeStyle = '#ff6b6b'; g.lineWidth = 3; if (o) { const I = BITEMS[o.k]; g.strokeRect(o.x * TS, o.y * TS, I[3] * TS, I[4] * TS); } else if (editAt(x, y) || canDemo(x, y)) g.strokeRect(x * TS, y * TS, TS, TS); }
     else { const k = bmode.sel, I = BITEMS[k], ok = buildFits(x, y, k) ? 'ok' : 'bad';
       if (I[6]) { g.strokeStyle = ok === 'ok' ? '#9df09d' : '#ff6b6b'; g.lineWidth = 3; g.strokeRect(x * TS + 1, y * TS + 1, TS - 2, TS - 2); g.font = '18px system-ui'; g.textAlign = 'center'; g.fillText(I[0], (x + .5) * TS, (y + .7) * TS); }
       else { g.globalAlpha = .7; drawBuildObj(g, { k, x, y }, now, ok); g.globalAlpha = 1; } }
