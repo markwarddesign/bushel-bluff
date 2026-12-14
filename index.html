@@ -40,6 +40,16 @@
   .pol { background: #fdfaf0; color: #3b2a1a; padding: 7px 7px 9px; border-radius: 3px; border: 0; transform: rotate(var(--r)); box-shadow: 0 4px 12px rgba(0,0,0,.35); cursor: pointer; text-align: center; font: inherit; }
   .pol:hover { transform: rotate(0) scale(1.04); } .pimg { aspect-ratio: 4 / 3; background: #d9ecd0; display: flex; align-items: center; justify-content: center; font-size: 46px; overflow: hidden; }
   .pimg img { width: 100%; height: 100%; object-fit: cover; } .pcap { font-size: 12px; font-weight: 600; margin-top: 6px; line-height: 1.25; } .pday { font-size: 10px; opacity: .6; }
+  .stickpop { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 98; text-align: center; background: #fffaf0; color: #3b2a1a; padding: 14px 26px 12px; border-radius: 22px; border: 4px dashed #ffb400; box-shadow: 0 10px 30px rgba(0,0,0,.45); animation: slap .45s cubic-bezier(.2,1.6,.4,1); cursor: pointer; }
+  .stickpop.out { transition: .35s; opacity: 0; transform: translateX(-50%) scale(.7); } .sp-s { font-size: 64px; line-height: 1.1; } .sp-t { font-size: 12px; font-weight: 700; color: #d38b00; letter-spacing: .05em; } .sp-n { font-size: 20px; font-weight: 800; }
+  @keyframes slap { from { transform: translateX(-50%) scale(2.2) rotate(-12deg); opacity: 0; } to { transform: translateX(-50%) scale(1) rotate(0); opacity: 1; } }
+  .sbook { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px; background: #f6efdc; padding: 12px; border-radius: 10px; margin-top: 10px; }
+  .stk { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 50%; aspect-ratio: 1; justify-content: center; background: rgba(0,0,0,.06); border: 2px dashed rgba(0,0,0,.18); color: #8a7a60; font: inherit; cursor: pointer; }
+  .stk span { font-size: 30px; filter: grayscale(1) brightness(.4) opacity(.35); } .stk small { font-size: 10px; line-height: 1.1; text-align: center; font-weight: 700; }
+  .stk.got { background: #fff; border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.25); transform: rotate(var(--r)); color: #3b2a1a; } .stk.got span { filter: none; }
+  .paintbox { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; } .paintbox canvas { border-radius: 10px; border: 2px solid rgba(255,255,255,.2); max-width: 100%; } .paintbox > div { flex: 1; min-width: 240px; } .paintbox h2 { margin: 8px 0 4px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; } .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); padding: 0; cursor: pointer; } .sw.on { border: 3px solid #ffe27a; box-shadow: 0 0 0 2px #000; }
+  .pvrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .pvrow button { padding: 6px 10px; font-size: 13px; } .pvrow button.on { background: rgba(255,226,122,.28); border-color: #ffe27a; }
   .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
@@ -234,6 +244,7 @@
     <button data-k="BracketRight" aria-label="Faster time">⏩</button>
     <button data-k="KeyV" aria-label="Switch vehicle">🚜</button>
     <button data-k="KeyP" aria-label="Planner">📱</button>
+    <button data-k="KeyG" aria-label="Sticker book">⭐</button>
     <button data-k="KeyM">Map</button>
     <button data-k="Escape" aria-label="Pause &amp; menu">⏸</button>
   </div>
@@ -1766,6 +1777,7 @@ function familyScript(n) {
 function applyOp(op, tx, ty, im, v, quiet) {
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return false;
   const i = idx(tx, ty), f = fieldId[i]; if (f < 0) return false;
+  if (v && v === driving) sticker('op_' + op);
   const F = FIELDS[f];
   let free = false, crop = im.seed;
   if (F.owner) {
@@ -1857,7 +1869,7 @@ function crash(v, kmh, other, sp) {
   if (kidMode) {   // boing! a harmless bounce
     shake = .12; shakeAmp = 3; emit(v.x + Math.cos(v.angle) * v.L / 2 * Math.sign(sp || 1), v.y + Math.sin(v.angle) * v.L / 2 * Math.sign(sp || 1), '#ffe27a', 10, 6, .5, 120, 2);
     blip(220, .12, .05); if (other && other.traffic) other.stopT = 2;
-    toast('Boing! 🧸 Kid mode — no damage', 'crash'); return;
+    toast('Boing! 🧸 Kid mode — no damage', 'crash'); sticker('boing'); return;
   }
   const sev = (kmh - 14) * 1.25 / v.def.armor;
   v.damage = Math.min(100, v.damage + sev);
@@ -2280,7 +2292,7 @@ function interact() {
   }
   const n = nearestNPC(); if (n) { talk(n); return; }
   const an = nearAnimal(); if (an) { petAnimal(an); return; }
-  if (dog && dist(dog, player) < 30) { dog.pet = 1; toast(`You pet ${fam.dog.name}. Good dog! 🐕`, 'pet', 'good'); blip(880, .05, .03); return; }
+  if (dog && dist(dog, player) < 30) { dog.pet = 1; toast(`You pet ${fam.dog.name}. Good dog! 🐕`, 'pet', 'good'); sticker('pet_dog'); blip(880, .05, .03); return; }
   const v = nearestVehicle(); if (v && !v.npc) { enterVehicle(v); return; }
   if (z && z.id !== 'ramp') { doZone(z); return; }
   if (v) { enterVehicle(v); return; }
@@ -2352,6 +2364,7 @@ function openShop() {
   const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); return row(v.name, v.wrecked ? '<span class="down">Wrecked — needs a tow</span>' : `${Math.round(v.damage)}% damaged`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : '<tr><td class="muted">Everything is running fine.</td></tr>';
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
   openModal(`<h1>Farm Shop</h1><p>Cash: <b>${fmt(money)}</b>. Purchases are delivered to the dealer lot east of the shop. Semi trucks are sold at Gus's in town.</p>
+    <div class="row-btns"><button class="sec" data-act="paint">🎨 Paint shop — colours, flames, lights &amp; names for your machines</button></div>
     <h2>Grain storage</h2><table>${row('Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the shop · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
     <h2>Tractors & combines</h2><table>${fm}</table>
     <h2>4-wheelers & side-by-sides</h2><table>${vh}</table>
@@ -2369,6 +2382,7 @@ function openShop() {
     boat: t => { const d = VEH_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); const tr = makeImpl('boatTrailer', p.x, p.y, 0); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`${d.name} on its trailer at the dealer lot`, null, 'good'); saveGame(); openShop(); },
     buy: t => { const d = IMPL_DEFS[t]; if (money < d.price) return; money -= d.price; const p = freeSpot(LOT_SPOTS); impls.push(makeImpl(t, p.x, p.y, 0)); toast(`${d.name} delivered to the dealer lot`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
+    paint: () => openPaint(),
     hire: () => { if (money < CREW_HIRE) return; money -= CREW_HIRE; crew++; toast(`Welcome aboard! ${crew} full-time crew`, null, 'good'); saveGame(); openShop(); },
     fire: () => { if (crew > 0) { crew--; for (const v of vehicles) if (v.ai && v.ai.crew && !v.ai.npc && crewBusy() > crewTotal()) v.ai.crew = false; toast('Crew member let go', null); saveGame(); openShop(); } },
     field: i => { const f = FIELDS[+i]; if (money < f.price) return; money -= f.price; f.owned = true; toast(`You bought ${f.name}!`, null, 'good'); saveGame(); openShop(); },
@@ -3700,6 +3714,7 @@ addEventListener('keydown', e => {
     case 'KeyV': openSwitcher(); break;
     case 'KeyC': callHauler(); break;
     case 'KeyX': unstick(); break;
+    case 'KeyG': openStickers(); break;
     case 'KeyK': openHelpers(); break;
     case 'Tab': e.preventDefault(); if (lastVeh && vehicles.includes(lastVeh) && lastVeh !== driving && !lastVeh.npc) switchTo(lastVeh); else openSwitcher(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
@@ -3839,7 +3854,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3863,10 +3878,10 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
-      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
+      veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined })),
       imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, att: i.attached ? own.indexOf(i.attached) : -1 })),
       drv: driving ? own.indexOf(driving) : -1, px: player.x, py: player.y,
     };
@@ -3914,7 +3929,7 @@ function loadGame() {
   const moved = d.fv !== FIELD_VER, mp = (x, y) => { if (!moved) return [x, y]; const [a, b] = RM(x / TS, y / TS); return [a * TS, b * TS]; };
   for (const o of [...d.veh, ...d.imp]) [o.x, o.y] = mp(o.x, o.y);
   [d.px, d.py] = mp(d.px, d.py);
-  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; return o; });
+  vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
     const im = makeImpl(s.type, s.x, s.y, s.a); im.folded = s.folded; im.foldT = s.folded || !im.def.fold ? 0 : 1;
     im.fill = s.fill || 0; im.crop = s.crop ?? -1; im.seed = s.seed || 0; im.hasBoat = !!s.hb; im.boatType = s.bt || null; im.boatDamage = s.bd || 0;
@@ -3931,7 +3946,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -4133,7 +4148,7 @@ const BODY = {
 };
 function drawVehicle(g, v) {
   g.save(); g.translate(v.x, v.y); g.rotate(v.angle + (v.flip > 0 ? v.flip * 9 : 0) + (v.wrecked ? .2 : 0));
-  BODY[v.cat](g, v);
+  BODY[v.cat](g, v); drawDeco(g, v);
   if (v.damage > 25 || v.wrecked) {
     g.fillStyle = `rgba(30,20,10,${v.wrecked ? .5 : v.damage / 320})`; g.fillRect(-v.L / 2 + 3, -v.W / 2 + 3, v.L - 6, v.W - 6);
     g.strokeStyle = 'rgba(20,10,0,.55)'; g.lineWidth = 1;
@@ -5504,7 +5519,7 @@ function unstick() {
   stuckT = 0;
   if (driving) {
     const v = driving, ok = parkVehicleNear(v, v.x + Math.cos(v.angle) * -10, v.y + Math.sin(v.angle) * -10);
-    if (ok) { camX = v.x; camY = v.y; emit(v.x, v.y, '#ffe27a', 14, 20, .6, 80, 2); toast(`🆘 Pulled the ${v.name} free!`, 'stuck', 'good'); }
+    if (ok) { camX = v.x; camY = v.y; emit(v.x, v.y, '#ffe27a', 14, 20, .6, 80, 2); toast(`🆘 Pulled the ${v.name} free!`, 'stuck', 'good'); sticker('unstick'); }
     else toast("Couldn't find room nearby — open the map (M) and travel somewhere", 'stuck', 'bad');
     return;
   }
@@ -5922,7 +5937,7 @@ function openPause() {
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
       ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('G', 'Sticker book', 'stk')}${K('🖌️', 'Paint shop', 'paint')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -5939,6 +5954,8 @@ function openPause() {
     help: () => { closeModal(); openHelp(false); },
     album: () => openAlbum(),
     stuck: () => { closeModal(); unstick(); },
+    stk: () => openStickers(openPause),
+    paint: () => openPaint(),
     decor: openDecor,
     out: signOutProfile,
   });
@@ -5949,6 +5966,10 @@ function openPause() {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 3, items: [
+    ['⭐', 'Sticker book', 'Lots of stickers to collect — drive every machine, pet the animals, go to parties, try every game. Press G or tap ⭐.'],
+    ['🎨', 'Paint shop', 'At the Farm Shop (or the pause menu): paint your machines any colour, add flames, stars, hearts or cow spots, flashing lights, and give them a name!'],
+  ] },
   { v: 2, items: [
     ['🐔', 'Farm animals', 'Open your house (E at the farmhouse) to build a chicken coop and a barn. Feed them, pet them (E), and sell eggs and milk. Babies are born in spring!'],
     ['🐎', 'Your own horse', 'Buy one at your house and ride it anywhere — no crashes, just "Whoa!"'],
@@ -6028,7 +6049,7 @@ function updateHerd(dt) {
 const nearAnimal = () => { let best = null, bd = 30; for (const h of herd) { const [x, y] = HL(h.x, h.y), d = Math.hypot(x - player.x, y - player.y); if (d < bd) { bd = d; best = h; } } return best; };
 const heartsOf = a => '♥'.repeat(Math.round(a.love / 2)) + '♡'.repeat(5 - Math.round(a.love / 2));
 function petAnimal(h) {
-  const a = h.a; h.pet = 1.2; h.wait = 1.5;
+  const a = h.a; h.pet = 1.2; h.wait = 1.5; sticker('pet_' + h.kind);
   blip(h.kind === 'hens' ? 1100 : 300, .08, .04);
   if (a.pet !== today()) { a.pet = today(); a.love = Math.min(10, a.love + 1); toast(`You pet ${a.n} ${ANIMAL[h.kind].e} ${heartsOf(a)}`, 'pet', 'good'); saveGame(); }
   else toast(`${a.n} ${h.kind === 'hens' ? 'clucks happily' : 'moos happily'} — you already gave ${h.kind === 'hens' ? 'her' : 'her'} a pet today`, 'pet');
@@ -6053,7 +6074,7 @@ function ranchNewDay(day) {
     for (let k = 0; k < chicks; k++) ranch.hens.push(newAnimal('hens'));
     const calf = ranch.cows.length >= 2 && ranch.cows.length < ANIMAL.cows.max && Math.random() < .7;
     if (calf) ranch.cows.push(newAnimal('cows'));
-    if (chicks || calf) { const t = [chicks ? `${chicks} chick${chicks > 1 ? 's' : ''} hatched` : '', calf ? `a calf named ${ranch.cows[ranch.cows.length - 1].n} was born` : ''].filter(Boolean).join(' and '); setTimeout(() => { toast(`🐣 Spring babies! ${cap1(t)}!`, null, 'good'); addMoment('🐣', `Spring babies — ${t}`, true); }, 2500); syncHerd(); }
+    if (chicks || calf) { const t = [chicks ? `${chicks} chick${chicks > 1 ? 's' : ''} hatched` : '', calf ? `a calf named ${ranch.cows[ranch.cows.length - 1].n} was born` : ''].filter(Boolean).join(' and '); setTimeout(() => { sticker('babies'); toast(`🐣 Spring babies! ${cap1(t)}!`, null, 'good'); addMoment('🐣', `Spring babies — ${t}`, true); }, 2500); syncHerd(); }
   }
   if (season !== 0) ranch.spring = false;
 }
@@ -6206,7 +6227,7 @@ function takePhoto() {
   closeModal();
   setTimeout(() => {
     const id = newPhotoId(); snap(id);
-    openNameModal('📸 Snap!', 'Write a caption for your photo:', `A day on ${fam.farmName}`, cap => { fam.album = fam.album || []; fam.album.push({ id, d: today(), e: '📸', t: cap }); saveGame(); openAlbum(); });
+    openNameModal('📸 Snap!', 'Write a caption for your photo:', `A day on ${fam.farmName}`, cap => { fam.album = fam.album || []; fam.album.push({ id, d: today(), e: '📸', t: cap }); saveGame(); sticker('photo'); openAlbum(); });
   }, 350);
 }
 function kidDrawing(kid) {
@@ -6279,7 +6300,7 @@ function momentsTick(dt) {
     const kid = fam.kids.find(k => k.name === fam.drawing); fam.drawing = null;
     if (kid) { const img = kidDrawing(kid);
       openModal(`<h1>🖍️ ${kid.name} drew you a picture!</h1><img src="${img}" alt="" style="width:100%;border-radius:6px;border:6px solid #fdfaf0"><p class="muted">"It's our family and the farm!"</p><div class="row-btns"><button data-act="ok">🧲 Put it on the fridge</button></div>`,
-        { ok: () => { closeModal(); addMoment('🖍️', `${kid.name}'s drawing of our family`, false, img); friend('kid' + fam.kids.indexOf(kid), 1, true); } }); }
+        { ok: () => { closeModal(); sticker('drawing'); addMoment('🖍️', `${kid.name}'s drawing of our family`, false, img); friend('kid' + fam.kids.indexOf(kid), 1, true); } }); }
   }
 }
 function celebrate(ev) {
@@ -6289,6 +6310,7 @@ function celebrate(ev) {
   for (let k = 0; k < 60; k++) emit(cx + rnd(-60, 60), cy - 20, pickOne(['#ff7a9a', '#ffd34d', '#7ad3ff', '#9df09d', '#ffffff']), 1, 40, 2.5, 80, 3, -40);
   sfxDing(); setTimeout(sfxDing, 250);
   if (fam.spouse) friend(fam.spouse, 1, true); fam.kids.forEach((k, i) => npcState['kid' + i] && friend('kid' + i, 1, true));
+  sticker(ev.kind === 'bday' ? 'party' : 'feast');
   if (ev.kind === 'bday') { toast(`🎉 Happy birthday, ${ev.who}! They loved the party.`, null, 'good'); addMoment('🎂', `${ev.who}'s birthday party`, true); }
   else { toast(`${ev.what} — everyone's together. What a night!`, null, 'good'); addMoment(ev.what.slice(0, 2), `${ev.what.slice(3)} with the family`, true); }
 }
@@ -6424,6 +6446,158 @@ function homeTick(dt) {
   if (fam && fam.jDay !== today() && season === 2 && dayOfSeason(today()) === SEASON_DAYS - 1 && started) { fam.jDay = today(); judgeYard(); }
 }
 
+// =====================================================================
+//  ⭐ Sticker book — a sticker for every little win (made for younger players)
+//  Each sticker: [id, emoji, name, hint, check?]. Ones without a check are given by sticker(id) where they happen.
+// =====================================================================
+const STICKERS = [
+  // driving
+  ['drive_tractor', '🚜', 'Tractor driver', 'Drive a tractor'],
+  ['drive_combine', '🌾', 'Combine captain', 'Drive the combine'],
+  ['drive_atv', '🏍️', 'Zoom zoom!', 'Ride a 4-wheeler'],
+  ['drive_utv', '🛻', 'Side-by-side', 'Drive a side-by-side'],
+  ['drive_semi', '🚛', 'Big rig', 'Drive a semi truck'],
+  ['drive_boat', '🚤', 'Captain', 'Drive a boat on the lake'],
+  ['drive_horse', '🐎', 'Giddy-up!', 'Ride your horse'],
+  ['boing', '🧸', 'Boing!', 'Bump into something in Kid mode'],
+  ['unstick', '🆘', 'Rescued!', 'Get unstuck with X / 🆘'],
+  ['travel', '🗺️', 'Explorer', 'Travel by the map', () => stats.travels > 0],
+  // farming
+  ['op_cultivate', '🟫', 'Dirt digger', 'Cultivate a field yourself'],
+  ['op_seed', '🌱', 'Seed planter', 'Plant seeds yourself'],
+  ['op_fertilize', '💧', 'Plant food', 'Fertilize a field yourself'],
+  ['op_harvest', '🌽', 'Harvest time!', 'Harvest a crop yourself'],
+  ['sold', '💵', 'First sale', 'Sell some grain', () => stats.earned > 0],
+  ['rich', '💰', 'Money bags', 'Earn $50,000', () => stats.earned >= 50000],
+  ['hauler', '🚚', 'Truck, come here!', 'Call the hauler truck', () => stats.hauls > 0],
+  ['helper', '👷', 'Boss', 'Give a helper a job', () => vehicles.some(v => v.ai && !v.ai.npc)],
+  ['contract', '📋', 'Job done', 'Finish a contract', () => stats.contracts > 0],
+  ['field', '🗺️', 'More land!', 'Buy another field', () => FIELDS.filter(f => f.owned).length >= 2],
+  // animals
+  ['coop', '🐔', 'Chicken keeper', 'Build a chicken coop', () => ranch && ranch.coop],
+  ['barn', '🐄', 'Cow keeper', 'Build a barn', () => ranch && ranch.barn],
+  ['pet_hens', '🐣', 'Cluck cluck', 'Pet a hen'],
+  ['pet_cows', '🐮', 'Moooo', 'Pet a cow'],
+  ['pet_dog', '🐶', 'Good dog!', 'Pet your dog'],
+  ['eggs', '🥚', 'Egg collector', 'Sell some eggs', () => stats.eggs > 0],
+  ['milk', '🥛', 'Fresh milk', 'Sell some milk', () => stats.milk > 0],
+  ['babies', '🐥', 'Baby animals', 'See spring babies on your farm'],
+  // fishing & fun
+  ['fish', '🐟', 'Gone fishin\'', 'Catch a fish', () => stats.fish > 0],
+  ['fish10', '🐠', 'Fish whisperer', 'Catch 10 fish', () => stats.fish >= 10],
+  ['icefish', '🧊', 'Ice fisher', 'Catch a fish through the ice', () => stats.iceFish > 0],
+  ['barrels', '🤠', 'Barrel racer', 'Win at barrel racing', () => stats.barrelWins > 0],
+  ['bull', '🐂', 'Bull rider', 'Win on the wild bull', () => stats.bullWins > 0],
+  ['pull', '💪', 'Tractor pull', 'Try the tractor pull', () => stats.pulls > 0],
+  ['maze', '🌽', 'Maze master', 'Escape the corn maze', () => stats.mazeWins > 0],
+  ['float', '🛟', 'River float', 'Float down the river', () => stats.floatDone > 0],
+  ['sled', '🛷', 'Wheee!', 'Go sledding', () => stats.sledDone > 0],
+  ['snowmo', '🏁', 'Snow racer', 'Win a snowmobile race', () => stats.snowWins > 0],
+  ['favour', '🤝', 'Good neighbour', 'Do a favour for a neighbour', () => stats.favours > 0],
+  ['favour5', '🌟', 'Super neighbour', 'Do 5 favours', () => stats.favours >= 5],
+  // family & home
+  ['married', '💒', 'Just married', 'Get married', () => !!fam.spouse],
+  ['baby', '👶', 'New baby', 'Have a baby', () => fam.kids.length > 0],
+  ['dog', '🐕', 'Best friend', 'Adopt a dog', () => !!fam.dog],
+  ['house', '🏡', 'Bigger house', 'Build the Family Home', () => fam.house >= 1],
+  ['party', '🎂', 'Party time!', 'Go to a birthday party'],
+  ['feast', '🍗', 'Family dinner', 'Have a holiday dinner at home'],
+  ['drawing', '🖍️', 'Fridge art', 'Get a drawing from your kid'],
+  ['chore', '🧹', 'Chore champ', 'Give your kid a chore', () => stats.chores > 0],
+  ['photo', '📸', 'Say cheese!', 'Take a photo for the album'],
+  ['decor', '🌷', 'Gardener', 'Decorate your yard', () => fam.yard && fam.yard.length > 0],
+  ['cozy', '🏆', 'So cozy', 'Get your farm style to Cozy (40)', () => fam.yard && styleScore() >= 40],
+  ['paint', '🎨', 'Painter', 'Paint a machine at the paint shop'],
+  // the world
+  ['rain', '☔', 'Splash!', 'Be outside in the rain', () => weather.today && season !== 3],
+  ['spring', '🌸', 'Spring', 'Play in spring', () => season === 0],
+  ['summer', '☀️', 'Summer', 'Play in summer', () => season === 1],
+  ['fall', '🍂', 'Fall', 'Play in fall', () => season === 2],
+  ['winter', '⛄', 'Winter', 'Play in winter', () => season === 3],
+  ['night', '🌙', 'Night owl', 'Stay up past midnight', () => (gameTime % 1440) < 120],
+  ['balloon', '🎈', 'Look up!', 'See the balloon festival', () => typeof dayEv === 'function' && dayEv('balloons')],
+  ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
+];
+let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
+function sticker(id) {
+  if (!started || stickers[id]) return;
+  const S = STICKERS.find(s => s[0] === id); if (!S) return;
+  stickers[id] = today() + 1; stickQ.push(S); saveGame();
+  if (!stickShow) showSticker();
+}
+function showSticker() {
+  const S = stickQ.shift(); if (!S) { stickShow = false; return; }
+  stickShow = true;
+  const el = document.createElement('div'); el.className = 'stickpop';
+  el.innerHTML = `<div class="sp-s">${S[1]}</div><div class="sp-t">⭐ New sticker!</div><div class="sp-n">${S[2]}</div>`;
+  el.onclick = () => { el.remove(); openStickers(); };
+  document.body.appendChild(el); sfxDing(); setTimeout(() => blip(1320, .08, .05), 140);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); showSticker(); }, 350); }, 2300);
+}
+let stickSilent = false;
+function stickerTick(dt) {
+  stickT += dt; if (stickT < 1 || !started || mini) return; stickT = 0;
+  if (stickSilent) { stickSilent = false; let n = 0; for (const S of STICKERS) if (S[4] && !stickers[S[0]]) { let ok = false; try { ok = S[4](); } catch (e) {} if (ok) { stickers[S[0]] = today() + 1; n++; } }
+    if (n) setTimeout(() => toast(`⭐ New: a sticker book! You already earned ${n} sticker${n > 1 ? 's' : ''} — press ${isTouch ? '⭐' : 'G'} to see them`, 'stk', 'good'), 4000); return; }
+  if (driving) sticker('drive_' + driving.cat);
+  for (const S of STICKERS) if (S[4] && !stickers[S[0]]) { let ok = false; try { ok = S[4](); } catch (e) {} if (ok) sticker(S[0]); }
+}
+function openStickers(back) {
+  const n = Object.keys(stickers).length;
+  openModal(`<h1>⭐ Sticker book</h1><p class="muted">You have <b>${n}</b> of ${STICKERS.length} stickers! Tap a spot to see how to get it.</p>
+    <div class="sbook">${STICKERS.map(([id, e, name, hint], k) => stickers[id]
+      ? `<button class="stk got" data-act="info" data-arg="${k}" style="--r:${((k * 53) % 9 - 4) * 1.5}deg"><span>${e}</span><small>${name}</small></button>`
+      : `<button class="stk" data-act="info" data-arg="${k}"><span>${e}</span><small>?</small></button>`).join('')}</div>
+    <div class="row-btns"><button data-act="close">Close</button></div>`, {
+    info: k => { const [id, e, name, hint] = STICKERS[+k]; toast(stickers[id] ? `${e} ${name} — you got it on day ${stickers[id]}!` : `${e} To get this one: ${hint}`, 'stk', stickers[id] ? 'good' : null); },
+    close: back || closeModal,
+  });
+}
+// =====================================================================
+//  🎨 Paint shop — colours, decals, roof lights and names for your machines
+// =====================================================================
+const PAINTS = [['#c0392b', 'Red'], ['#e67e22', 'Orange'], ['#f1c40f', 'Yellow'], ['#3a8f4f', 'Green'], ['#1f6fd1', 'Blue'], ['#8e44ad', 'Purple'], ['#ff6fb5', 'Pink'], ['#2fb5a8', 'Teal'], ['#ecf0f1', 'White'], ['#2c2c2c', 'Black'], ['#d4a017', 'Gold'], ['#7f8c8d', 'Silver']];
+const DECALS = [['', 'None'], ['stripes', 'Racing stripes'], ['flames', 'Flames'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['spots', 'Cow spots']];
+const PAINT_COST = 300, DECAL_COST = 200, LIGHTS_COST = 250;
+const paintable = v => !v.npc && v.cat !== 'horse';
+function drawDeco(g, v) {   // drawn in the vehicle's own frame, on top of the body
+  if (!v.deco && !v.lights) return;
+  const L = v.L, W = v.W, t = performance.now() / 1000;
+  g.save(); g.beginPath(); g.rect(-L / 2 + 4, -W / 2 + 3, L - 8, W - 6); g.clip();
+  if (v.deco === 'stripes') { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(-L / 2, -3.5, L, 2.5); g.fillRect(-L / 2, 1, L, 2.5); }
+  else if (v.deco === 'flames') { for (const s of [-1, 1]) { g.fillStyle = '#ff7b00'; g.beginPath(); g.moveTo(L / 2, s * (W / 2 - 3)); for (let k = 0; k <= 4; k++) g.lineTo(L / 2 - 6 - k * L / 9, s * (W / 2 - 3 - (k % 2 ? 2 : 7))); g.lineTo(L / 2 - L * .6, s * (W / 2 - 3)); g.fill(); g.fillStyle = '#ffd34d'; g.beginPath(); g.moveTo(L / 2, s * (W / 2 - 3)); for (let k = 0; k <= 3; k++) g.lineTo(L / 2 - 5 - k * L / 12, s * (W / 2 - 3 - (k % 2 ? 1 : 4))); g.lineTo(L / 2 - L * .4, s * (W / 2 - 3)); g.fill(); } }
+  else if (v.deco) { g.font = `${Math.max(7, W / 3.2)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; const ch = { stars: '⭐', hearts: '💖', spots: '' }[v.deco];
+    for (let k = 0; k < 4; k++) { const x = -L / 2 + 8 + k * (L - 16) / 3, y = (k % 2 ? 1 : -1) * W / 5;
+      if (v.deco === 'spots') { g.fillStyle = 'rgba(30,25,22,.85)'; g.beginPath(); g.ellipse(x, y, 4 + (k % 2) * 2, 3, k, 0, 7); g.fill(); } else g.fillText(ch, x, y); } }
+  g.restore();
+  if (v.lights) { const on = Math.sin(t * 8) > 0; g.fillStyle = on ? '#ffb000' : '#7a5600'; g.fillRect(-6, -W / 2 + 2, 4, 4); g.fillStyle = on ? '#7a5600' : '#ffb000'; g.fillRect(-6, W / 2 - 6, 4, 4); }
+}
+function openPaint(sel) {
+  const own = vehicles.filter(paintable);
+  if (!own.length) { toast('No machines to paint yet', 'paint'); return; }
+  const v = own.includes(sel) ? sel : (driving && paintable(driving) ? driving : own[0]);
+  openModal(`<h1>🎨 Paint shop</h1><p class="muted">Make your machines your own! Cash: <b>${fmt(money)}</b></p>
+    <div class="pvrow">${own.map((o, k) => `<button class="sec ${o === v ? 'on' : ''}" data-act="pick" data-arg="${k}">${VEH_ICON[o.cat] || '🚜'} ${o.name}</button>`).join('')}</div>
+    <div class="paintbox"><canvas id="paintCv" width="260" height="170"></canvas><div>
+      <h2>Colour <span class="muted">${fmt(PAINT_COST)}</span></h2><div class="swatches">${PAINTS.map(([c, n]) => `<button class="sw ${v.color === c ? 'on' : ''}" title="${n}" style="background:${c}" data-act="col" data-arg="${c}"></button>`).join('')}</div>
+      <h2>Decals <span class="muted">${fmt(DECAL_COST)}</span></h2><div class="pvrow">${DECALS.map(([d, n]) => `<button class="sec ${(v.deco || '') === d ? 'on' : ''}" data-act="deco" data-arg="${d}">${n}</button>`).join('')}</div>
+      <h2>Roof lights <span class="muted">${fmt(LIGHTS_COST)}</span></h2><div class="pvrow"><button class="sec ${v.lights ? 'on' : ''}" data-act="lights">${v.lights ? '💡 On — tap to remove' : '💡 Add flashing lights'}</button></div>
+      <h2>Name</h2><div class="pvrow"><button class="sec" data-act="name">✏️ ${v.nick ? `"${v.nick}"` : 'Give it a name'}</button></div>
+    </div></div>
+    <div class="row-btns"><button data-act="close">Done</button></div>`, {
+    pick: k => openPaint(own[+k]),
+    col: c => { if (v.color === c) return; if (money < PAINT_COST) return toast(`You need ${fmt(PAINT_COST)}`, 'paint', 'bad'); money -= PAINT_COST; v.color = c; v.paint = c; sticker('paint'); toast(`🎨 Fresh paint on the ${v.name}!`, 'paint', 'good'); saveGame(); openPaint(v); },
+    deco: d => { if ((v.deco || '') === d) return; if (d && money < DECAL_COST) return toast(`You need ${fmt(DECAL_COST)}`, 'paint', 'bad'); if (d) money -= DECAL_COST; v.deco = d || null; if (d) sticker('paint'); saveGame(); openPaint(v); },
+    lights: () => { if (!v.lights && money < LIGHTS_COST) return toast(`You need ${fmt(LIGHTS_COST)}`, 'paint', 'bad'); if (!v.lights) money -= LIGHTS_COST; v.lights = !v.lights; saveGame(); openPaint(v); },
+    name: () => openNameModal(`✏️ Name your ${v.def.name}`, 'This name shows everywhere — like "Big Red" or "Daisy".', v.nick || '', nm => { nm = nm.replace(/[<>&"]/g, '').trim(); v.nick = nm || null; v.name = nm || v.def.name; saveGame(); openPaint(v); }),
+    close: closeModal,
+  });
+  const pc = document.getElementById('paintCv'), g = pc.getContext('2d');
+  const sc = Math.min(200 / v.L, 110 / v.W, 3.2);
+  g.fillStyle = '#5c8a3e'; g.fillRect(0, 0, 260, 170); g.save(); g.translate(130, 85); g.scale(sc, sc);
+  drawVehicle(g, Object.assign({}, v, { x: 0, y: 0, angle: 0, speed: 0, flip: 0, damage: 0, wrecked: false })); g.restore();
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -6431,7 +6605,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap && !decor) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); if (!modalOpen && !bigMap && !decor) { if (started && fam) homeTick(dt); updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
+  endFreePlay(); if (!modalOpen && !bigMap && !decor) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
