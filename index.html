@@ -30,6 +30,17 @@
   .pbig button { flex: 1; } .pkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .pk { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; font-size: 13px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.12); } .pk kbd { flex: none; } @media (max-width: 560px) { .pkeys { grid-template-columns: repeat(2, 1fr); } }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
   body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
+  body.decor #hud, body.decor #prices, body.decor #hints, body.decor #mmwrap, body.decor #mmshow, body.decor #stick, body.decor #btns, body.decor #topbtns { display: none !important; }
+  #decorbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(980px, 96vw); padding: 10px 12px; z-index: 30; }
+  #decorbar .dtop { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; } #decorbar .dtop .done { margin-left: auto; }
+  #decorbar .ditems { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .dbtn { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; min-width: 64px; font-size: 12px; background: rgba(255,255,255,.07); color: #f4ecd0; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; cursor: pointer; }
+  .dbtn span { font-size: 22px; } .dbtn small { font-size: 10px; line-height: 1.2; opacity: .85; } .dbtn.on { background: rgba(255,226,122,.25); border-color: #ffe27a; } .dtop .dbtn { flex-direction: row; min-width: 0; font-size: 13px; }
+  .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 12px; }
+  .pol { background: #fdfaf0; color: #3b2a1a; padding: 7px 7px 9px; border-radius: 3px; border: 0; transform: rotate(var(--r)); box-shadow: 0 4px 12px rgba(0,0,0,.35); cursor: pointer; text-align: center; font: inherit; }
+  .pol:hover { transform: rotate(0) scale(1.04); } .pimg { aspect-ratio: 4 / 3; background: #d9ecd0; display: flex; align-items: center; justify-content: center; font-size: 46px; overflow: hidden; }
+  .pimg img { width: 100%; height: 100%; object-fit: cover; } .pcap { font-size: 12px; font-weight: 600; margin-top: 6px; line-height: 1.25; } .pday { font-size: 10px; opacity: .6; }
+  .flash { position: fixed; inset: 0; background: #fff; z-index: 99; pointer-events: none; animation: flash .5s ease-out forwards; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
   #tip b { color: #ffe27a; font-size: 13.5px; } #tip div { opacity: .9; }
   .next-box { background: rgba(120,200,120,.1); border: 1px solid rgba(157,240,157,.35); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
@@ -208,7 +219,7 @@
     <button data-k="KeyE" class="big" id="bUse">Use</button>
     <button data-k="KeyF" id="bFold" class="hide">Fold</button>
     <button data-k="KeyQ" id="bHitch" class="alt hide">Hitch</button>
-    <button data-k="KeyC" id="bHaul" class="alt hide">🚚 Haul</button>
+    <button data-k="KeyC" id="bHaul" class="alt hide">🚚 Haul</button><button data-k="KeyX" id="bStuck" class="alt hide">🆘 Free me</button>
     <button data-k="KeyU" id="bUnload" class="alt hide">Unload</button>
     <button data-k="KeyR" id="bSeed" class="alt hide">Seed</button>
     <button data-k="KeyJ" id="bWorker" class="alt hide">Worker</button>
@@ -268,6 +279,14 @@ function loadClubhouse() {
   const sc = document.createElement('script'); sc.src = CLUB_API + '/sdk.js'; sc.async = true;
   sc.onload = async () => { await Clubhouse.ready(); await cloudPull(); if (!started) openHelp(true); };
   document.head.appendChild(sc);
+}
+async function signOutProfile() {
+  const C = club(); if (!C) return;
+  if (!confirm(`Sign out of ${C.profile.name}? Your farm is saved to your profile — sign back in on any device to keep playing.`)) return;
+  closeModal();
+  if (started) { saveGame(); try { const raw = localStorage.getItem(saveKey()); if (raw) await C.save(CLUB_GAME, JSON.parse(raw), `Day ${today() + 1} · ${fmt(money)}`); } catch (e) { /* offline: it's still on this device */ } }
+  try { await C.signOut(); } catch (e) {}
+  started = false; newGame(); openStart(); toast('👋 Signed out — see you next time!', null, 'good');
 }
 function openProfile(first) {
   if (!window.Clubhouse) { toast('Profiles need an internet connection', null, 'bad'); return; }
@@ -1229,6 +1248,7 @@ const VEH_DEFS = {
   utvSport:  { name: 'Sport UTV 1000', cat: 'utv', L: 38, W: 24, wb: 25, road: 90, acc: 150, hitch: true, tow: 'light', color: '#e67e22', armor: .8, repair: 22, price: 19000, desc: 'Long-travel side-by-side. Very quick, roll cage keeps you in.' },
   semi:      { name: 'Highway Semi',   cat: 'semi', L: 58, W: 25, wb: 38, road: 95, acc: 40, hitch: true, hitchOff: 13, tow: 'semi', color: '#c0392b', armor: 1.6, repair: 40, price: 42000, desc: 'Day cab semi tractor. Pulls hopper trailers at highway speed.' },
   semiHeavy: { name: 'Heavy Hauler',   cat: 'semi', L: 64, W: 26, wb: 42, road: 110, acc: 52, hitch: true, hitchOff: 15, tow: 'semi', color: '#1f3a93', armor: 1.8, repair: 50, price: 65000, desc: 'Sleeper cab, big engine — the fastest way across the valley.' },
+  horse:     { name: 'Horse', cat: 'horse', L: 56, W: 20, wb: 30, road: 46, acc: 95, rider: true, armor: 1, repair: 0, price: 2500, desc: 'Your own horse. Gentle, steady, never breaks down.' },
   boatJon:   { name: 'Jon Boat',       cat: 'boat', water: true, L: 36, W: 15, wb: 22, road: 22, acc: 35, color: '#7d8a6a', armor: .8, repair: 8,  price: 3500, desc: 'Aluminum boat + trailer. Slow but steady.' },
   boatBass:  { name: 'Bass Boat',      cat: 'boat', water: true, L: 44, W: 17, wb: 26, road: 45, acc: 60, color: '#b8262f', armor: .8, repair: 14, price: 9500, desc: 'Fast fiberglass boat + trailer. Reach the deep water where big fish live.' },
 };
@@ -1584,6 +1604,7 @@ function syncFamily() {
   });
 }
 function familyNewDay(day) {
+  ranchNewDay(day);
   if (fam.spouse) {
     const inc = 100 + 20 * fam.kids.filter(k => kidStage(k) !== 'baby').length;
     money += inc; stats.earned += inc;
@@ -1600,7 +1621,7 @@ function babyBorn() {
   const girl = Math.random() < .5, sug = pickOne(KID_NAMES[girl ? 'girl' : 'boy']);
   openNameModal(`👶 It's a ${girl ? 'girl' : 'boy'}!`, `Welcome the newest member of the ${fam.farmName} family. What's the baby's name?`, sug, name => {
     fam.kids.push({ name, born: today(), girl }); syncFamily(); saveGame();
-    toast(`🎉 Welcome to the world, ${name}!`, null, 'good');
+    toast(`🎉 Welcome to the world, ${name}!`, null, 'good'); addMoment('👶', `${name} was born`, true);
   });
 }
 function openNameModal(title, text, def, cb) {
@@ -1616,10 +1637,13 @@ function openHome() {
   const famRows = (fam.spouse ? `<tr><td>💍 <b>${npcName(fam.spouse)}</b></td><td class="r">married day ${fam.wedDay + 1} · runs the farm stand, counts as a worker</td></tr>` : `<tr><td class="muted" colspan="2">You live alone for now. Folks in town say Jess at the vet clinic and Sam at Bloom & Book are both single…</td></tr>`)
     + kids + (fam.baby !== null ? `<tr><td>🍼 Baby on the way</td><td class="r">due day ${fam.baby + 1}</td></tr>` : '') + (fam.dog ? `<tr><td>🐕 <b>${fam.dog.name}</b></td><td class="r">good dog</td></tr>` : '');
   openModal(`<h1>🏡 ${fam.farmName}</h1><p>${lvl.name} — ${lvl.desc}</p>
-    <h2>Family</h2><table>${famRows}</table>
+    <div class="row-btns"><button class="sec" data-act="album">📖 Family album</button><button class="sec" data-act="decor">🎨 Decorate the yard · 🌟 ${styleScore()}</button></div>
+    <h2>Family</h2><table>${famRows}</table>${animalsHTML()}
     ${next ? `<h2>Upgrade the house</h2><table>${row(next.name, next.desc, fmt(next.price), buyBtn('up', 0, next.price, 'Build'))}</table>` : ''}
     <div class="row-btns">${h >= 17 || h < 6 ? '<button data-act="sleep">Sleep until morning</button>' : '<button disabled>Sleep (after 17:00)</button>'}<button class="sec" data-act="name">Rename farm</button><button class="sec" data-act="close">Close</button></div>
     <p class="muted">Game saved.</p>`, {
+    album: () => openAlbum(openHome), decor: openDecor, pen: k => openPen(k),
+    ranch: w => { if (buyRanch(w) && w !== 'horse') openHome(); },
     up: () => { if (!next || money < next.price) return; money -= next.price; fam.house++; toast(`🏡 The ${next.name} is finished!`, null, 'good'); saveGame(); openHome(); },
     sleep: () => { const day = today(); gameTime = (h < 6 ? day : day + 1) * 1440 + 360; closeModal(); toast(fam.spouse ? `Good morning! ☀ ${npcName(fam.spouse).split(' ')[0]} made coffee.` : 'Good morning! ☀', null, 'good'); saveGame(); },
     name: () => openNameModal('Name your farm', 'This goes on the sign out front and the mailbox.', fam.farmName, v => { fam.farmName = v; saveGame(); openHome(); }),
@@ -1661,6 +1685,7 @@ function drawHomestead(g, now) {
   g.save(); g.translate(HOME_SHIFT[0] * TS, HOME_SHIFT[1] * TS); drawHomestead0(g, now); g.restore();
 }
 function drawHomestead0(g, now) {
+  drawRanch(g, now);
   // property line & sign
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([10, 8]); g.lineWidth = 2; g.strokeRect(.3 * TS, 17.3 * TS, 19.4 * TS, 12.6 * TS); g.setLineDash([]);
   const sx = 19.3 * TS, sy = 28.4 * TS;
@@ -1688,6 +1713,7 @@ function drawHomestead0(g, now) {
     g.fillStyle = '#8a6a43'; for (let k = 0; k < 6; k++) g.fillRect(hx + k * (hw + 4) / 5 - 3, hy + hh - 2, 3, 10);
     if (fam.house === 2) { g.fillStyle = '#f3ead2'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(hx + 10 + k * 34, hy + hh + 6, 3, 0, 7); g.fill(); } }
   }
+  drawYard(g, now); drawParty(g, now);
   drawLabel(g, `🏡 ${HOUSE_LEVELS[fam.house].name} · ${fam.farmName}`, hx + hw / 2, hy + hh / 2, '#ffe27a');
   // swing set & sandbox once kids are around
   if (fam.kids.some(k => kidStage(k) !== 'baby')) {
@@ -1713,7 +1739,7 @@ function romanceScript(n) {
   if (h >= 5) ch.push({ t: '💍 Propose ($2,500 ring)', f: () => {
     if (fam.house < 1) return { lines: ['I love you too… but that little farmhouse barely fits you!', 'Build a Family Home first — then ask me again.'] };
     if (money < 2500) return { lines: ['(You\'ll need $2,500 for a ring.)'] };
-    money -= 2500; fam.spouse = id; fam.wedDay = today(); syncFamily(); saveGame();
+    money -= 2500; fam.spouse = id; fam.wedDay = today(); syncFamily(); saveGame(); setTimeout(() => addMoment('💒', `Married ${n.name}`, true), 400);
     setTimeout(() => toast(`💒 You married ${n.name}! They're moving into ${fam.farmName}.`, null, 'good'), 200);
     for (let k = 0; k < 40; k++) emit(n.x, n.y - 10, pickOne(['#ff7a9a', '#ffd34d', '#ffffff']), 1, 30, 2, 60, 3, -30);
     return { lines: ['YES! Of course yes!', 'The whole town\'s going to be at this wedding. Dot will bake the cake!', `See you at home, farmer.`] };
@@ -1827,6 +1853,7 @@ function setKidMode(on) {
   saveGame();
 }
 function crash(v, kmh, other, sp) {
+  if (v.cat === 'horse') { v.speed *= .3; blip(180, .1, .04); toast(`Whoa there, ${v.name}! 🐎`, 'crash'); return; }
   if (kidMode) {   // boing! a harmless bounce
     shake = .12; shakeAmp = 3; emit(v.x + Math.cos(v.angle) * v.L / 2 * Math.sign(sp || 1), v.y + Math.sin(v.angle) * v.L / 2 * Math.sign(sp || 1), '#ffe27a', 10, 6, .5, 120, 2);
     blip(220, .12, .05); if (other && other.traffic) other.stopT = 2;
@@ -1842,7 +1869,7 @@ function crash(v, kmh, other, sp) {
   emit(px, py, 'rgba(90,90,90,.7)', 8, 12, 1.2, 30, 5, -20);
   shake = Math.min(.6, .15 + kmh / 90); shakeAmp = Math.min(14, 3 + kmh / 6);
   sfxCrash(kmh);
-  if (isVehicle(other) && !other.wrecked && !other.npc) {
+  if (isVehicle(other) && !other.wrecked && !other.npc && other.cat !== 'horse') {
     other.damage = Math.min(100, other.damage + sev * .6);
     if (other.damage >= 100) { other.wrecked = true; other.ai = null; toast(`The ${other.name} was wrecked in the collision!`, null, 'bad'); }
   }
@@ -2252,6 +2279,7 @@ function interact() {
     exitVehicle(); return;
   }
   const n = nearestNPC(); if (n) { talk(n); return; }
+  const an = nearAnimal(); if (an) { petAnimal(an); return; }
   if (dog && dist(dog, player) < 30) { dog.pet = 1; toast(`You pet ${fam.dog.name}. Good dog! 🐕`, 'pet', 'good'); blip(880, .05, .03); return; }
   const v = nearestVehicle(); if (v && !v.npc) { enterVehicle(v); return; }
   if (z && z.id !== 'ramp') { doZone(z); return; }
@@ -2271,6 +2299,8 @@ function doZone(z) {
   else if (z.id === 'sled') inSeason('sled') && openSled();
   else if (z.id === 'snowmo') inSeason('snowmo') && openSnowmo();
   else if (z.id === 'house') openHome();
+  else if (z.id === 'coop') openPen('hens');
+  else if (z.id === 'barn') openPen('cows');
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') openBoard();
   else if (z.id === 'diner') talk(npcById('dot'));
@@ -2422,7 +2452,7 @@ function openSleep() {
 }
 function profileRow(first) {
   const C = club();
-  if (C) return `<div class="prof"><canvas id="profCv" width="96" height="96"></canvas><div><b>${C.profile.name.replace(/[<>&]/g, '')}</b><span>${cloudNote === 'offline' ? 'Offline — saving on this device' : 'Cloud saves on'}</span></div><button class="sec" data-act="prof">Avatar &amp; profile</button></div>`;
+  if (C) return `<div class="prof"><canvas id="profCv" width="96" height="96"></canvas><div><b>${C.profile.name.replace(/[<>&]/g, '')}</b><span>${cloudNote === 'offline' ? 'Offline — saving on this device' : 'Cloud saves on'}</span></div><button class="sec" data-act="out">Sign out</button><button class="sec" data-act="prof">Avatar &amp; profile</button></div>`;
   return `<div class="prof"><div class="prof-ic">👤</div><div><b>Playing as a guest</b><span>Make a profile to create your avatar and keep your farm on any device.</span></div><button data-act="prof">${window.Clubhouse ? 'Sign in / new profile' : 'Connecting…'}</button></div>`;
 }
 function drawProfCv() { const pc = document.getElementById('profCv'), C = club(); if (pc && C) C.drawPortrait(pc, C.profile.avatar); }
@@ -2484,6 +2514,7 @@ function openHelp(first) {
   openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="haul">🚚 Auto-haul: <b>${HAUL_LABEL[haulMode].split(' — ')[0]}</b> <span>${HAUL_LABEL[haulMode].split(' — ')[1]} · tap to change</span></button><button class="kid-btn" data-act="units">🚗 Speed shown in: <b>${useMph ? 'mph' : 'km/h'}</b> <span>Tap to switch to ${useMph ? 'km/h' : 'mph'}</span></button><button class="kid-btn ${kidMode ? 'on' : ''}" data-act="kid">🧸 Kid mode: <b>${kidMode ? 'ON' : 'OFF'}</b> <span>${kidMode ? 'Bumps never damage vehicles' : 'Turn on so crashes never damage or wreck anything'}</span></button>${badgesHTML()}${guideHTML()}
     <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">Lesson</button><button class="sec" data-act="reset">New farm</button></div>`, {
     prof: () => { closeModal(); openProfile(false); },
+    out: signOutProfile,
     games: () => { closeModal(); openGames(); },
     jobs: () => { closeModal(); openJobs(); },
     planner: () => { closeModal(); openPlanner(); },
@@ -2506,6 +2537,7 @@ function openStart() {
     cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); maybeWhatsNew(); },
     new: () => { if (hasSave && !confirm('Start a new farm? This replaces your saved farm.')) return; newGame(); started = true; saveGame(); cloudPush(true); closeModal(); offerLesson(); },
     prof: () => { closeModal(); openProfile(true); },
+    out: signOutProfile,
     howto: () => { closeModal(); openGuide(openStart); },
   }, { cls: 'start', plain: true });
   drawProfCv();
@@ -3644,6 +3676,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   audio();
+  if (decor) { if (e.code === 'Escape' || e.code === 'Enter') closeDecor(); return; }
   if (modalOpen) { if (e.code === 'Escape') closeModal(); return; }
   if (bigMap) { if (e.code === 'KeyM' || e.code === 'Escape') bigMap = false; return; }
   if (mini) { if (e.code === 'Escape') { mini.exit ? mini.exit() : (mini = null); } else mini.key(e.code); return; }
@@ -3666,6 +3699,7 @@ addEventListener('keydown', e => {
     case 'KeyP': openPlanner(); break;
     case 'KeyV': openSwitcher(); break;
     case 'KeyC': callHauler(); break;
+    case 'KeyX': unstick(); break;
     case 'KeyK': openHelpers(); break;
     case 'Tab': e.preventDefault(); if (lastVeh && vehicles.includes(lastVeh) && lastVeh !== driving && !lastVeh.npc) switchTo(lastVeh); else openSwitcher(); break;
     case 'Equal': case 'NumpadAdd': zoom = clamp(zoom * 1.15, .4, 1.8); break;
@@ -3676,6 +3710,7 @@ addEventListener('keyup', e => { keys[e.code] = false; if (mini && mini.keyUp) m
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .4, 1.8); }, { passive: false });
 cv.addEventListener('click', e => {
+  if (decor) { decorClick(e.clientX, e.clientY); return; }
   if (bigMap && !mini && !modalOpen) { const wp = bmWorld(e.clientX, e.clientY); tipEl.style.display = 'none'; if (wp) openTravel(...wp); else if (isTouch) bigMap = false; return; }
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
@@ -3756,6 +3791,7 @@ function updateTouchUI() {
   const fishable = driving ? driving.cat === 'boat' : nearWater(player);
   show('bFold', (driving && im && im.def.fold) || fishable, fishable ? 'Fish' : im && im.folded ? 'Unfold' : 'Fold');
   show('bHitch', !!driving && (driving.def.hitch || driving.def.front) && driving.cat !== 'boat', im ? 'Unhitch' : 'Hitch');
+  show('bStuck', stuckT > 2.5, '🆘 Free me');
   show('bHaul', !!driving && driving.cat === 'combine' && driving.fill > 0 && !hauler, '🚚 Haul');
   show('bUnload', !!driving && driving.cat === 'combine', driving && driving.unloading ? 'Pipe in' : 'Unload');
   show('bSeed', !!im && im.def.work === 'seed', `Seed: ${im && im.def.work === 'seed' ? CROPS[im.seed].name : ''}`);
@@ -3803,7 +3839,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3819,7 +3855,7 @@ function newGame() {
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
   npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); dog = null;
-  initNPCs(); syncFamily(); seedNPCFields(); initNPCFarms(); initTraffic(); genOffers();
+  initNPCs(); syncFamily(); syncHerd(); seedNPCFields(); initNPCFarms(); initTraffic(); genOffers();
   camX = player.x; camY = player.y;
 }
 function saveGame() {
@@ -3827,7 +3863,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3890,12 +3926,12 @@ function loadGame() {
   driving = d.drv >= 0 && vehicles[d.drv] ? vehicles[d.drv] : null; player.x = d.px; player.y = d.py; player.stun = 0;
   npcState = d.npcState || {}; contracts = d.contracts || { offers: [], active: [], next: 1 };
   fam = Object.assign(newFamily(), d.fam || {}); dog = null;
-  initNPCs(); syncFamily();
+  initNPCs(); syncFamily(); syncHerd();
   if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -3909,6 +3945,9 @@ function update(dt) {
   if (day !== lastDay) { if (day > lastDay) onNewDay(day); lastDay = day; }
   const inp = cutscene ? {} : touchVec ? touchInput() : { up: keys.KeyW || keys.ArrowUp, down: keys.KeyS || keys.ArrowDown, left: keys.KeyA || keys.ArrowLeft, right: keys.KeyD || keys.ArrowRight };
   if (driving) updateVehicle(driving, dt, inp); else updatePlayer(dt, inp);
+  { const pushing = inp.up || inp.down || inp.left || inp.right, moved = driving ? Math.abs(driving.speed) > 4 : Math.hypot(player.x - (stuckP.x || 0), player.y - (stuckP.y || 0)) > 1;   // stuck detector
+    stuckT = pushing && !moved ? stuckT + dt : Math.max(0, stuckT - dt * 3); stuckP.x = player.x; stuckP.y = player.y;
+    if (stuckT > 2.5 && !stuckTold) { stuckTold = true; toast(`🆘 Stuck? ${isTouch ? 'Tap 🆘 Free me' : 'Press X'} to get free`, 'stuck'); } if (stuckT === 0) stuckTold = false; }
   for (const v of vehicles) {
     if (v.ai) {   // your helpers keep pace with the clock: faster time = more work done, slow time = slower work
       if (v.ai.npc) updateAI(v, dt);
@@ -3975,6 +4014,7 @@ function rider(g, x, y) {
 }
 const beacon = () => `rgba(255,170,0,${Math.sin(performance.now() / 120) > 0 ? .95 : .3})`;
 const BODY = {
+  horse(g, v) { drawHorse(g, 0, 0, 0, performance.now() / 1000, Math.min(1, Math.abs(v.speed) / 30), v.color, v !== driving); },
   tractor(g, v) {
     const L = v.L, W = v.W, d = v.def || {}, k = L / 46, m = W / 26, beaconOn = v === driving || v.ai;
     drawShadow(g, L, W + 6 * m);
@@ -4256,7 +4296,7 @@ let vignette = null;
 function render(now) {
   const g = ctx;
   const vwW = VW / zoom, vwH = VH / zoom;
-  const focus = mini && mini.focus ? mini.focus() : null;
+  const focus = mini && mini.focus ? mini.focus() : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
   const tgt = driving || player;
   const tx = focus ? focus.x : tgt.x + (driving ? Math.cos(driving.angle) * driving.speed * .5 : 0);
   const ty = focus ? focus.y : tgt.y + (driving ? Math.sin(driving.angle) * driving.speed * .5 : 0);
@@ -4291,7 +4331,7 @@ function render(now) {
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
   drawFavour(g, now, onScreen); drawHauler(g, onScreen);
-  if (onScreen(...HP(10, 24), 500)) drawHomestead(g, now);
+  if (onScreen(...HP(10, 20), 700)) drawHomestead(g, now);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
     const x = z.x0 * TS, y = z.y0 * TS, w = (z.x1 - z.x0 + 1) * TS, h = (z.y1 - z.y0 + 1) * TS;
@@ -4355,6 +4395,7 @@ function render(now) {
     const light = (wx, wy, r, a) => { const x = (wx - left) * zoom, y = (wy - top) * zoom, R = r * zoom; if (x < -R || y < -R || x > VW + R || y > VH + R) return; const gr = l.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = gr; l.fillRect(x - R, y - R, R * 2, R * 2); };
     for (const [lx, ly] of LAMPS) light(lx * TS, ly * TS, 150, .85);
     for (const d of DECOR) if (d.type === 'lamp') light(d.x * TS, d.y * TS, 90, .75);
+    for (const d of (fam && fam.yard) || []) if (d.i === 'lamp' || d.i === 'lights') light(...HL(d.x + .5, d.y + .5), d.i === 'lamp' ? 80 : 50, .6);
     for (const v of vehicles) if (v === driving || v.ai) { const c = Math.cos(v.angle), s = Math.sin(v.angle); light(v.x + c * 90, v.y + s * 90, 120, .9); light(v.x, v.y, 70, .8); }
     for (const c of cars) light(c.x + Math.cos(c.draw) * 60, c.y + Math.sin(c.draw) * 60, 70, .7);
     if (!driving) light(player.x, player.y, 80, .7);
@@ -4431,6 +4472,7 @@ function updateHUD() {
   const pos = driving || player, z = zoneAt(pos.x, pos.y);
   const nn = !driving && nearestNPC(), nv = !driving && !nn && nearestVehicle();
   if (cutscene) ctxHint = `${cutscene.n.name} wants a word with you…`;
+  else if (stuckT > 2.5) ctxHint = 'X · stuck? get free';
   else if (driving && driving.cat === 'boat') ctxHint = nearRamp(driving) ? 'E · load the boat onto its trailer' : 'F · cast a line · E at the dock/shore to get out';
   else if (nn) ctxHint = `E · talk to ${nn.name}`;
   else if (nv) ctxHint = nv.npc ? `That's ${npcName(nv.npc)}'s` : `E · ${nv.wrecked ? 'tow & repair' : nv.ai ? 'take over' : 'drive'} ${nv.name}${z && z.id !== 'ramp' ? ` (step away from it to use the ${z.label.split(' ·')[0]})` : ''}`;
@@ -4605,7 +4647,7 @@ function openRodeo() {
     { barrels: () => { if (money < 20) return; money -= 20; closeModal(); mini = startBarrels(); },
       bull: k => { const L = BULL_LEVELS[k]; if (!L || money < L.fee) return; money -= L.fee; closeModal(); mini = startBull(k); }, close: closeModal });
 }
-function drawHorse(g, x, y, a, t, run, coat) {
+function drawHorse(g, x, y, a, t, run, coat, noRider) {
   g.save(); g.translate(x, y); g.rotate(a);
   const leg = Math.sin(t * 16) * 5 * run;
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(3, 4, 26, 12, 0, 0, 7); g.fill();
@@ -4615,6 +4657,7 @@ function drawHorse(g, x, y, a, t, run, coat) {
   g.fillStyle = '#2a1a0e'; g.beginPath(); g.ellipse(14, 0, 9, 2.5, 0, 0, 7); g.fill();   // mane
   g.strokeStyle = '#2a1a0e'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-21, 0); g.quadraticCurveTo(-30, Math.sin(t * 9) * 4 * run, -36, Math.sin(t * 9 + 1) * 6 * run); g.stroke(); g.lineCap = 'butt';
   g.fillStyle = '#8b5a2b'; g.beginPath(); g.ellipse(-1, 0, 8, 9, 0, 0, 7); g.fill();   // saddle
+  if (noRider) { g.restore(); return; }
   g.fillStyle = '#d63031'; g.beginPath(); g.ellipse(-2, 0, 6, 6, 0, 0, 7); g.fill();   // rider's shirt
   g.fillStyle = '#7b5230'; g.beginPath(); g.ellipse(-2, 0, 9, 6.5, 0, 0, 7); g.fill(); g.fillStyle = '#9a6a3e'; g.beginPath(); g.arc(-2, 0, 4, 0, 7); g.fill();   // cowboy hat
   g.restore();
@@ -5342,6 +5385,7 @@ function showTip(cx, cy, info, sticky) {
 const toWorld = (cx, cy) => [viewL + cx / zoom, viewT + cy / zoom];
 let hoverAt = null;
 cv.addEventListener('mousemove', e => {
+  if (decor) { decor.hover = decorTile(e.clientX, e.clientY); tipEl.style.display = 'none'; cv.style.cursor = 'crosshair'; return; }
   if (bigMap && !isTouch && !mini) { const wp = bmWorld(e.clientX, e.clientY), info = wp && whatIsAt(...wp); const plain = !info || /Grass|Snow|Road|Sidewalk|Dirt path/.test(info[0]); cv.style.cursor = plain ? '' : 'help'; showTip(e.clientX, e.clientY, plain ? null : info); return; }
   if (isTouch || mini || bigMap || modalOpen || !started) { tipEl.style.display = 'none'; cv.style.cursor = ''; return; }
   hoverAt = [e.clientX, e.clientY];
@@ -5455,6 +5499,17 @@ function landSpot(wx, wy) {   // nearest tile you can stand on
   }
   return null;
 }
+let stuckT = 0, stuckTold = false; const stuckP = {};
+function unstick() {
+  stuckT = 0;
+  if (driving) {
+    const v = driving, ok = parkVehicleNear(v, v.x + Math.cos(v.angle) * -10, v.y + Math.sin(v.angle) * -10);
+    if (ok) { camX = v.x; camY = v.y; emit(v.x, v.y, '#ffe27a', 14, 20, .6, 80, 2); toast(`🆘 Pulled the ${v.name} free!`, 'stuck', 'good'); }
+    else toast("Couldn't find room nearby — open the map (M) and travel somewhere", 'stuck', 'bad');
+    return;
+  }
+  const p = landSpot(player.x, player.y); if (p) { player.x = p.x; player.y = p.y; toast('🆘 Freed!', 'stuck', 'good'); }
+}
 function parkVehicleNear(v, wx, wy) {   // find room for the vehicle (and whatever is hitched) near the spot
   const im = attachedOf(v), old = { x: v.x, y: v.y, a: v.angle }, ign = [v, im].filter(Boolean);
   const cx = Math.floor(wx / TS), cy = Math.floor(wy / TS);
@@ -5496,7 +5551,7 @@ function openTravel(wx, wy) {
 // =====================================================================
 //  🚜 Vehicle switcher — V (or the 🚜 button) lists every machine you own; hop straight into one
 // =====================================================================
-const VEH_ICON = { tractor: '🚜', combine: '🌾', semi: '🚛', boat: '🚤', atv: '🏍️', utv: '🛻' };
+const VEH_ICON = { tractor: '🚜', combine: '🌾', semi: '🚛', boat: '🚤', atv: '🏍️', utv: '🛻', horse: '🐎' };
 function whereIs(o) {
   const f = fieldAt(o.x, o.y); if (f >= 0) return FIELDS[f].name;
   const tx = o.x / TS, ty = o.y / TS; let best = null, bd = 30;
@@ -5863,11 +5918,11 @@ function drawSky(g, now) {
 function openPause() {
   const K = (k, t, act) => `<button class="pk" data-act="${act}"><kbd>${k}</kbd><span>${t}</span></button>`;
   openModal(`<h1>⏸ Paused</h1><p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
-    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button></div>
+    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button>${club() ? '<button class="sec" data-act="out">👋 Sign out</button>' : ''}</div>
     <h2>Shortcuts</h2><div class="pkeys">
       ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
       ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
-      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('H', 'Settings & help', 'help')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('X', "I'm stuck!", 'stuck')}${K('📖', 'Family album', 'album')}${K('🎨', 'Decorate yard', 'decor')}${K('H', 'Settings & help', 'help')}
     </div>
     <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
     resume: closeModal,
@@ -5882,6 +5937,10 @@ function openPause() {
     haul: () => { closeModal(); callHauler(); },
     tab: () => { closeModal(); if (lastVeh && lastVeh !== driving) switchTo(lastVeh); else openSwitcher(); },
     help: () => { closeModal(); openHelp(false); },
+    album: () => openAlbum(),
+    stuck: () => { closeModal(); unstick(); },
+    decor: openDecor,
+    out: signOutProfile,
   });
 }
 
@@ -5890,6 +5949,15 @@ function openPause() {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 2, items: [
+    ['🐔', 'Farm animals', 'Open your house (E at the farmhouse) to build a chicken coop and a barn. Feed them, pet them (E), and sell eggs and milk. Babies are born in spring!'],
+    ['🐎', 'Your own horse', 'Buy one at your house and ride it anywhere — no crashes, just "Whoa!"'],
+    ['📖', 'Family album', 'Weddings, babies, birthday parties, holiday dinners and your kids\' drawings all go in the album. Take your own photos too!'],
+    ['🎂', 'Family moments', 'Kids have birthday parties and every season has a family dinner — be home after 4 PM to join in.'],
+    ['🎨', 'Decorate your yard', 'Flowers, trees, a duck pond, a treehouse and more. Your farm gets a style score — win a ribbon at the fall contest!'],
+    ['🆘', 'Stuck?', 'Press X (or tap 🆘) to pull your vehicle free.'],
+    ['👋', 'Sign out', 'Signed-in players can sign out from the start screen or the pause menu.'],
+  ] },
   { v: 1, items: [
     ['⏸', 'Pause menu', 'Press Esc (or ⏸) to pause, save, or save &amp; exit. All the shortcuts are buttons in there too.'],
     ['🚚', 'Hauler truck', 'In a combine, press C — a truck pulls alongside and takes your grain while you keep harvesting. It can also come by itself when the tank is full.'],
@@ -5915,14 +5983,455 @@ function maybeWhatsNew() {
     <div class="row-btns"><button data-act="ok">▶ Let's farm!</button></div>`, { ok: closeModal });
 }
 
+// =====================================================================
+//  🐔 Animals · 📖 Family album & moments · 🎨 Decorating the yard
+//  Everything here lives on the homestead in "home-local" tiles (the same frame drawHomestead0 draws in).
+// =====================================================================
+const HL = (x, y) => [(x + HOME_SHIFT[0]) * TS, (y + HOME_SHIFT[1]) * TS];   // home-local tile -> world px
+const toHL = (wx, wy) => [wx / TS - HOME_SHIFT[0], wy / TS - HOME_SHIFT[1]];
+const atHome = () => { const p = driving || player, [x, y] = toHL(p.x, p.y); return x > -1 && x < 20.5 && y > 9.5 && y < 30.5; };
+// ---------------- animals ----------------
+let ranch = null, herd = [];
+const newRanch = () => ({ coop: false, barn: false, hens: [], cows: [], horse: null, fed: { hens: -1, cows: -1 }, eggs: 0, milk: 0, spring: false });
+const HEN_NAMES = ['Henrietta', 'Nugget', 'Clucky', 'Peep', 'Goldie', 'Pepper', 'Waffles', 'Ginger', 'Sunny', 'Feathers', 'Omelette', 'Popcorn'];
+const COW_NAMES = ['Bessie', 'Buttercup', 'Clover', 'Moo-Moo', 'Rosie', 'Marshmallow', 'Penny', 'Dottie'];
+const HORSE_COATS = ['#8b5a2b', '#5a3a22', '#d9b77a', '#d8d4cc', '#2a2420'];
+const PEN = { hens: [5.5, 14.3, 9.5, 17.5], cows: [11.7, 14.2, 18.4, 17.5] };
+const ANIMAL = {
+  hens: { one: 'hen', e: '🐔', max: 12, add: 150, feed: 3, names: HEN_NAMES, home: 'coop', item: 'eggs', unit: 'egg', price: 12 },
+  cows: { one: 'cow', e: '🐄', max: 6, add: 1200, feed: 10, names: COW_NAMES, home: 'barn', item: 'milk', unit: 'L of milk', price: 4 },
+};
+const COOP_PRICE = 1200, BARN_PRICE = 4500, HORSE_PRICE = 2500;
+const newAnimal = kind => { const used = ranch[kind].map(a => a.n), free = ANIMAL[kind].names.filter(n => !used.includes(n)); return { n: free.length ? pickOne(free) : pickOne(ANIMAL[kind].names) + ' ' + (ranch[kind].length + 1), love: 3, pet: -1 }; };
+function syncHerd() {
+  herd = [];
+  for (let k = ZONES.length - 1; k >= 0; k--) if (ZONES[k].id === 'coop' || ZONES[k].id === 'barn') ZONES.splice(k, 1);
+  if (!ranch) return;
+  const Z = (id, x0, y0, x1, y1, label) => ZONES.push({ id, x0: x0 + HOME_SHIFT[0], y0: y0 + HOME_SHIFT[1], x1: x1 + HOME_SHIFT[0], y1: y1 + HOME_SHIFT[1], label, foot: true });
+  if (ranch.coop) Z('coop', 5, 11, 7, 13, '🐔 Chicken coop · feed & eggs');
+  if (ranch.barn) Z('barn', 16, 11, 18, 13, '🐄 Barn · feed & milk');
+  for (const kind of ['hens', 'cows']) ranch[kind].forEach(a => { const p = PEN[kind]; herd.push({ kind, a, x: rnd(p[0], p[2]), y: rnd(p[1], p[3]), tx: null, ty: null, face: Math.random() * 6, wait: Math.random() * 3, pet: 0, t: Math.random() * 9 }); });
+  const hv = vehicles.find(v => v.kind === 'horse');
+  if (ranch.horse && hv) { hv.name = ranch.horse.name; hv.color = ranch.horse.coat; }
+}
+function updateHerd(dt) {
+  for (const h of herd) {
+    h.t += dt; h.pet = Math.max(0, h.pet - dt);
+    if (h.wait > 0) { h.wait -= dt; continue; }
+    const p = PEN[h.kind];
+    if (h.tx === null) { h.tx = rnd(p[0], p[2]); h.ty = rnd(p[1], p[3]); }
+    const dx = h.tx - h.x, dy = h.ty - h.y, d = Math.hypot(dx, dy), sp = (h.kind === 'hens' ? 1.1 : .45) * dt;
+    if (d < .05) { h.tx = null; h.wait = rnd(1, h.kind === 'hens' ? 3 : 6); continue; }
+    h.face = Math.atan2(dy, dx); h.x += dx / d * Math.min(sp, d); h.y += dy / d * Math.min(sp, d);
+  }
+}
+const nearAnimal = () => { let best = null, bd = 30; for (const h of herd) { const [x, y] = HL(h.x, h.y), d = Math.hypot(x - player.x, y - player.y); if (d < bd) { bd = d; best = h; } } return best; };
+const heartsOf = a => '♥'.repeat(Math.round(a.love / 2)) + '♡'.repeat(5 - Math.round(a.love / 2));
+function petAnimal(h) {
+  const a = h.a; h.pet = 1.2; h.wait = 1.5;
+  blip(h.kind === 'hens' ? 1100 : 300, .08, .04);
+  if (a.pet !== today()) { a.pet = today(); a.love = Math.min(10, a.love + 1); toast(`You pet ${a.n} ${ANIMAL[h.kind].e} ${heartsOf(a)}`, 'pet', 'good'); saveGame(); }
+  else toast(`${a.n} ${h.kind === 'hens' ? 'clucks happily' : 'moos happily'} — you already gave ${h.kind === 'hens' ? 'her' : 'her'} a pet today`, 'pet');
+}
+function ranchNewDay(day) {
+  if (!ranch) return;
+  if (fam.spouse && (ranch.hens.length || ranch.cows.length)) {   // your spouse feeds the animals if you forgot
+    let fed = false; for (const kind of ['hens', 'cows']) if (ranch[kind].length && ranch.fed[kind] < day - 1) { ranch.fed[kind] = day - 1; fed = true; }
+    if (fed) toast(`🌾 ${npcName(fam.spouse).split(' ')[0]} fed the animals for you last night`, null, 'good');
+  }
+  for (const kind of ['hens', 'cows']) {
+    const L = ranch[kind], A = ANIMAL[kind]; if (!L.length) continue;
+    if (ranch.fed[kind] >= day - 1) {
+      const love = L.reduce((s, a) => s + a.love, 0) / L.length, mult = love >= 7 ? 1.5 : love >= 4 ? 1.2 : 1;
+      if (kind === 'hens') ranch.eggs = Math.min(150, ranch.eggs + Math.round(L.length * mult));
+      else ranch.milk = Math.min(600, ranch.milk + Math.round(L.length * 20 * mult));
+    } else { L.forEach(a => a.love = Math.max(0, a.love - 1)); toast(`${A.e} Your ${kind} were hungry yesterday — feed them at the ${A.home}`, null, 'bad'); }
+  }
+  if (season === 0 && !ranch.spring) {   // babies in spring
+    ranch.spring = true;
+    const chicks = ranch.hens.length >= 2 ? Math.min(ANIMAL.hens.max - ranch.hens.length, 1 + Math.floor(Math.random() * 3)) : 0;
+    for (let k = 0; k < chicks; k++) ranch.hens.push(newAnimal('hens'));
+    const calf = ranch.cows.length >= 2 && ranch.cows.length < ANIMAL.cows.max && Math.random() < .7;
+    if (calf) ranch.cows.push(newAnimal('cows'));
+    if (chicks || calf) { const t = [chicks ? `${chicks} chick${chicks > 1 ? 's' : ''} hatched` : '', calf ? `a calf named ${ranch.cows[ranch.cows.length - 1].n} was born` : ''].filter(Boolean).join(' and '); setTimeout(() => { toast(`🐣 Spring babies! ${cap1(t)}!`, null, 'good'); addMoment('🐣', `Spring babies — ${t}`, true); }, 2500); syncHerd(); }
+  }
+  if (season !== 0) ranch.spring = false;
+}
+function openPen(kind) {
+  const A = ANIMAL[kind], L = ranch[kind], fedToday = ranch.fed[kind] >= today(), have = kind === 'hens' ? ranch.eggs : ranch.milk;
+  const rows = L.map(a => `<div class="prow"><span class="pe">${A.e}</span><div><b>${a.n}</b> <span class="up">${heartsOf(a)}</span><div class="muted">${a.pet === today() ? 'Petted today ✓' : 'Wants a pet — walk up and press E'}</div></div></div>`).join('');
+  openModal(`<h1>${A.e} ${kind === 'hens' ? 'Chicken coop' : 'Barn'}</h1>
+    <p class="muted">${L.length} ${L.length === 1 ? A.one : kind} · happy animals give more ${A.item}. Feed them every day and give each one a pet!${fam.spouse ? ` ${npcName(fam.spouse).split(' ')[0]} feeds them if you forget.` : ''}</p>
+    <div class="row-btns"><button data-act="feed" ${fedToday ? 'disabled' : ''}>${fedToday ? 'Fed today ✓' : `🌾 Feed them (${fmt(A.feed * L.length)})`}</button>
+    <button data-act="sell" ${have ? '' : 'disabled'}>${have ? `Collect & sell ${have} ${A.unit}${kind === 'hens' && have > 1 ? 's' : ''} — ${fmt(have * A.price)}` : `No ${A.item} yet — check tomorrow`}</button></div>
+    ${rows}
+    <div class="row-btns">${L.length < A.max ? `<button class="sec" data-act="buy">Buy another ${A.one} (${fmt(A.add)})</button>` : ''}<button class="sec" data-act="close">Close</button></div>`, {
+    feed: () => { const c = A.feed * L.length; if (money < c) return toast("Not enough money for feed", 'feed', 'bad'); money -= c; ranch.fed[kind] = today(); toast(`${A.e} Fed! ${kind === 'hens' ? 'Cluck cluck!' : 'Moooo!'}`, null, 'good'); saveGame(); openPen(kind); },
+    sell: () => { const v = have * A.price; money += v; stats.earned += v; stats[A.item] = (stats[A.item] || 0) + have; if (kind === 'hens') ranch.eggs = 0; else ranch.milk = 0; toast(`🧺 Sold ${have} ${A.unit}${kind === 'hens' && have > 1 ? 's' : ''} for ${fmt(v)}`, null, 'good'); sfxDing(); saveGame(); openPen(kind); },
+    buy: () => { if (money < A.add) return toast("You can't afford that yet", 'buy', 'bad'); money -= A.add; const a = newAnimal(kind); L.push(a); syncHerd(); toast(`${A.e} Welcome, ${a.n}!`, null, 'good'); saveGame(); openPen(kind); },
+    close: closeModal,
+  });
+}
+function clearYardFor(x0, y0, x1, y1) {   // building a coop/barn over decorations refunds them
+  fam.yard = (fam.yard || []).filter(d => { const I = YARD[d.i], s = I && I.big ? 2 : 1, hit = d.x < x1 + 1 && d.x + s > x0 && d.y < y1 + 1 && d.y + s > y0; if (hit && I) money += I.p; return !hit; });
+}
+function buyRanch(what) {
+  const price = what === 'coop' ? COOP_PRICE : what === 'barn' ? BARN_PRICE : HORSE_PRICE;
+  if (money < price) { toast("You can't afford that yet", 'buy', 'bad'); return false; }
+  if (what === 'horse') {
+    const coat = pickOne(HORSE_COATS);
+    openNameModal('🐎 Your very own horse!', 'Ride it anywhere — press E next to it to climb on. What is your horse called?', pickOne(['Maple', 'Thunder', 'Daisy', 'Cinnamon', 'Scout', 'Starlight', 'Biscuit', 'Comet']), name => {
+      money -= price; ranch.horse = { name, coat };
+      const [x, y] = HL(14, 16); const v = makeVehicle('horse', x, y, 0); vehicles.push(v); syncHerd(); saveGame();
+      toast(`🐎 ${name} is waiting in the pasture!`, null, 'good');
+    });
+    return true;
+  }
+  money -= price;
+  if (what === 'coop') { ranch.coop = true; clearYardFor(4, 10, 10, 18); for (let k = 0; k < 4; k++) ranch.hens.push(newAnimal('hens')); ranch.fed.hens = today(); toast('🐔 Your chicken coop is built — say hi to your 4 hens!', null, 'good'); }
+  else { ranch.barn = true; clearYardFor(11, 10, 19, 18); for (let k = 0; k < 2; k++) ranch.cows.push(newAnimal('cows')); ranch.fed.cows = today(); toast('🐄 Your barn and pasture are ready — meet your 2 cows!', null, 'good'); }
+  if (season === 0) ranch.spring = true;
+  syncHerd(); saveGame(); return true;
+}
+function animalsHTML() {
+  const r = ranch, rows = [];
+  rows.push(r.coop ? row('🐔 Chicken coop', `${r.hens.length} hens · ${r.eggs} eggs waiting`, '', '<button class="sec" data-act="pen" data-arg="hens">Visit</button>') : row('🐔 Chicken coop + 4 hens', 'Fresh eggs every morning. Pet them and they lay more!', fmt(COOP_PRICE), buyBtn('ranch', 'coop', COOP_PRICE, 'Build')));
+  rows.push(r.barn ? row('🐄 Barn & pasture', `${r.cows.length} cows · ${r.milk} L of milk waiting`, '', '<button class="sec" data-act="pen" data-arg="cows">Visit</button>') : row('🐄 Barn, pasture + 2 cows', 'Milk every day. Calves are born in spring!', fmt(BARN_PRICE), buyBtn('ranch', 'barn', BARN_PRICE, 'Build')));
+  rows.push(r.horse ? row(`🐎 ${r.horse.name}`, 'Your horse — press E next to it to ride', '', '') : row('🐎 A horse of your own', 'Ride around the valley. No crashes — just "Whoa!"', fmt(HORSE_PRICE), buyBtn('ranch', 'horse', HORSE_PRICE, 'Buy')));
+  return `<h2>🐾 Animals</h2><table>${rows.join('')}</table>`;
+}
+function drawHen(g, x, y, a, t, pet) {
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(1.4, 1.4);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(1, 2, 6, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#fbf6ea'; g.beginPath(); g.ellipse(0, 0, 6, 4.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#e8dcc4'; g.beginPath(); g.ellipse(-2, 0, 3.5, 3, 0, 0, 7); g.fill();
+  const bob = Math.sin(t * 7) > .7 ? 1.5 : 0;
+  g.fillStyle = '#fbf6ea'; g.beginPath(); g.arc(5 + bob, 0, 2.8, 0, 7); g.fill();
+  g.fillStyle = '#e74c3c'; g.fillRect(4 + bob, -1, 2.5, 2); g.fillStyle = '#f39c12'; g.beginPath(); g.moveTo(7.5 + bob, -1); g.lineTo(10 + bob, 0); g.lineTo(7.5 + bob, 1); g.fill();
+  g.restore();
+  if (pet > 0) { g.font = '12px system-ui'; g.textAlign = 'center'; g.fillText('❤', x, y - 10 - (1.2 - pet) * 10); }
+}
+function drawCow(g, x, y, a, t, pet, k) {
+  g.save(); g.translate(x, y); g.rotate(a);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(3, 4, 20, 11, 0, 0, 7); g.fill();
+  g.fillStyle = '#f7f4ee'; g.beginPath(); g.ellipse(0, 0, 18, 10.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#2b2522'; for (const [sx, sy, r] of [[-7, -4, 5], [4, 5, 4], [8, -5, 3], [-11, 5, 3]]) { g.beginPath(); g.ellipse(sx + (k % 3) - 1, sy, r, r * .8, k, 0, 7); g.fill(); }
+  g.strokeStyle = '#2b2522'; g.lineWidth = 2; g.beginPath(); g.moveTo(-17, 0); g.lineTo(-22, Math.sin(t * 3 + k) * 4); g.stroke();
+  const nod = Math.sin(t * 1.3 + k) * 1.5;
+  g.fillStyle = '#f7f4ee'; g.beginPath(); g.ellipse(20 + nod, 0, 7, 6, 0, 0, 7); g.fill();
+  g.fillStyle = '#f2b5b5'; g.beginPath(); g.ellipse(25 + nod, 0, 3.5, 4.5, 0, 0, 7); g.fill();
+  g.fillStyle = '#2b2522'; g.beginPath(); g.ellipse(17 + nod, -6.5, 3, 2, -.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(17 + nod, 6.5, 3, 2, .4, 0, 7); g.fill();
+  g.fillStyle = '#e8e2d0'; g.fillRect(15 + nod, -4.5, 2, 2); g.fillRect(15 + nod, 2.5, 2, 2);
+  g.restore();
+  if (pet > 0) { g.font = '15px system-ui'; g.textAlign = 'center'; g.fillText('❤', x, y - 16 - (1.2 - pet) * 12); }
+}
+function drawRanch(g, now) {
+  if (!ranch || (!ranch.coop && !ranch.barn)) return;
+  const P = TS, t = now / 1000, winter = season === 3;
+  const fence = (x0, y0, x1, y1, gap) => {
+    g.strokeStyle = '#8a6a43'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x0 * P, y0 * P); g.lineTo(x1 * P, y0 * P); g.lineTo(x1 * P, y1 * P); g.lineTo(gap[1] * P, y1 * P); g.moveTo(gap[0] * P, y1 * P); g.lineTo(x0 * P, y1 * P); g.lineTo(x0 * P, y0 * P); g.stroke();
+    g.fillStyle = '#6b4a2a'; for (let x = x0; x <= x1 + .01; x += 1) for (const y of [y0, y1]) if (!(y === y1 && x > gap[0] && x < gap[1])) g.fillRect(x * P - 2, y * P - 2, 4, 4);
+    for (let y = y0; y <= y1 + .01; y += 1) for (const x of [x0, x1]) g.fillRect(x * P - 2, y * P - 2, 4, 4);
+  };
+  if (ranch.coop) {
+    g.fillStyle = winter ? 'rgba(240,244,250,.35)' : 'rgba(150,120,70,.35)'; g.fillRect(5 * P, 11 * P, 5 * P, 7 * P);
+    fence(5, 11, 10, 18, [7, 8.2]);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(5.3 * P + 4, 11.2 * P + 4, 2.6 * P, 2.4 * P);
+    g.fillStyle = '#c0392b'; g.fillRect(5.3 * P, 11.2 * P, 2.6 * P, 2.4 * P);
+    g.fillStyle = winter ? '#f4f7fb' : '#8e2b20'; g.fillRect(5.2 * P, 11.1 * P, 2.8 * P, 1.2 * P); g.fillStyle = winter ? '#dfe6ee' : '#6e2018'; g.fillRect(5.2 * P, 12.3 * P, 2.8 * P, .3 * P);
+    g.fillStyle = '#f3ead2'; g.fillRect(6.3 * P, 13 * P, .6 * P, .6 * P); g.fillStyle = '#3b2a1a'; g.fillRect(6.4 * P, 13.1 * P, .4 * P, .5 * P);
+    g.fillStyle = '#d9b46a'; g.fillRect(8.4 * P, 12 * P, 1.2 * P, .5 * P);   // feeder
+    if (ranch.eggs) { g.font = '12px system-ui'; g.textAlign = 'center'; for (let k = 0; k < Math.min(6, ranch.eggs); k++) g.fillText('🥚', (5.7 + k * .4) * P, 14.1 * P); }
+  }
+  if (ranch.barn) {
+    g.fillStyle = winter ? 'rgba(240,244,250,.25)' : 'rgba(110,170,70,.35)'; g.fillRect(11 * P, 11 * P, 8 * P, 7 * P);
+    fence(11, 11, 19, 18, [13, 14.5]);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(15.8 * P + 5, 11.2 * P + 5, 3 * P, 2.6 * P);
+    g.fillStyle = '#a3322a'; g.fillRect(15.8 * P, 11.2 * P, 3 * P, 2.6 * P);
+    g.fillStyle = winter ? '#f4f7fb' : '#5a5f66'; g.fillRect(15.7 * P, 11.1 * P, 3.2 * P, 1.3 * P); g.fillStyle = winter ? '#dfe6ee' : '#454a50'; g.fillRect(15.7 * P, 12.4 * P, 3.2 * P, .3 * P);
+    g.strokeStyle = '#f3ead2'; g.lineWidth = 2; const dx = 16.7 * P, dy = 12.9 * P; g.strokeRect(dx, dy, .9 * P, .8 * P); g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + .9 * P, dy + .8 * P); g.moveTo(dx + .9 * P, dy); g.lineTo(dx, dy + .8 * P); g.stroke();
+    g.fillStyle = '#7f8c8d'; g.fillRect(12 * P, 12 * P, 1.6 * P, .55 * P); g.fillStyle = winter ? '#dfeaf2' : '#5dade2'; g.fillRect(12.1 * P, 12.08 * P, 1.4 * P, .4 * P);   // water trough
+    g.fillStyle = '#e6c35c'; g.beginPath(); g.arc(14.6 * P, 12.4 * P, .45 * P, 0, 7); g.fill(); g.strokeStyle = '#b8923a'; g.lineWidth = 1; g.beginPath(); g.arc(14.6 * P, 12.4 * P, .3 * P, 0, 7); g.stroke();   // hay
+  }
+  herd.forEach((h, k) => h.kind === 'hens' ? drawHen(g, h.x * P, h.y * P, h.face, h.t, h.pet) : drawCow(g, h.x * P, h.y * P, h.face, h.t, h.pet, k));
+}
+// ---------------- family album ----------------
+const photoKey = () => 'bb.photos.' + saveKey();
+let photos = null, photoQ = null;
+function loadPhotos() { if (photos && photos._k === photoKey()) return; try { photos = JSON.parse(localStorage.getItem(photoKey()) || '{}'); } catch (e) { photos = {}; } photos._k = photoKey(); }
+function storePhotos() {
+  const keep = new Set((fam.album || []).map(a => a.id));
+  for (const k of Object.keys(photos)) if (k !== '_k' && !keep.has(k)) delete photos[k];
+  const ids = (fam.album || []).map(a => a.id).filter(id => photos[id]);
+  while (ids.length > 36) delete photos[ids.shift()];
+  for (let tries = 0; tries < 30; tries++) {
+    try { const o = Object.assign({}, photos); delete o._k; localStorage.setItem(photoKey(), JSON.stringify(o)); return; }
+    catch (e) { const id = ids.shift(); if (!id) return; delete photos[id]; }   // out of room: let the oldest photos go (the album entry stays)
+  }
+}
+const newPhotoId = () => 'p' + Date.now().toString(36) + Math.floor(Math.random() * 999);
+function snap(id) {
+  const W = 260, H = Math.round(W * VH / VW), c = document.createElement('canvas'); c.width = W; c.height = H;
+  try { c.getContext('2d').drawImage(cv, 0, 0, W, H); loadPhotos(); photos[id] = c.toDataURL('image/jpeg', .62); storePhotos(); } catch (e) { return; }
+  const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f); setTimeout(() => f.remove(), 500); blip(1500, .04, .05);
+}
+function addMoment(e, t, photo, img) {
+  fam.album = fam.album || [];
+  const id = newPhotoId(); fam.album.push({ id, d: today(), e, t });
+  if (img) { loadPhotos(); photos[id] = img; storePhotos(); }
+  else if (photo) photoQ = { id, t: 0, until: performance.now() + 20000 };
+  toast(`📖 New page in your family album: ${t}`, 'album', 'good'); saveGame();
+  return id;
+}
+function updatePhotoQ(dt) {
+  if (!photoQ) return;
+  if (performance.now() > photoQ.until) { photoQ = null; return; }
+  if (modalOpen || mini || bigMap || decor) { photoQ.t = 0; return; }
+  photoQ.t += dt; if (photoQ.t > 1.1) { snap(photoQ.id); photoQ = null; }
+}
+function openAlbum(back) {
+  loadPhotos();
+  const L = (fam.album || []).map((a, k) => ({ a, k })).reverse();
+  const cards = L.map(({ a, k }, j) => `<button class="pol" style="--r:${((j * 37) % 7 - 3) * .6}deg" data-act="view" data-arg="${k}"><div class="pimg">${photos[a.id] ? `<img src="${photos[a.id]}" alt="">` : `<span>${a.e}</span>`}</div><div class="pcap">${a.t}</div><div class="pday">${a.d < 0 ? 'Before day 1' : `Day ${a.d + 1}`}</div></button>`).join('');
+  openModal(`<h1>📖 ${fam.farmName} family album</h1><p class="muted">Weddings, babies, birthdays, holidays and firsts — they all end up here. Snap your own photos too!</p>
+    <div class="row-btns"><button data-act="snap">📸 Take a photo now</button><button class="sec" data-act="close">Close</button></div>
+    <div class="album">${cards || '<p class="muted">No pages yet — your first big moment will go here.</p>'}</div>`, {
+    snap: takePhoto,
+    view: k => { const a = fam.album[+k]; openModal(`<h1>${a.e} ${a.t}</h1><p class="muted">Day ${a.d + 1}</p>${photos[a.id] ? `<img src="${photos[a.id]}" alt="" style="width:100%;border-radius:6px;border:6px solid #fdfaf0">` : `<div style="font-size:90px;text-align:center">${a.e}</div>`}<div class="row-btns"><button data-act="back">Back to album</button></div>`, { back: () => openAlbum(back) }); },
+    close: back || closeModal,
+  });
+}
+function takePhoto() {
+  closeModal();
+  setTimeout(() => {
+    const id = newPhotoId(); snap(id);
+    openNameModal('📸 Snap!', 'Write a caption for your photo:', `A day on ${fam.farmName}`, cap => { fam.album = fam.album || []; fam.album.push({ id, d: today(), e: '📸', t: cap }); saveGame(); openAlbum(); });
+  }, 350);
+}
+function kidDrawing(kid) {
+  const c = document.createElement('canvas'); c.width = 260; c.height = 180; const g = c.getContext('2d'), R = Math.random, j = n => (R() - .5) * n;
+  g.fillStyle = '#fffdf6'; g.fillRect(0, 0, 260, 180); g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (pts, col, w) => { g.strokeStyle = col; g.lineWidth = w || 3; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + j(2), y + j(2)) : g.moveTo(x, y)); g.stroke(); };
+  g.fillStyle = '#ffd84a'; g.beginPath(); g.arc(36, 34, 16, 0, 7); g.fill(); for (let k = 0; k < 9; k++) { const a = k * .7; line([[36 + Math.cos(a) * 21, 34 + Math.sin(a) * 21], [36 + Math.cos(a) * 30, 34 + Math.sin(a) * 30]], '#f5b31a'); }
+  for (let x = 0; x < 260; x += 6) line([[x, 140 + Math.sin(x / 15) * 3], [x + 4, 140 + j(4)]], '#5cb85c', 4);
+  line([[150, 140], [150, 95], [210, 95], [210, 140], [150, 140]], '#e74c3c', 4); line([[144, 97], [180, 66], [216, 97]], '#8e2b20', 4);
+  line([[173, 140], [173, 118], [187, 118], [187, 140]], '#6b4a2a', 3); line([[158, 104], [168, 104], [168, 114], [158, 114], [158, 104]], '#3fa9f5', 3);
+  const people = [['#2f5d9a', 1]].concat(fam.spouse ? [['#d35400', 1]] : []).concat(fam.kids.map((k, i) => [KID_SHIRTS[i % KID_SHIRTS.length], .7]));
+  people.forEach(([col, s], i) => { const x = 22 + i * 24, top = 140 - 44 * s; g.strokeStyle = '#3b2a1a'; g.lineWidth = 2; g.beginPath(); g.arc(x, top, 6 * s, 0, 7); g.stroke(); line([[x, top + 6 * s], [x, top + 26 * s]], col, 4); line([[x - 9 * s, top + 14 * s], [x + 9 * s, top + 14 * s]], col, 3); line([[x, top + 26 * s], [x - 6 * s, 140], [x, top + 26 * s], [x + 6 * s, 140]], '#3b2a1a', 2); });
+  if (fam.dog) { line([[110, 134], [126, 134]], fam.dog.color, 6); g.fillStyle = fam.dog.color; g.beginPath(); g.arc(128, 129, 5, 0, 7); g.fill(); }
+  if (R() < .6) { line([[220, 150], [252, 150], [252, 132], [234, 132], [234, 122], [222, 122], [220, 150]], '#3a8f4f', 4); g.strokeStyle = '#222'; g.lineWidth = 3; g.beginPath(); g.arc(228, 154, 7, 0, 7); g.arc(248, 155, 4, 0, 7); g.stroke(); }
+  else if (ranch && ranch.cows.length) { g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); g.ellipse(236, 140, 16, 9, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#222'; g.beginPath(); g.arc(232, 138, 4, 0, 7); g.fill(); }
+  line([[90, 30], [100, 24], [110, 30]], '#555', 2); line([[118, 44], [126, 39], [134, 44]], '#555', 2);
+  g.fillStyle = '#c0392b'; g.font = 'bold 15px "Comic Sans MS", "Chalkboard SE", cursive'; g.fillText(`by ${kid.name} ♥`, 150, 172);
+  return c.toDataURL('image/jpeg', .75);
+}
+// ---------------- family moments ----------------
+const HOLIDAYS = ['🧺 Spring picnic', '🍔 Summer barbecue', '🥧 Harvest supper', '🎄 Winter feast'];
+const MILESTONES = [
+  ['harvest', '🌾', () => 'Our first harvest!', () => stats.harvested > 0],
+  ['field2', '🗺️', () => 'Bought a second field', () => FIELDS.filter(f => f.owned).length >= 2],
+  ['house1', '🏡', () => 'Built the Family Home', () => fam.house >= 1],
+  ['house2', '🏰', () => 'Built the Country Manor', () => fam.house >= 2],
+  ['animals', '🐔', () => 'Our first farm animals', () => ranch && (ranch.coop || ranch.barn)],
+  ['horse', '🐎', () => `${ranch.horse.name} the horse came home`, () => ranch && ranch.horse],
+  ['dog', '🐕', () => `${fam.dog.name} joined the family`, () => !!fam.dog],
+  ['rodeo', '🤠', () => 'Won at the rodeo!', () => (stats.barrelWins || 0) + (stats.bullWins || 0) > 0],
+  ['fish10', '🐟', () => 'Caught 10 fish', () => (stats.fish || 0) >= 10],
+  ['ribbon', '🎀', () => 'Blue ribbon for the prettiest farm!', () => !!stats.blueRibbon],
+];
+let camFocus = null, momentT = 0;
+function backfillAlbum() {   // older farms: put the big moments they already had into the album
+  fam.ms = {}; fam.album = fam.album || [];
+  if (fam.spouse && fam.wedDay >= 0) fam.album.push({ id: newPhotoId(), d: fam.wedDay, e: '💒', t: `Married ${npcName(fam.spouse)}` });
+  fam.kids.forEach(k => fam.album.push({ id: newPhotoId() + k.name, d: k.born, e: '👶', t: `${k.name} was born` }));
+  for (const [id, e, t, ok] of MILESTONES) if (ok()) { fam.ms[id] = true; if (id === 'dog') fam.album.push({ id: newPhotoId() + 'd', d: today(), e, t: t() }); }
+  fam.album.sort((a, b) => a.d - b.d);
+}
+function momentsTick(dt) {
+  if (!fam || !started) return;
+  if (!fam.ms) backfillAlbum();
+  momentT += dt; if (momentT < 1) return; momentT = 0;
+  for (const [id, e, t, ok] of MILESTONES) if (!fam.ms[id] && ok()) { fam.ms[id] = true; addMoment(e, t(), true); return; }
+  const day = today(), hr = (gameTime % 1440) / 60;
+  if (fam.mDay !== day) {
+    fam.mDay = day;
+    if (fam.ev && fam.ev.day < day && !fam.ev.done) toast(`😢 You missed ${fam.ev.kind === 'bday' ? `${fam.ev.who}'s birthday party` : `the ${fam.ev.what.slice(3).toLowerCase()}`}. Next time!`, null, 'bad');
+    fam.ev = null;
+    for (const k of fam.kids) {
+      const age = day - k.born;
+      if (age === 3) addMoment('🎒', `${k.name}'s first day of school`, atHome());
+      if (age === 10) addMoment('🧢', `${k.name} is old enough to help on the farm`, atHome());
+      if (age > 0 && age % 7 === 0 && !fam.ev) fam.ev = { day, kind: 'bday', who: k.name };
+    }
+    if (!fam.ev && dayOfSeason(day) === 0 && day > 0 && (fam.spouse || fam.kids.length)) fam.ev = { day, kind: 'hol', what: HOLIDAYS[season] };
+    if (fam.ev) setTimeout(() => toast(fam.ev.kind === 'bday' ? `🎂 It's ${fam.ev.who}'s birthday! Party at home this evening — be home after 4 PM` : `${fam.ev.what} tonight! The family's eating together — be home after 4 PM`, 'party', 'good'), 3000);
+    if (fam.spouse && fam.wedDay >= 0 && day > fam.wedDay && (day - fam.wedDay) % 28 === 0) {
+      const g = 10 * Math.round(rnd(15, 40)); money += g; stats.earned += g;
+      addMoment('💐', `Our ${(day - fam.wedDay) / 28 === 1 ? 'first' : ''} wedding anniversary`.replace('  ', ' '), atHome());
+      toast(`💐 Happy anniversary! ${npcName(fam.spouse).split(' ')[0]} baked your favourite pie and saved up ${fmt(g)} for a treat`, null, 'good');
+    }
+    if (fam.kids.some(k => kidStage(k) === 'child') && Math.random() < .2) fam.drawing = pickOne(fam.kids.filter(k => kidStage(k) === 'child')).name;
+  }
+  const ev = fam.ev;
+  if (ev && ev.day === day && !ev.done && hr >= 16 && atHome() && !modalOpen && !mini && !bigMap && !decor) celebrate(ev);
+  if (fam.drawing && atHome() && !driving && !modalOpen && !mini && !bigMap && !decor && !(ev && ev.showT > 0)) {
+    const kid = fam.kids.find(k => k.name === fam.drawing); fam.drawing = null;
+    if (kid) { const img = kidDrawing(kid);
+      openModal(`<h1>🖍️ ${kid.name} drew you a picture!</h1><img src="${img}" alt="" style="width:100%;border-radius:6px;border:6px solid #fdfaf0"><p class="muted">"It's our family and the farm!"</p><div class="row-btns"><button data-act="ok">🧲 Put it on the fridge</button></div>`,
+        { ok: () => { closeModal(); addMoment('🖍️', `${kid.name}'s drawing of our family`, false, img); friend('kid' + fam.kids.indexOf(kid), 1, true); } }); }
+  }
+}
+function celebrate(ev) {
+  ev.done = true; ev.showT = 40;
+  const [cx, cy] = HL(6.5, 25.7); camFocus = { x: cx, y: cy + 10, until: performance.now() + 3500 };
+  npcs.filter(n => n.family || (fam.spouse && n.id === fam.spouse)).forEach((n, i, A) => { const a = i / Math.max(1, A.length) * Math.PI * 2; n.x = cx + Math.cos(a) * 46; n.y = cy + 12 + Math.sin(a) * 26; n.tx = null; n.wait = 6; });
+  for (let k = 0; k < 60; k++) emit(cx + rnd(-60, 60), cy - 20, pickOne(['#ff7a9a', '#ffd34d', '#7ad3ff', '#9df09d', '#ffffff']), 1, 40, 2.5, 80, 3, -40);
+  sfxDing(); setTimeout(sfxDing, 250);
+  if (fam.spouse) friend(fam.spouse, 1, true); fam.kids.forEach((k, i) => npcState['kid' + i] && friend('kid' + i, 1, true));
+  if (ev.kind === 'bday') { toast(`🎉 Happy birthday, ${ev.who}! They loved the party.`, null, 'good'); addMoment('🎂', `${ev.who}'s birthday party`, true); }
+  else { toast(`${ev.what} — everyone's together. What a night!`, null, 'good'); addMoment(ev.what.slice(0, 2), `${ev.what.slice(3)} with the family`, true); }
+}
+function drawParty(g, now) {
+  const ev = fam.ev; if (!ev || !ev.done || !(ev.showT > 0) || ev.day !== today()) return;
+  ev.showT -= 1 / 60;
+  const P = TS, x = 6.5 * P, y = 25.7 * P, t = now / 1000;
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 40, y - 10, 84, 28);
+  g.fillStyle = ev.kind === 'bday' ? '#f6d1e0' : '#e9d3a8'; g.fillRect(x - 42, y - 13, 84, 26);
+  g.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 7; k++) g.fillRect(x - 42 + k * 12, y - 13, 6, 26);
+  if (ev.kind === 'bday') {
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill(); g.fillStyle = '#ff7a9a'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+    for (let k = 0; k < 5; k++) { const a = k * 1.25; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4 - 2 - Math.sin(t * 12 + k), 1.6, 0, 7); g.fill(); }
+    for (let k = 0; k < 4; k++) { const bx = x - 54 + k * 36, by = y - 36 + Math.sin(t * 2 + k) * 4; g.strokeStyle = '#999'; g.lineWidth = 1; g.beginPath(); g.moveTo(bx, by + 9); g.lineTo(bx + 2, y - 12); g.stroke(); g.fillStyle = ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6'][k]; g.beginPath(); g.ellipse(bx, by, 7, 9, 0, 0, 7); g.fill(); }
+  } else {
+    g.font = '16px system-ui'; g.textAlign = 'center'; g.fillText(ev.what.slice(0, 2), x - 18, y + 6); g.fillText('🥗', x + 2, y + 6); g.fillText('🥤', x + 22, y + 6);
+    if (season === 3) for (let k = 0; k < 9; k++) { g.fillStyle = ['#e74c3c', '#2ecc71', '#f1c40f'][k % 3]; g.globalAlpha = .6 + .4 * Math.sin(t * 4 + k); g.beginPath(); g.arc(x - 48 + k * 12, y - 22 + Math.sin(k) * 3, 2.5, 0, 7); g.fill(); g.globalAlpha = 1; }
+  }
+}
+// ---------------- decorating ----------------
+const YARD = {
+  flowers:   { e: '🌷', n: 'Flower bed', p: 60, pts: 3 },
+  tree:      { e: '🌳', n: 'Shade tree', p: 120, pts: 4 },
+  bush:      { e: '🌿', n: 'Bush', p: 40, pts: 2 },
+  fence:     { e: '🤍', n: 'Picket fence', p: 25, pts: 1 },
+  bench:     { e: '🪑', n: 'Bench', p: 90, pts: 3 },
+  picnic:    { e: '🧺', n: 'Picnic table', p: 140, pts: 4 },
+  swing:     { e: '🛞', n: 'Tire swing', p: 120, pts: 4 },
+  birdbath:  { e: '🐦', n: 'Bird bath', p: 80, pts: 3 },
+  lamp:      { e: '🏮', n: 'Lamp post', p: 110, pts: 3 },
+  lights:    { e: '✨', n: 'String lights', p: 200, pts: 6 },
+  flag:      { e: '🚩', n: 'Flag pole', p: 150, pts: 4 },
+  gnome:     { e: '🧙', n: 'Garden gnome', p: 40, pts: 2 },
+  scarecrow: { e: '🎃', n: 'Scarecrow', p: 70, pts: 3 },
+  hay:       { e: '🌾', n: 'Hay bales', p: 50, pts: 2 },
+  pond:      { e: '🦆', n: 'Duck pond', p: 400, pts: 10, big: true },
+  treehouse: { e: '🏠', n: 'Treehouse', p: 900, pts: 15, big: true },
+};
+const STYLE_LEVELS = [[0, 'Plain'], [15, 'Tidy'], [40, 'Cozy'], [80, 'Charming'], [140, 'Picture-perfect']];
+function styleScore() { const Y = fam.yard || []; const kinds = new Set(Y.map(d => d.i)).size; return Math.round(Y.reduce((s, d) => s + (YARD[d.i] ? YARD[d.i].pts : 0), 0) * (1 + .04 * kinds)); }
+const styleName = s => STYLE_LEVELS.filter(([n]) => s >= n).pop()[1];
+let decor = null;
+function yardFree(x, y, big) {
+  const s = big ? 2 : 1;
+  for (let yy = y; yy < y + s; yy++) for (let xx = x; xx < x + s; xx++) {
+    if (xx < 0 || xx > 19 || yy < 10 || yy > 29) return false;
+    const tt = getT(xx + HOME_SHIFT[0], yy + HOME_SHIFT[1]); if (tt !== T.GRASS && tt !== T.YARD && tt !== T.DIRT) return false;
+    if (ranch && ranch.coop && xx >= 5 && xx <= 7 && yy >= 11 && yy <= 13) return false;
+    if (ranch && ranch.barn && xx >= 15 && xx <= 18 && yy >= 11 && yy <= 13) return false;
+  }
+  return !yardAt(x, y, s);
+}
+function yardAt(x, y, s) { s = s || 1; return (fam.yard || []).find(d => { const ds = YARD[d.i] && YARD[d.i].big ? 2 : 1; return d.x < x + s && d.x + ds > x && d.y < y + s && d.y + ds > y; }); }
+function openDecor() {
+  closeModal(); if (driving) { driving.speed = 0; }
+  fam.yard = fam.yard || [];
+  decor = { sel: 'flowers', rm: false, hover: null, z0: zoom };
+  zoom = clamp(Math.min(VW / (23 * TS), (VH - 150) / (22 * TS)), .42, 1.3);
+  const [cx, cy] = HL(10, 20); camX = cx; camY = cy;
+  document.body.classList.add('decor'); decorBar();
+}
+function closeDecor() {
+  if (!decor) return; zoom = decor.z0; decor = null; document.body.classList.remove('decor');
+  const b = document.getElementById('decorbar'); if (b) b.remove(); saveGame();
+}
+function decorBar() {
+  let b = document.getElementById('decorbar'); if (!b) { b = document.createElement('div'); b.id = 'decorbar'; b.className = 'panel'; document.body.appendChild(b); }
+  const s = styleScore();
+  b.innerHTML = `<div class="dtop"><b>🎨 Decorate your yard</b><span>🌟 Farm style: <b>${s}</b> · ${styleName(s)}</span><span class="muted">${isTouch ? 'Tap' : 'Click'} the yard to place · ${fmt(money)}</span><button class="dbtn ${decor.rm ? 'on' : ''}" data-d="rm">🧹 Pick up</button><button class="dbtn done" data-d="done">✓ Done</button></div>
+    <div class="ditems">${Object.entries(YARD).map(([id, I]) => `<button class="dbtn ${!decor.rm && decor.sel === id ? 'on' : ''}" data-d="${id}" title="${I.n}"><span>${I.e}</span><small>${I.n}<br>${fmt(I.p)}</small></button>`).join('')}</div>`;
+  b.onclick = e => { const t = e.target.closest('[data-d]'); if (!t) return; const d = t.dataset.d; audio();
+    if (d === 'done') { closeDecor(); toast(`🌟 Farm style: ${styleScore()} — ${styleName(styleScore())}`, 'style', 'good'); return; }
+    if (d === 'rm') decor.rm = !decor.rm; else { decor.sel = d; decor.rm = false; } decorBar(); };
+}
+function decorTile(cx, cy) { const [wx, wy] = toWorld(cx, cy), [x, y] = toHL(wx, wy), I = YARD[decor.sel]; return I && I.big && !decor.rm ? [Math.round(x - 1), Math.round(y - 1)] : [Math.floor(x), Math.floor(y)]; }
+function decorClick(cx, cy) {
+  const [x, y] = decorTile(cx, cy);
+  if (decor.rm) {
+    const d = yardAt(x, y); if (!d) return;
+    fam.yard = fam.yard.filter(q => q !== d); money += YARD[d.i].p; toast(`Picked up the ${YARD[d.i].n.toLowerCase()} (+${fmt(YARD[d.i].p)} back)`, 'decor'); decorBar(); return;
+  }
+  const I = YARD[decor.sel];
+  if (!yardFree(x, y, I.big)) { toast("Can't put that there — try an open spot of grass or yard", 'decor', 'bad'); return; }
+  if (money < I.p) { toast(`You need ${fmt(I.p)} for a ${I.n.toLowerCase()}`, 'decor', 'bad'); return; }
+  money -= I.p; fam.yard.push({ i: decor.sel, x, y, s: Math.floor(Math.random() * 1000) }); blip(900, .05, .04);
+  emit(...HL(x + (I.big ? 1 : .5), y + (I.big ? 1 : .5)), '#ffe27a', 8, 14, .5, 60, 2); decorBar();
+}
+function drawYardItem(g, d, now, ghost) {
+  const I = YARD[d.i]; if (!I) return;
+  const P = TS, x = d.x * P, y = d.y * P, cx = x + (I.big ? P : P / 2), cy = y + (I.big ? P : P / 2), t = now / 1000, s = d.s || 0, w = season === 3, fall = season === 2;
+  const C = (col, r, ox, oy) => { g.fillStyle = col; g.beginPath(); g.arc(cx + (ox || 0), cy + (oy || 0), r, 0, 7); g.fill(); };
+  const sh = (rx, ry) => { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(cx + 3, cy + 4, rx, ry, 0, 0, 7); g.fill(); };
+  switch (d.i) {
+    case 'flowers': { g.fillStyle = '#6e4b2f'; g.fillRect(x + 2, y + 6, P - 4, P - 12); if (!w) { const cols = [['#e74c3c', '#f1c40f'], ['#e84393', '#fd79a8'], ['#9b59b6', '#ffffff'], ['#f39c12', '#e74c3c']][s % 4]; for (let k = 0; k < 6; k++) { g.fillStyle = '#4c9a2a'; g.fillRect(x + 5 + (k % 3) * 9, y + 9 + Math.floor(k / 3) * 8, 3, 3); C(cols[k % 2], 3.2, -10 + (k % 3) * 9 - 6 + 9, -5 + Math.floor(k / 3) * 8); } } else { g.fillStyle = '#f4f7fb'; g.fillRect(x + 3, y + 7, P - 6, 5); } break; }
+    case 'tree': { sh(15, 9); g.fillStyle = '#6b4a2a'; g.fillRect(cx - 3, cy - 2, 6, 8); if (w) { g.strokeStyle = '#5b3a22'; g.lineWidth = 2; for (let k = 0; k < 6; k++) { const a = k * 1.05 + s; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 15, cy + Math.sin(a) * 15); g.stroke(); } C('rgba(255,255,255,.7)', 6, -4, -4); } else { const col = fall ? ['#d35400', '#e67e22', '#c0392b'][s % 3] : '#2f7a2f'; C(shade(col, -15), 16); C(col, 13, -2, -2); C(shade(col, 15), 7, -5, -5); } break; }
+    case 'bush': { sh(11, 7); C(w ? '#e8eef4' : '#3d8b3d', 11); C(w ? '#f8fbff' : '#4fa64f', 7, -3, -3); if (!w && !fall && s % 2) { C('#e74c3c', 1.8, 4, -1); C('#e74c3c', 1.8, -2, 4); } break; }
+    case 'fence': { g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, cy + 2, P, 3); g.fillStyle = '#fbfbf5'; g.fillRect(x, cy - 3, P, 3); g.fillRect(x, cy + 2, P, 2); for (let k = 0; k < 4; k++) g.fillRect(x + 2 + k * 8, cy - 7, 4, 12); break; }
+    case 'bench': { sh(13, 5); g.fillStyle = '#7a5230'; for (let k = 0; k < 3; k++) g.fillRect(x + 3, y + 10 + k * 5, P - 6, 3.5); g.fillStyle = '#333'; g.fillRect(x + 4, y + 9, 2, 14); g.fillRect(x + P - 6, y + 9, 2, 14); break; }
+    case 'picnic': { sh(15, 11); g.fillStyle = '#8a6a43'; g.fillRect(x + 2, y + 3, P - 4, 4); g.fillRect(x + 2, y + P - 7, P - 4, 4); g.fillStyle = '#c0392b'; g.fillRect(x + 4, y + 9, P - 8, P - 18); g.fillStyle = '#fff'; for (let k = 0; k < 3; k++) for (let q = 0; q < 2; q++) if ((k + q) % 2) g.fillRect(x + 4 + k * 8, y + 9 + q * 7, 8, 7); break; }
+    case 'swing': { sh(14, 9); C(w ? '#e8eef4' : fall ? '#d35400' : '#2f7a2f', 13, -2, -6); g.strokeStyle = '#555'; g.lineWidth = 1; const sw = Math.sin(t * 1.5 + s) * 3; g.beginPath(); g.moveTo(cx - 2, cy - 4); g.lineTo(cx + sw, cy + 7); g.stroke(); g.strokeStyle = '#1b1b1b'; g.lineWidth = 3; g.beginPath(); g.arc(cx + sw, cy + 10, 4, 0, 7); g.stroke(); break; }
+    case 'birdbath': { sh(9, 6); C('#9aa1a6', 10); C(w ? '#dfeaf2' : '#7ec8e3', 7); if (!w && Math.sin(t * .7 + s) > -.3) { const hop = Math.abs(Math.sin(t * 5)) * 2; C('#8b5a2b', 2.6, 6, -7 - hop); C('#e67e22', 1, 8.5, -7 - hop); } break; }
+    case 'lamp': { C('rgba(0,0,0,.22)', 5, 2, 3); C('#2c2c2c', 4); const dk = darkness(); C(dk > .2 ? '#fff3b0' : '#f5e6a8', 3); if (dk > .2) { g.fillStyle = `rgba(255,230,140,${dk * .25})`; g.beginPath(); g.arc(cx, cy, 26, 0, 7); g.fill(); } break; }
+    case 'lights': { const dk = darkness(); g.strokeStyle = '#333'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y + 6); g.quadraticCurveTo(cx, y + 20, x + P, y + 6); g.stroke(); for (let k = 0; k < 6; k++) { const u = (k + .5) / 6, bx = x + u * P, by = y + 6 + 4 * (14 / 4) * u * (1 - u) * 2; const on = dk > .15 ? .7 + .3 * Math.sin(t * 3 + k) : .9; g.fillStyle = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#e84393', '#f39c12'][k]; g.globalAlpha = on; g.beginPath(); g.arc(bx, by, 2.6, 0, 7); g.fill(); g.globalAlpha = 1; } break; }
+    case 'flag': { C('rgba(0,0,0,.25)', 3, 2, 2); C('#bdc3c7', 2.5); const wv = Math.sin(t * 4 + s) * 2; for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? '#fff' : '#c0392b'; g.fillRect(cx + 2, cy - 14 + k * 2.4, 20 + (k % 2 ? wv : -wv) * .5, 2.4); } g.fillStyle = '#2f5d9a'; g.fillRect(cx + 2, cy - 14, 8, 6); break; }
+    case 'gnome': { sh(5, 3); C('#3a6ea5', 4.5, 0, 2); C('#f5d0a9', 3, 0, -1); C('#f8f8f8', 3, 0, 1.5); g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(cx - 4, cy - 2); g.lineTo(cx, cy - 11); g.lineTo(cx + 4, cy - 2); g.fill(); break; }
+    case 'scarecrow': { sh(9, 5); g.fillStyle = '#7a5230'; g.fillRect(cx - 1.5, cy - 8, 3, 18); g.fillRect(cx - 11, cy - 3, 22, 3); g.fillStyle = '#c0392b'; g.fillRect(cx - 5, cy - 3, 10, 9); g.fillStyle = '#e6c35c'; g.fillRect(cx - 13, cy - 4, 3, 5); g.fillRect(cx + 10, cy - 4, 3, 5); C('#e6c35c', 4, 0, -9); C('#8b5a2b', 6, 0, -11); C('#a0703e', 3.5, 0, -11); break; }
+    case 'hay': { sh(14, 7); for (const ox of [-6, 7]) { C('#c9a24a', 7.5, ox, ox > 0 ? 2 : -1); g.strokeStyle = '#a88332'; g.lineWidth = 1; g.beginPath(); g.arc(cx + ox, cy + (ox > 0 ? 2 : -1), 4.5, 0, 7); g.stroke(); if (w) C('rgba(255,255,255,.75)', 4, ox - 1, (ox > 0 ? 2 : -1) - 2); } break; }
+    case 'pond': { g.fillStyle = '#7a8a5a'; g.beginPath(); g.ellipse(cx, cy, P - 2, P * .78, 0, 0, 7); g.fill(); g.fillStyle = w ? '#d6e7f2' : '#3d8fc4'; g.beginPath(); g.ellipse(cx, cy, P - 6, P * .66, 0, 0, 7); g.fill(); if (!w) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(cx - 12, cy - 6, 10, 1.5); for (let k = 0; k < 2; k++) { const a = t * .4 + k * 3 + s, dx = cx + Math.cos(a) * 14, dy = cy + Math.sin(a) * 9; C('#fff', 4, dx - cx, dy - cy); C('#2e7d32', 2.2, dx - cx + Math.cos(a + 1.57) * 4, dy - cy + Math.sin(a + 1.57) * 4); } g.fillStyle = '#3d8b3d'; for (let k = 0; k < 5; k++) g.fillRect(cx - P + 6 + k * 3, cy + 8 - k % 2 * 3, 2, 8); } break; }
+    case 'treehouse': { sh(28, 18); C(w ? '#c8d3dc' : fall ? '#c0602a' : '#2f6f2f', 28); C(w ? '#e8eef4' : fall ? '#e08a3a' : '#3d8b3d', 22, -4, -4); g.fillStyle = '#8a6a43'; g.fillRect(cx - 14, cy - 12, 28, 24); g.fillStyle = '#b5502f'; g.beginPath(); g.moveTo(cx - 17, cy - 12); g.lineTo(cx, cy - 25); g.lineTo(cx + 17, cy - 12); g.fill(); g.fillStyle = '#ffe27a'; g.fillRect(cx - 5, cy - 5, 9, 8); g.fillStyle = '#6b4a2a'; for (let k = 0; k < 4; k++) g.fillRect(cx + 15, cy + 2 + k * 5, 8, 2); if (w) { g.fillStyle = '#f4f7fb'; g.beginPath(); g.moveTo(cx - 17, cy - 12); g.lineTo(cx, cy - 25); g.lineTo(cx + 17, cy - 12); g.lineTo(cx, cy - 20); g.fill(); } break; }
+  }
+  if (ghost) { const sz = I.big ? 2 * P : P; g.strokeStyle = ghost === 'ok' ? '#9df09d' : '#ff6b6b'; g.lineWidth = 2; g.setLineDash([5, 4]); g.strokeRect(x + 1, y + 1, sz - 2, sz - 2); g.setLineDash([]); }
+}
+function drawYard(g, now) {
+  for (const d of fam.yard || []) drawYardItem(g, d, now);
+  if (decor) {
+    g.strokeStyle = 'rgba(255,226,122,.5)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.strokeRect(0, 10 * TS, 20 * TS, 20 * TS); g.setLineDash([]);
+    if (decor.hover) {
+      const [x, y] = decor.hover;
+      if (decor.rm) { const d = yardAt(x, y); if (d) { const sz = YARD[d.i].big ? 2 : 1; g.strokeStyle = '#ff6b6b'; g.lineWidth = 3; g.strokeRect(d.x * TS, d.y * TS, sz * TS, sz * TS); } }
+      else { g.globalAlpha = .65; drawYardItem(g, { i: decor.sel, x, y, s: 1 }, now, yardFree(x, y, YARD[decor.sel].big) ? 'ok' : 'bad'); g.globalAlpha = 1; }
+    }
+  }
+}
+function judgeYard() {   // last day of fall: the county judges the prettiest farm
+  const s = styleScore(), r = s >= 80 ? ['🎀 Blue ribbon', 1000] : s >= 40 ? ['❤️ Red ribbon', 500] : s >= 15 ? ['🤍 White ribbon', 200] : null;
+  if (!r) return;
+  money += r[1]; stats.earned += r[1]; if (s >= 80) stats.blueRibbon = (stats.blueRibbon || 0) + 1;
+  toast(`${r[0]} for the prettiest farm in the county! The judges loved your yard — +${fmt(r[1])}`, null, 'good');
+  if (s < 80) addMoment(r[0].split(' ')[0], `${r[0].slice(3)} at the county yard contest`, atHome());
+}
+function homeTick(dt) {
+  updateHerd(dt); updatePhotoQ(dt); momentsTick(dt);
+  if (fam && fam.jDay !== today() && season === 2 && dayOfSeason(today()) === SEASON_DAYS - 1 && started) { fam.jDay = today(); judgeYard(); }
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
-  if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
+  if (!modalOpen && !bigMap && !decor) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); if (!modalOpen && !bigMap) { updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
+  endFreePlay(); if (!modalOpen && !bigMap && !decor) { if (started && fam) homeTick(dt); updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
