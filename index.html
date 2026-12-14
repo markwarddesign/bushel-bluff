@@ -1257,6 +1257,7 @@ const SHOP_ITEMS = ['sprayer', 'trailer', 'cart', 'cultivatorXL', 'seederXL', 'h
 
 let vehicles = [], impls = [], driving = null;
 const player = { x: 0, y: 0, a: 0, stun: 0 };
+let newsSeen = 1;   // last 'What's new' release this farm has seen
 let money = 8000, timeScale = 1, prices = CROPS.map(c => c.base), prevPrices = prices.slice();
 let stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
 let crew = 0, binStore = [0, 0, 0], cooler = [];
@@ -2502,7 +2503,7 @@ function openStart() {
     ${profileRow(true)}
     <div class="start-btns">${hasSave ? '<button data-act="cont">▶ Continue your farm</button><button class="sec" data-act="new">Start a new farm</button>' : '<button data-act="new">▶ Start farming</button>'}</div>
     <button class="link" data-act="howto">Controls &amp; how to play</button>`, {
-    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); },
+    cont: () => { if (!loadGame()) newGame(); started = true; closeModal(); maybeWhatsNew(); },
     new: () => { if (hasSave && !confirm('Start a new farm? This replaces your saved farm.')) return; newGame(); started = true; saveGame(); cloudPush(true); closeModal(); offerLesson(); },
     prof: () => { closeModal(); openProfile(true); },
     howto: () => { closeModal(); openGuide(openStart); },
@@ -3802,7 +3803,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false));
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -3826,7 +3827,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map(f => f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked })),
@@ -3894,7 +3895,7 @@ function loadGame() {
   initNPCFarms(); initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
   return true;
@@ -5882,6 +5883,36 @@ function openPause() {
     tab: () => { closeModal(); if (lastVeh && lastVeh !== driving) switchTo(lastVeh); else openSwitcher(); },
     help: () => { closeModal(); openHelp(false); },
   });
+}
+
+// =====================================================================
+//  🎉 What's new — shown once to returning players after an update. Add a release at the top
+//  of WHATS_NEW (bump v) whenever something worth telling players ships.
+// =====================================================================
+const WHATS_NEW = [
+  { v: 1, items: [
+    ['⏸', 'Pause menu', 'Press Esc (or ⏸) to pause, save, or save &amp; exit. All the shortcuts are buttons in there too.'],
+    ['🚚', 'Hauler truck', 'In a combine, press C — a truck pulls alongside and takes your grain while you keep harvesting. It can also come by itself when the tank is full.'],
+    ['👷', 'Helpers', 'Press K to give your spouse, teens and crew jobs on any field. Younger kids do chores like the lemonade stand!'],
+    ['🧠', 'Something new every day', 'Daily news and surprises (rush orders, balloons, loose calves…) plus 3 goals each season with cash rewards — see them in the Planner.'],
+    ['🚜', 'Switch vehicles', 'Press V to hop into any of your vehicles, or Tab to jump back to the last one.'],
+    ['📱', 'Planner', 'Press P for your to-do list, what to do next, and the week ahead.'],
+    ['🗺️', 'Travel by map', 'Open the map (M) and click anywhere to travel there. Fields are numbered too.'],
+    ['🤝', 'Neighbour favours', 'Look for a pink ❗ — find lost things, catch runaway calves, deliver fish, and earn money and friendship.'],
+    ['🏔️', 'Seasons &amp; fun', 'Mountains, four seasons, a summer rodeo, and winter sledding, ice fishing and snowmobile races.'],
+    ['🧸', 'Kid mode', 'In Settings (H): bumps do no damage and every vehicle is fixed.'],
+    ['👆', 'What is that?', 'Hover over or tap anything to see what it is.'],
+  ] },
+];
+const NEWS_VER = WHATS_NEW[0].v;
+function maybeWhatsNew() {
+  const fresh = WHATS_NEW.filter(r => r.v > newsSeen);
+  newsSeen = NEWS_VER; saveGame();
+  if (!fresh.length) return;
+  const items = fresh.flatMap(r => r.items);
+  openModal(`<h1>🎉 New on Bushel Bluff!</h1><p class="muted">Welcome back! Here's what's new since you last played:</p>
+    ${items.map(([e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('')}
+    <div class="row-btns"><button data-act="ok">▶ Let's farm!</button></div>`, { ok: closeModal });
 }
 
 // ---------- main loop ----------
