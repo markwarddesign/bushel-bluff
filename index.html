@@ -721,6 +721,9 @@ function buildDecor() {
   push({ type: 'slide', x: 258, y: 38 }, { type: 'swings', x: 263, y: 37 }, { type: 'sandbox', x: 268.5, y: 39.5 }, { type: 'hoop', x: 271.5, y: 36.5 });
 }
 function paintDecor(g, d) {
+  if (FUTURE && /^(lamp|pump|hydrant)$/.test(d.type)) { const x = d.x * TS, y = d.y * TS, p = .6 + Math.sin(performance.now() / 400 + d.x) * .3;
+    if (d.type === 'lamp') { g.fillStyle = '#d9e3ec'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = `rgba(54,226,255,${p * .35})`; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); g.fillStyle = '#36e2ff'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); return; }   // light pylon
+    g.fillStyle = '#eef3f8'; g.fillRect(x - 7, y - 9, 14, 18); g.fillStyle = '#1f3a66'; g.fillRect(x - 5, y - 7, 10, 7); g.fillStyle = `rgba(80,255,140,${p})`; g.fillRect(x - 4, y + 2, 8, 3); return; }   // EV / hover charging post
   if (OLD_TOWN || era === 'dino') {
     if (/^(lamp|hydrant|bike|slide|swings|hoop|bin)$/.test(d.type)) {   // no electric lights, hydrants, bikes or playground steel in the 1880s
       if (d.type !== 'lamp' || !OLD_TOWN) return; const x = d.x * TS, y = d.y * TS;   // a hitching post instead of a street lamp
@@ -837,6 +840,9 @@ function paintChurch(g, b) {
 }
 function paintStorefront(g, b) {
   const px = b.x * TS, py = b.y * TS, w = b.w * TS, h = b.h * TS, fy = py + h - 12;
+  if (FUTURE && b.name !== 'Valley Church') { const px = b.x * TS, py = b.y * TS, w = b.w * TS, h = b.h * TS, fy = py + h - 12, t = performance.now() / 1000;
+    g.fillStyle = '#bfe6f7'; g.fillRect(px, fy, w, 12); g.fillStyle = 'rgba(255,255,255,.55)'; for (let x = px + 4; x < px + w; x += 22) g.fillRect(x, fy + 1, 6, 10);
+    g.fillStyle = `rgba(54,226,255,${.6 + Math.sin(t * 3 + b.x) * .3})`; g.fillRect(px, fy - 3, w, 3); g.fillStyle = '#7d8a98'; g.fillRect(px + w / 2 - 7, fy + 1, 14, 11); g.fillStyle = '#36e2ff'; g.fillRect(px + w / 2 - 1, fy + 1, 2, 11); return; }   // glass fronts and holo trim
   const wall = b.name === 'Valley Church' ? '#d9d3c7' : b.name === 'First Valley Bank' ? '#cfc6b8' : b.name ? '#e6dccb' : '#efe6d5';
   g.fillStyle = wall; g.fillRect(px, fy, w, 12);
   g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(px, fy, w, 2);
@@ -889,6 +895,8 @@ const PAL = {
 // 🕰️ the map's look follows the era (switching eras reloads the page, so this is decided once)
 const OLD_ROADS = era === 'e1880' || era === 'dino', OLD_TOWN = era === 'e1880';
 if (OLD_ROADS) { PAL.road = pal('#86663f', '#94744b', '#a28257'); PAL.yard = pal('#97805e', '#a48c69', '#b09875'); }
+const FUTURE = era === 'e2080';
+if (FUTURE) { PAL.road = pal('#262d36', '#2c343e', '#313a45'); PAL.pave = pal('#cfd8e3', '#d8e0ea', '#e2e9f1'); PAL.yard = pal('#59636e', '#626d78', '#6b7682'); }   // smart-glass roads and clean white plazas
 if (OLD_TOWN) PAL.pave = pal('#8c6a45', '#9b774f', '#a8845a');   // wooden boardwalks
 function cells(g, px, py, P, sc, ox, oy, step, mixP, mixAmt, con) {
   step = step || 8;
@@ -1059,16 +1067,16 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     if (Y1 < ry - 1 || Y0 > ry + 3) continue;
     for (let x = X0; x <= X1; x++) {
       const t = getT(x, ry);
-      if (t === T.ROAD || t === T.BRIDGE) { g.fillStyle = '#e9e4d0'; g.fillRect(x * TS, ry * TS + 2, TS, 2); g.fillRect(x * TS, (ry + 3) * TS - 4, TS, 2); }
-      if (!isVRoad(x)) { g.fillStyle = '#f0c63a'; g.fillRect(x * TS + 4, (ry + 1) * TS + 15, 16, 2); }
+      if (t === T.ROAD || t === T.BRIDGE) { g.fillStyle = FUTURE ? '#36e2ff' : '#e9e4d0'; g.fillRect(x * TS, ry * TS + 2, TS, 2); g.fillRect(x * TS, (ry + 3) * TS - 4, TS, 2); }
+      if (!isVRoad(x)) { g.fillStyle = FUTURE ? '#b06bff' : '#f0c63a'; g.fillRect(x * TS + 4, (ry + 1) * TS + 15, 16, 2); }
     }
   }
   if (!OLD_ROADS) for (const rx of ROAD_X) {
     if (X1 < rx - 1 || X0 > rx + 3) continue;
     for (let y = Y0; y <= Y1; y++) {
       if (ROAD_Y.some(r => y >= r && y <= r + 2)) continue;
-      g.fillStyle = '#e9e4d0'; g.fillRect(rx * TS + 2, y * TS, 2, TS); g.fillRect((rx + 3) * TS - 4, y * TS, 2, TS);
-      g.fillStyle = '#f0c63a'; g.fillRect((rx + 1) * TS + 15, y * TS + 4, 2, 16);
+      g.fillStyle = FUTURE ? '#36e2ff' : '#e9e4d0'; g.fillRect(rx * TS + 2, y * TS, 2, TS); g.fillRect((rx + 3) * TS - 4, y * TS, 2, TS);
+      g.fillStyle = FUTURE ? '#b06bff' : '#f0c63a'; g.fillRect((rx + 1) * TS + 15, y * TS + 4, 2, 16);
     }
   }
   // town crosswalks (not in the 1880s)
@@ -1094,24 +1102,33 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     if (!b.church) for (const [o, a] of [[16, .07], [12, .1], [8, .14], [5, .12]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(px + o, py + o, w, h); }
     if (b.church) paintChurch(g, b);
     else if (b.silo) {
-      g.fillStyle = OLD_TOWN ? '#6b4a2e' : '#7e8790'; g.fillRect(px, py + h - 70, w, 70);
+      g.fillStyle = OLD_TOWN ? '#6b4a2e' : FUTURE ? '#dfe7ef' : '#7e8790'; g.fillRect(px, py + h - 70, w, 70);
       const n = Math.floor(b.w / 2), rows = b.h >= 14 ? 2 : 1;
       for (let rr = 0; rr < rows; rr++) for (let i = 0; i < n; i++) {
         const cx = px + 32 + i * 64, cy = py + 60 + rr * 230;
         g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(cx + 6, cy + 8, 30, 0, 7); g.fill();
         const gr = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 30);
-        if (OLD_TOWN) { gr.addColorStop(0, '#c49a6c'); gr.addColorStop(.6, '#8a6440'); gr.addColorStop(1, '#5e4430'); } else { gr.addColorStop(0, '#f1f4f7'); gr.addColorStop(.6, '#b9c1c8'); gr.addColorStop(1, '#7f8890'); }   // wooden cribs in the 1880s
+        if (FUTURE) { gr.addColorStop(0, '#ffffff'); gr.addColorStop(.7, '#dfe9f5'); gr.addColorStop(1, '#8fb7d6'); } else if (OLD_TOWN) { gr.addColorStop(0, '#c49a6c'); gr.addColorStop(.6, '#8a6440'); gr.addColorStop(1, '#5e4430'); } else { gr.addColorStop(0, '#f1f4f7'); gr.addColorStop(.6, '#b9c1c8'); gr.addColorStop(1, '#7f8890'); }   // wooden cribs in the 1880s
         g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 29, 0, 7); g.fill();
         g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1; for (let a = 0; a < 16; a++) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a / 16 * 6.283) * 29, cy + Math.sin(a / 16 * 6.283) * 29); g.stroke(); }
-        g.fillStyle = '#d5dbe0'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill(); g.fillStyle = '#6b737a'; g.beginPath(); g.arc(cx, cy, 2.5, 0, 7); g.fill();
+        g.fillStyle = FUTURE ? '#36e2ff' : '#d5dbe0'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill(); g.fillStyle = FUTURE ? '#e0fbff' : '#6b737a'; g.beginPath(); g.arc(cx, cy, 2.5, 0, 7); g.fill();
       }
-      g.fillStyle = '#5b636b'; g.fillRect(px + w - 30, py + Math.min(100, h - 40), 22, h - Math.min(110, h - 30));
-      g.fillStyle = '#ffd34d'; g.fillRect(px + 8, py + h - 16, w - 16, 6);
+      g.fillStyle = FUTURE ? '#a9bdd0' : '#5b636b'; g.fillRect(px + w - 30, py + Math.min(100, h - 40), 22, h - Math.min(110, h - 30));
+      g.fillStyle = FUTURE ? '#36e2ff' : '#ffd34d'; g.fillRect(px + 8, py + h - 16, w - 16, 6);
     } else if (b.tent) {
       for (let i = 0; i < b.w * 2; i++) { g.fillStyle = i % 2 ? '#f4efe4' : b.roof; g.fillRect(px + i * 16, py, 16, h); }
       const gr = g.createLinearGradient(0, py, 0, py + h); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = gr; g.fillRect(px, py, w, h);
       for (let i = 0; i < b.w * 2; i++) { g.fillStyle = i % 2 ? '#f4efe4' : b.roof; g.beginPath(); g.moveTo(px + i * 16, py + h); g.lineTo(px + i * 16 + 16, py + h); g.lineTo(px + i * 16 + 8, py + h + 7); g.fill(); }
       g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(px + w / 2, py + h / 2, 8, 0, 7); g.fill(); g.fillStyle = '#c0392b'; g.fillRect(px + w / 2 - 1, py + h / 2 - 22, 2, 16); g.beginPath(); g.moveTo(px + w / 2 + 1, py + h / 2 - 22); g.lineTo(px + w / 2 + 12, py + h / 2 - 18); g.lineTo(px + w / 2 + 1, py + h / 2 - 14); g.fill();
+    } else if (FUTURE) {   // 2080s: white roofs covered in solar panels, a glass skylight and glowing trim
+      const horiz = w >= h, t = performance.now() / 1000;
+      g.fillStyle = '#9aa8b6'; g.fillRect(px - 2, py - 2, w + 4, h + 4); g.fillStyle = '#eef3f8'; g.fillRect(px, py, w, h);
+      const cell = 14, pad = 6, sx = px + pad, sy = py + pad, sw = horiz ? w * .62 - pad : w - pad * 2, sh = horiz ? h - pad * 2 : h * .62 - pad;
+      for (let yy = sy; yy + cell <= sy + sh; yy += cell + 2) for (let xx = sx; xx + cell <= sx + sw; xx += cell + 2) { g.fillStyle = '#1f3a66'; g.fillRect(xx, yy, cell, cell); g.fillStyle = 'rgba(120,180,255,.35)'; g.fillRect(xx, yy, cell, 1); g.fillRect(xx, yy, 1, cell); }
+      g.fillStyle = 'rgba(150,220,255,.55)'; horiz ? g.fillRect(px + w * .66, py + 8, w * .3, h - 16) : g.fillRect(px + 8, py + h * .66, w - 16, h * .3);   // glass skylight
+      g.fillStyle = 'rgba(255,255,255,.5)'; horiz ? g.fillRect(px + w * .66, py + 8, w * .3, 3) : g.fillRect(px + 8, py + h * .66, w - 16, 3);
+      g.strokeStyle = `rgba(54,226,255,${.55 + Math.sin(t * 2 + b.x) * .2})`; g.lineWidth = 2; g.strokeRect(px + 1, py + 1, w - 2, h - 2);
+      if (b.w >= 8 && b.h >= 6) { const cx = px + w * .82, cy = py + h * .3; g.strokeStyle = '#ffd34d'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.stroke(); g.fillStyle = '#ffd34d'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.fillText('H', cx, cy + 4); }   // drone landing pad
     } else {
       const horiz = w >= h, metal = !OLD_TOWN && /Shed|Agri|Barn|Trucks|Fuel|Shop|School|Hall|Bank/.test(b.name), barn = /Barn/.test(b.name), roof = OLD_TOWN && !barn ? ['#6b4a2e', '#7a5536', '#5e4430', '#80603e'][(b.x + b.y) % 4] : b.roof;
       const lite = shade(roof, 24), dark = shade(roof, -16);
@@ -1138,7 +1155,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     }
     if (b.town && !b.silo && !b.church) paintStorefront(g, b);
     if (b.name) {
-      g.font = 'bold 12px system-ui'; const tw = g.measureText(b.name).width + 14;
+      g.font = 'bold 12px system-ui'; const tw = g.measureText(eraLabel(b.name)).width + 14;
       g.fillStyle = 'rgba(25,30,22,.85)'; g.fillRect(px + w / 2 - tw / 2, py + h + 2, tw, 18);
       g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(eraLabel(b.name), px + w / 2, py + h + 15);
     }
@@ -6410,6 +6427,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 34, items: [
+    ['🌆', 'A real town of the future', 'In the 2080s, roofs are covered in solar panels with glass skylights and drone landing pads, roads glow, streets have light pylons and charging posts — and shops have new names like Valley Robotics and Charge & Go.'],
+  ] },
   { v: 33, items: [
     ['🌊', 'Hover over water', 'In the 2080s your hover machines (and what they pull) can glide right across the lake.'],
   ] },
@@ -9037,11 +9057,11 @@ function buildShed3D(s) {
   // yard, concrete, bay lines
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), M(season === 3 ? '#e9eef2' : '#6f9a45')); grass.rotation.x = -Math.PI / 2; grass.position.y = -.02; scene.add(grass);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, 8), M(OLD_ROADS ? '#94744b' : '#b9b6ad')); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -.01, D / 2 + 4); scene.add(apron);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), M(OLD_TOWN ? '#8a6a45' : era === 'dino' ? '#7a6a4a' : '#a3a39b')); /* a dirt floor before concrete */ floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), M(OLD_TOWN ? '#8a6a45' : era === 'dino' ? '#7a6a4a' : FUTURE ? '#d6dee8' : '#a3a39b')); /* a dirt floor before concrete */ floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const nb = Math.max(1, Math.floor((s.w - 2) / 2.6)), bw = (W - 4) / nb;
-  if (!OLD_ROADS) for (let i = 1; i < nb; i++) { const x = -W / 2 + 2 + i * bw; for (let z = -D / 2 + 2.4; z < D / 2 - .5; z += 1.2) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.12, .6), M('#f1c40f')); m.rotation.x = -Math.PI / 2; m.position.set(x, .01, z); scene.add(m); } }
+  if (!OLD_ROADS) for (let i = 1; i < nb; i++) { const x = -W / 2 + 2 + i * bw; for (let z = -D / 2 + 2.4; z < D / 2 - .5; z += 1.2) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.12, .6), M(FUTURE ? '#36e2ff' : '#f1c40f')); m.rotation.x = -Math.PI / 2; m.position.set(x, .01, z); scene.add(m); } }
   // walls (they turn see-through when they're between you and the camera)
-  const walls = [], wallMat = () => new THREE.MeshLambertMaterial({ color: OLD_TOWN ? '#7a5536' : era === 'dino' ? '#8a7a5a' : era === 'e1950' ? '#a0522d' : s.roof === '#2f78c4' ? '#dfe6ec' : '#8d9399', transparent: true });   // wooden barn walls in the old days
+  const walls = [], wallMat = () => new THREE.MeshLambertMaterial({ color: OLD_TOWN ? '#7a5536' : era === 'dino' ? '#8a7a5a' : FUTURE ? '#eef3f8' : era === 'e1950' ? '#a0522d' : s.roof === '#2f78c4' ? '#dfe6ec' : '#8d9399', transparent: true });   // wooden barn walls in the old days
   const wall = (x0, z0, x1, z1) => { const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0); const m = new THREE.Mesh(new THREE.BoxGeometry(along ? len : 2, HW, along ? 2 : len), wallMat()); m.position.set((x0 + x1) / 2, HW / 2, (z0 + z1) / 2); scene.add(m); walls.push({ m, s: [x0, z0, x1, z1] }); };
   wall(-W / 2, -D / 2 + 1, W / 2, -D / 2 + 1); wall(-W / 2 + 1, -D / 2, -W / 2 + 1, D / 2); wall(W / 2 - 1, -D / 2, W / 2 - 1, D / 2);
   const beamM = new THREE.MeshLambertMaterial({ color: '#6b5a48', transparent: true, opacity: .85 });
@@ -9579,7 +9599,7 @@ const PIONEER_EVENTS = [
   { season: 2, game: 'thresh', who: '🚂 Silas Pike, the station agent', say: 'The threshing crew is here with the steam engine! Feed the bundles in — the train for the city leaves tomorrow.' },
   { season: 3, game: 'blizzard', who: '❄️ Blizzard!', say: 'The sky turned white in minutes. The animals in the barn need feeding — hold tight to the rope so you don’t get lost!' },
 ];
-var ERA_LABELS_ = { e1880: [["Dot's Diner", "Dot's Boarding House"], ['Valley Farm Equipment', 'Blacksmith & Implements'], ["Gus's Trucks & Trailers", "Gus's Livery Stable"], ['Fuel & Go', 'Feed & Seed'], ['Valley Vet', 'Horse Doctor'], ['Bloom & Book', 'General Store'], ['Grain Elevator', 'Railroad Depot & Elevator'], ['Valley School', 'One-Room Schoolhouse'], ['Rail Grain Terminal', 'Railroad Freight Yard'], ['semis & trailers', 'wagons & teams'], ['tractors, tools, boats, repairs', 'horses, plows, wagons, repairs'], ['Fuel & Go', 'Feed & Seed']] };
+var ERA_LABELS_ = { e2080: [["Dot's Diner", "Dot's Sky Diner"], ['Valley Farm Equipment', 'Valley Robotics'], ["Gus's Trucks & Trailers", "Gus's Hover Garage"], ['Fuel & Go', 'Charge & Go'], ['Valley Vet', 'Valley Bio-Vet'], ['Bloom & Book', 'Bloom & Holo-Books'], ['Grain Elevator', 'Grain Tower'], ['Valley School', 'Valley Learning Dome'], ['Rail Grain Terminal', 'Maglev Grain Terminal'], ['First Valley Bank', 'Valley Credit Hub'], ['Town Hall', 'Town Hall & Drone Port']], e1880: [["Dot's Diner", "Dot's Boarding House"], ['Valley Farm Equipment', 'Blacksmith & Implements'], ["Gus's Trucks & Trailers", "Gus's Livery Stable"], ['Fuel & Go', 'Feed & Seed'], ['Valley Vet', 'Horse Doctor'], ['Bloom & Book', 'General Store'], ['Grain Elevator', 'Railroad Depot & Elevator'], ['Valley School', 'One-Room Schoolhouse'], ['Rail Grain Terminal', 'Railroad Freight Yard'], ['semis & trailers', 'wagons & teams'], ['tractors, tools, boats, repairs', 'horses, plows, wagons, repairs'], ['Fuel & Go', 'Feed & Seed']] };
 function eraLabel(s) { const L = era !== 'today' && typeof ERA_LABELS_ !== 'undefined' && ERA_LABELS_[era]; if (!L || !s) return s; for (const [a, b] of L) if (s.includes(a)) s = s.replace(a, b); return s; }
 // ---- 1950s family farm: real history, people, problems and mini-games ----
 Object.assign(HIST, {
