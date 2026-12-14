@@ -8197,7 +8197,7 @@ const BIN_ADD = { silo: 1, bigsilo: 3 }, SHED_KINDS = { mshed: { name: BITEMS.ms
 let LAND = null;
 function myLandBoxes() {
   const boxes = [];
-  const c = [[0, 10], [20, 10], [0, 30], [20, 30]].map(([x, y]) => HL(x, y).map(v => v / TS));
+  const c = [[HOUSE_DX, 10], [20, 10], [HOUSE_DX, 31], [20, 31]].map(([x, y]) => HL(x, y).map(v => v / TS));   // the farmyard plus your house yard across the dirt road
   boxes.push([Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))]);
   FIELDS.forEach(F => { if (F.owned) boxes.push([F.x0 - 8, F.y0 - 8, F.x1 + 8, F.y1 + 8]); });
   return boxes;
