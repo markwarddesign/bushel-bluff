@@ -2387,6 +2387,7 @@ function doZone(z) {
   else if (z.id === 'bdoor') enterRoom('b_' + z.o.k, () => toast(`${BITEMS[z.o.k][0]} ${BITEMS[z.o.k][1]} · ${BITEMS[z.o.k][9]}`, 'bd'), z.o);
   else if (z.id === 'trucks') openTrucks();
   else if (z.id === 'townhall') enterRoom('townhall', openBoard);
+  else if (z.id === 'diner' && blindOn() && blindTime() && npcById(fam.blind.id)) openBlindDate();
   else if (z.id === 'diner') enterRoom('diner', () => talk(npcById('dot')));
   else if (z.id === 'bins') openBins();
   else if (z.id === 'pit') toast('Bring grain here in a trailer, semi or combine', 'pit');
@@ -3058,7 +3059,7 @@ function baseScript(n) {
       const special = FISH[(day * 3 + 1) % FISH.length].n, mult = 1 + hearts('dot') * .05;
       const val = cooler.reduce((a, f) => a + f.v * (f.n === special ? 2 : 1), 0) * mult * (dayEv('fishfry') ? 1.5 : 1);
       return { lines: [greet(n), `I'm Dot — I run the diner. Today's special is ${special}, and I pay double for 'em.`, cooler.length ? `Ooh, you've got ${cooler.length} fish in that cooler. I'll give you ${fmt(val)} for the lot.` : 'Bring me fresh fish from the lake and I\'ll make it worth your while.'],
-        choices: (cooler.length ? [{ t: `Sell all fish (${fmt(val)})`, f: () => { money += val; stats.earned += val; const n2 = cooler.length; cooler = []; friend('dot', 1); saveGame(); return { lines: [`${n2} fish! The fry is saved. Pleasure doing business, hon.`] }; } }] : []).concat([{ t: 'What\'s good here?', f: () => ({ lines: ['Pie. Always the pie.'] }) }, bye]) };
+        choices: (cooler.length ? [{ t: `Sell all fish (${fmt(val)})`, f: () => { money += val; stats.earned += val; const n2 = cooler.length; cooler = []; friend('dot', 1); saveGame(); return { lines: [`${n2} fish! The fry is saved. Pleasure doing business, hon.`] }; } }] : []).concat(blindChoice()).concat([{ t: 'What\'s good here?', f: () => ({ lines: ['Pie. Always the pie.'] }) }, bye]) };
     }
     case 'gus': return { lines: [greet(n), 'Gus. If it\'s got eighteen wheels, I\'ve sold it.', 'A semi\'s the only way to get grain to the Rail Terminal — best prices in the valley.'],
       choices: [{ t: 'Show me the trucks', f: () => { openTrucks(); return null; } }, bye] };
@@ -6102,6 +6103,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 20, items: [
+    ['💘', 'Blind dates', 'Single? Dot at the diner loves playing matchmaker! Sometimes she’ll call with a surprise blind date — or just ask her. Show up at the diner between 5 and 9 PM, pick answers your date will love, and maybe it’s the start of something sweet.'],
+  ] },
   { v: 19, items: [
     ['🚜', 'Park in 3D', 'Walk or drive into any machine shed and it turns 3D! Hop in a tractor, back up to a tool and hitch it (Q or the 🔗 button), park it nicely — then drive out the door and you’re back on the map.'],
     ['🅿️', 'Neat machine shed', 'New farms start with every machine parked neatly in the shed bays, facing the door. On any farm, press “Park everything neatly” in your Farm Office.'],
@@ -6691,6 +6695,7 @@ const STICKERS = [
   ['maze', '🌽', 'Maze master', 'Escape the corn maze', () => stats.mazeWins > 0],
   ['float', '🛟', 'River float', 'Float down the river', () => stats.floatDone > 0],
   ['sled', '🛷', 'Wheee!', 'Go sledding', () => stats.sledDone > 0],
+  ['blind', '💘', 'Blind Date', 'Go on a blind date', () => (stats.blindDates || 0) > 0],
   ['snowmo', '🏁', 'Snow racer', 'Win a snowmobile race', () => stats.snowWins > 0],
   ['favour', '🤝', 'Good neighbour', 'Do a favour for a neighbour', () => stats.favours > 0],
   ['favour5', '🌟', 'Super neighbour', 'Do 5 favours', () => stats.favours >= 5],
@@ -7144,6 +7149,7 @@ function familySupper(f) {
 }
 function courtTarget() {   // the pink arrow also points at a sweetheart's family you haven't met yet
   if (favour && favour.state === 'active') return null;
+  if (blindOn() && (gameTime % 1440) / 60 >= 15 && (gameTime % 1440) / 60 < 21) { const z = ZONES.find(q => q.id === 'diner'); if (z) return { x: (z.x0 + z.x1 + 1) / 2 * TS, y: (z.y0 + z.y1 + 1) / 2 * TS, e: '💘' }; }
   for (const id of Object.keys(SWEET)) { const n = npcById(id); if (canCourt(n) && (ct(id).st === 1 || (ct(id).st === 2 && !(favour && favour.fam === id)))) { const p = npcById(SWEET[id].parent); if (p) return { x: p.x, y: p.y, e: '💗' }; } }
   return null;
 }
@@ -7440,7 +7446,7 @@ function normBuild(b) {
   return out;
 }
 function buildIncome() { return build.o.reduce((s, o) => s + (BITEMS[o.k][8] || 0), 0); }
-function buildNewDay() { shedRepairs(); const inc = buildIncome(); if (!inc) return; money += inc; stats.earned += inc; toast(`🏘️ Your farm town earned ${fmt(inc)} today`, null, 'good'); }
+function buildNewDay() { shedRepairs(); blindNewDay(); const inc = buildIncome(); if (!inc) return; money += inc; stats.earned += inc; toast(`🏘️ Your farm town earned ${fmt(inc)} today`, null, 'good'); }
 function openBuild() {
   closeModal(); if (driving) driving.speed = 0;
   LAND = null; const p = driving || player;
@@ -8594,6 +8600,74 @@ function buildShed3D(s) {
   const loop = now => { if (inside !== I) return; const dt = Math.min(.05, (now - I.last) / 1000); I.last = now; I.step(dt); if (inside === I) I.raf = requestAnimationFrame(loop); };
   I.raf = requestAnimationFrame(loop); I.step(0);
   return I;
+}
+
+// =====================================================================
+//  💘 Blind dates — Dot sets single farmers up with a mystery date at the diner
+// =====================================================================
+const BLIND_LIKES = { jess: 'animals', lily: 'horses', elena: 'bees', grace: 'garden', sam: 'books', wyatt: 'engines', ben: 'helping', noah: 'baking' };
+const BLIND_Q = [
+  ['So… what do you like to do for fun?', { animals: 'Hang out with my farm animals 🐄', horses: 'Go horseback riding 🐴', bees: 'Hunt for the best honey at the market 🍯', garden: 'Work in my garden 🌻', books: 'Curl up with a good book 📚', engines: 'Tinker with my tractor\'s engine 🔧', helping: 'Help out my neighbours 🤝', baking: 'Bake something sweet 🥧' }],
+  ['What\'s your favourite thing about the valley?', { animals: 'All the critters, big and small', horses: 'Galloping across the open fields', bees: 'The wildflowers in spring', garden: 'The Harvest Festival', books: 'Quiet evenings reading on the porch', engines: 'The rumble of a big diesel at sunrise', helping: 'How everybody looks out for each other', baking: 'Dot\'s pie. Obviously.' }],
+  ['Dot comes by with the dessert menu. What do you pick?', { animals: 'Something I can share a crumb of with the dog', horses: 'Apple crumble — the horses would approve', bees: 'Anything with honey drizzled on top', garden: 'Strawberry shortcake with fresh berries', books: 'Peach cobbler and a long chat', engines: 'The biggest slice you\'ve got — I need fuel!', helping: 'One big slice and two forks', baking: 'Whatever just came out of the oven' }],
+];
+const BLIND_YES = { animals: 'Me too! My clinic cat would adore you. 🐾', horses: 'No way! Clover would LOVE you. 🐴', bees: '¡Sí! Okay, I like you already. 🐝', garden: 'Stop it — that\'s my favourite too! 🌻', books: 'Oh, you get it. You really get it. 📖', engines: 'Now THAT\'S what I\'m talking about! 🔧', helping: 'That\'s the best answer anyone\'s ever given me. 🤠', baking: 'You\'re speaking my language! 🥧' };
+const blindOn = () => fam && fam.blind && fam.blind.day === today();
+const blindTime = () => { const h = (gameTime % 1440) / 60; return h >= 17 && h < 21; };
+function blindPick() {
+  const ids = Object.keys(SWEET).filter(id => canCourt(npcById(id)) && ct(id).st < 3); if (!ids.length) return null;
+  ids.sort((a, b) => hearts(a) - hearts(b) || Math.random() - .5); return ids[Math.floor(Math.random() * Math.min(3, ids.length))];
+}
+function blindSetUp(when) {   // Dot finds you a match for tonight
+  const id = blindPick(); if (!id) return false;
+  fam.blind = { day: when, id }; fam.bdLast = when; saveGame(); return true;
+}
+function blindNewDay() {
+  if (!fam || fam.spouse || !fam.me) { if (fam) fam.blind = null; return; }
+  if (fam.blind && fam.blind.day < today()) { toast('☕ Dot: "Your blind date waited all evening, hon… I\'ll find you another one."', null); fam.blind = null; }
+  if (!fam.blind && today() - (fam.bdLast ?? -99) >= 6 && Math.random() < .3 && blindSetUp(today()))
+    setTimeout(() => toast('☎️ Dot called: "I\'ve set you up on a BLIND DATE tonight! 💘 Come to the diner between 5 and 9 PM."', null, 'good'), 1500);
+}
+function blindChoice() {
+  if (!fam || fam.spouse) return [];
+  if (!fam.me) return [{ t: '💘 Set me up on a blind date?', f: () => ({ lines: ['Ooh, a matchmaking job! I LOVE these. 😍', 'First things first, hon — tell me about yourself.'], choices: [
+    { t: '👨‍🌾 I\'m a farmer guy', f: () => { fam.me = 'm'; saveGame(); return blindChoice()[0].f(); } },
+    { t: '👩‍🌾 I\'m a farmer gal', f: () => { fam.me = 'f'; saveGame(); return blindChoice()[0].f(); } }] }) }];
+  if (blindOn()) return [{ t: '💘 About my blind date…', f: () => ({ lines: [blindTime() ? 'Your date\'s already waiting in the corner booth! Go on, go on! 😊' : 'Tonight between 5 and 9, right here. Wear something nice, hon!'] }) }];
+  if (fam.bdLast === today()) return [];
+  return [{ t: '💘 Set me up on a blind date?', f: () => {
+    const h = (gameTime % 1440) / 60, when = h < 20 ? today() : today() + 1;
+    if (!blindSetUp(when)) return { lines: ['Oh hon, I don\'t know anyone left to set you up with!'] };
+    if (when > today()) { fam.blind.day = when; saveGame(); }
+    return { lines: ['Ooh, I know JUST the person. 😏', `Come back ${when === today() ? 'tonight' : 'tomorrow night'} between 5 and 9 and I'll seat you in the corner booth.`, 'And no peeking — it\'s a surprise!'] };
+  } }];
+}
+function openBlindDate() {
+  const id = fam.blind.id, n = npcById(id), first = firstName(id), like = BLIND_LIKES[id] || 'helping', [he] = heShe(id);
+  fam.blind = null; fam.bdLast = today(); stats.blindDates = (stats.blindDates || 0) + 1; sticker('blind');
+  let round = 0, score = 0;
+  const others = Object.keys(BLIND_YES).filter(t => t !== like);
+  const ask = () => {
+    if (round >= BLIND_Q.length) return finish();
+    const [q, ans] = BLIND_Q[round], opts = [like, ...others.sort(() => Math.random() - .5).slice(0, 2)].sort(() => Math.random() - .5);
+    openModal(`<h1>💘 Blind date · ${first}</h1><p><b>${first}:</b> "${q}"</p><div class="row-btns" style="flex-direction:column;align-items:stretch">${opts.map(t => `<button class="sec" data-act="a" data-arg="${t}">${ans[t]}</button>`).join('')}</div>`, {
+      a: t => { const hit = t === like; if (hit) score++; round++; blip(hit ? 880 : 520, .08, .05);
+        openModal(`<h1>💘 Blind date · ${first}</h1><p><b>${first}:</b> "${hit ? [BLIND_YES[like], 'Wait — that\'s exactly what I would have said! 😄', 'Okay… Dot was right about you. 💕'][Math.min(2, score - 1)] : pickOne(['Ha! That\'s nice.', 'Oh, cool!', 'Huh, I\'ve never tried that.'])}"</p><div class="row-btns"><button data-act="go">${round >= BLIND_Q.length ? 'Finish dessert…' : 'Next…'}</button></div>`, { go: ask }); },
+    });
+  };
+  const finish = () => {
+    friend(id, 1 + score, true); if (score >= 2) friend(id, 1, true);
+    if (score >= 2) for (let k = 0; k < 30; k++) emit(player.x, player.y - 10, pickOne(['#ff7a9a', '#ffd34d', '#ffffff']), 1, 30, 2, 60, 3, -30);
+    if (score >= 2) addMoment && addMoment('💘', `Blind date with ${n.name}`, true);
+    openModal(`<h1>${score >= 2 ? '💞 What a night!' : score ? '😊 A nice evening' : '🙂 Well, that was… pleasant'}</h1>
+      <p>${score >= 3 ? `You and ${first} talk until Dot flips the sign to CLOSED. ${cap1(he)} writes ${heShe(id)[2]} number on a napkin. 💌` : score >= 2 ? `${first} laughs at all your jokes. "We should do this again sometime," ${he} says with a smile.` : score ? `${first} is friendly, and the pie is great. Maybe there's something there?` : `You didn't have much in common… but ${first} says it was fun to meet you.`}</p>
+      <p class="muted">${first} now ${heartStr(id)}. ${hearts(id) >= 2 ? `Go say hi to ${heShe(id)[1]} ${SWEET[id].where} — things might get serious! 💗` : `Chat with ${heShe(id)[1]} ${SWEET[id].where} to get to know ${heShe(id)[1]} better.`}</p>
+      <div class="row-btns"><button data-act="close">Head home</button></div>`, { close: closeModal });
+    saveGame();
+  };
+  openModal(`<h1>💘 Your blind date</h1><p>Dot winks and leads you to the corner booth. There's a candle, two slices of pie… and sitting across from you is…</p>
+    <p style="font-size:22px;text-align:center"><b>${n.name}!</b></p><p class="muted">"${SWEET[id].hi}"</p><p class="muted">Pick the answers ${first} would love. (Hint: what does ${he} do all day?)</p>
+    <div class="row-btns"><button data-act="go">Say hi 😊</button></div>`, { go: ask });
 }
 
 // ---------- main loop ----------
