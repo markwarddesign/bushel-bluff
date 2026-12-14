@@ -47,6 +47,7 @@
   .era-row[disabled] { opacity: .5; }
   .era-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; } .era-row { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; background: rgba(255,255,255,.07); color: inherit; border: 2px solid transparent; border-radius: 14px; } .era-row:hover { border-color: #ffe27a; } .era-row.here { border-color: #2ecc71; } .era-row .era-e { font-size: 34px; } .era-row span:nth-child(2) { flex: 1; } .era-row small { opacity: .75; } .era-go { font-weight: 700; color: #ffe27a; }
   #in3d .i3tag { position: absolute; transform: translate(-50%, -100%); background: rgba(16,22,16,.85); color: #fff3c4; font: 600 14px system-ui; padding: 4px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; border: 1px solid rgba(255,226,122,.5); }
+  #in3d .i3info .learn { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: #ffe27a; color: #2a2414; font-weight: 700; border: 0; } #in3d .i3info .lrn { background: #f4ecd0; color: #3a2a14; padding: 8px 10px; border-radius: 10px; }
   #in3d .i3info { position: absolute; right: 12px; top: calc(110px + env(safe-area-inset-top)); width: min(300px, 80vw); background: rgba(16,22,16,.94); color: #f4ecd0; font: 14px system-ui; padding: 12px 14px; border-radius: 14px; border: 2px solid #ffe27a; } #in3d .i3info b { font-size: 17px; } #in3d .i3info p { margin: 6px 0 0; } #in3d .i3info .tip { color: #ffe27a; } #in3d .i3info .x { position: absolute; right: 6px; top: 4px; background: none; color: #fff; font-size: 20px; padding: 2px 8px; }
   #in3d .hc-ask { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(16,22,16,.92); border: 2px solid #ffe27a; color: #f4ecd0; font: 600 17px system-ui; padding: 10px 14px; border-radius: 14px; text-align: center; white-space: nowrap; } #in3d .hc-ask div { margin-top: 8px; } #in3d .hc-ask [data-i="hy"] { background: #ffe27a; color: #2a1d10; }
   #in3d button.hc-go { position: absolute; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 24px; padding: 16px 34px; background: #2ecc71; color: #08210f; animation: shpulse .8s infinite; }
@@ -1369,6 +1370,101 @@ const IMPL_DEFS = {
   boatTrailer:  { name: 'Boat Trailer',        len: 46, depth: 50, wU: 28, wF: 28, fold: false, light: true, color: '#8b8f96' },
   hopper:       { name: 'Hopper Trailer',      len: 56, depth: 128, wU: 30, wF: 30, fold: false, semi: true, grain: true, cap: 40000, color: '#c9ced3', price: 16000, desc: '40,000 L grain hopper for semis. Combines can unload straight into it.' },
 };
+// 📖 real machines for each era — the name you see and a true "learn about it" card (no logos, just the real makes & models)
+const MACHINES = {
+  today: {
+    tractor: ['John Deere 6R 145', 'A mid-size John Deere tractor with about 145 horsepower. Like most modern tractors it can steer itself with GPS while the farmer watches the screens in the cab. John Deere tractors have been green and yellow for about 100 years.'],
+    tractorBig: ['Case IH Magnum 340', 'A big row-crop tractor from Case IH, with about 340 horsepower. Case IH comes from two old companies: J.I. Case (started 1842) and International Harvester (started 1902). Its tractors are painted red.'],
+    tractor4wd: ['Case IH Steiger 620 Quadtrac', 'A giant tractor that runs on four rubber tracks instead of tires, with about 620 horsepower. The Steiger name comes from two brothers who built their first big four-wheel-drive tractor in their Minnesota barn in 1957.'],
+    combine: ['Case IH Axial-Flow 7250', 'A combine harvester. Inside, a long spinning drum called a rotor rubs the grain off the plants. Combines are called that because they “combine” three jobs: cutting, threshing and cleaning the grain.'],
+    combineBig: ['John Deere S780', 'A big John Deere combine. A computer in the cab measures how much grain comes off every part of the field, so the farmer can make a map of the best and worst spots.'],
+    combineMega: ['Claas Lexion 8900 TerraTrac', 'One of the biggest combines in the world, made by Claas in Germany. It rides on rubber tracks so it doesn’t squash the soil as much as giant wheels would.'],
+    atv: ['Honda FourTrax Rancher', 'A four-wheeler (ATV) for farm chores like checking fences and fields. Always wear a helmet — ATVs are for grown-ups and older kids with training.'],
+    atvSport: ['Polaris Sportsman XP 1000', 'A powerful four-wheeler from Polaris, a company started in Minnesota in 1954 that first became famous for snowmobiles.'],
+    utv: ['Kubota RTV-X1100C', 'A side-by-side utility vehicle with a cab and a small dump bed. Kubota is a Japanese company that also makes small tractors popular on farms around the world.'],
+    utvSport: ['Can-Am Maverick X3', 'A fast side-by-side built for rough trails, with long-travel suspension that soaks up bumps. Made by BRP in Canada.'],
+    semi: ['Peterbilt 579', 'A semi truck. Farmers and grain haulers use semis to carry big loads of grain to elevators and rail terminals. Peterbilt started in California in 1939.'],
+    boatJon: ['Jon Boat', 'A flat-bottomed aluminum boat — tough, cheap and great for quiet fishing on ponds and rivers.'],
+    boatBass: ['Tracker Pro Team 175', 'A bass boat made for fishing, with a fast outboard motor, live wells to keep fish fresh and a trolling motor for creeping along the shore.'],
+    semiHeavy: ['Kenworth W900', 'A classic “long-nose” semi truck first built in 1961. Truckers love it for its big chrome grille and its long hood.'],
+    cultivator: ['Case IH Tiger-Mate 255', 'A field cultivator. Its rows of spring teeth loosen the soil and pull out weeds before planting.'],
+    cultivatorXL: ['Tiger-Mate 255 (wide)', 'A wider field cultivator. Wide tools fold up like wings so they can drive down the road.'],
+    cultivatorXXL: ['Tiger-Mate 255 (extra wide)', 'An extra-wide field cultivator — over 60 feet across when its wings are open!'],
+    seeder: ['John Deere 1590 No-Till Drill', 'A grain drill plants seeds in neat rows at just the right depth. “No-till” means it can plant right into last year’s crop leftovers, which protects the soil.'],
+    seederXL: ['John Deere 1890 Air Drill', 'An air drill blows seeds through tubes from a big tank to every row.'],
+    seederXXL: ['John Deere 1990 CCS', 'A very wide air drill with a central seed tank. CCS stands for Central Commodity System.'],
+    sprayer: ['Hardi Navigator', 'A pull-type sprayer. Long booms spray fertilizer or crop protection in a fine mist over the field.'],
+    trailer: ['Grain Trailer', 'A tractor-pulled trailer for hauling grain from the field to the bins.'],
+    header: ['MacDon FlexDraper', 'A combine header. Its knife cuts the crop and moving belts called drapers carry it into the combine. It flexes to follow bumps in the ground.'],
+    headerXL: ['MacDon FD2 (40 ft)', 'A wide 40-foot draper header made by MacDon in Winnipeg, Canada.'],
+    headerXXL: ['MacDon FD2 (45 ft)', 'An extra-wide 45-foot draper header — about as long as a school bus!'],
+    cart: ['Kinze 1051 Grain Cart', 'A grain cart holds about 1,050 bushels. It drives right next to the combine so the combine can unload without stopping.'],
+    hopper: ['Wilson Pacesetter Hopper', 'A hopper trailer for semis. Its bottom opens like a funnel so the grain pours out at the elevator.'],
+  },
+  e1950: {
+    tractor: ['Farmall H', 'Farmall tractors from International Harvester were painted bright red. The Farmall H was made from 1939 to 1953 and was one of the most popular tractors ever — it pulled two-row plows and cultivators.'],
+    tractorBig: ['Farmall M', 'The big brother of the Farmall H, made 1939–1954. Its tall rear wheels and narrow front wheels were made for driving between rows of corn.'],
+    tractor4wd: ['Steiger No. 1', 'In 1957 the Steiger brothers built a huge four-wheel-drive tractor in their barn in Minnesota because no tractor was strong enough for their farm. It was the start of the giant tractors farmers use today.'],
+    combine: ['Allis-Chalmers All-Crop 60', 'A pull-type combine: a tractor pulled it and its own engine ran the threshing parts. It was small enough for family farms. Allis-Chalmers tractors and combines were painted orange.'],
+    combineBig: ['Massey-Harris 21', 'One of the first self-propelled combines — it had its own engine to drive itself. In 1944, 500 of them formed the “Harvest Brigade” and cut wheat from Texas to Canada.'],
+    combineMega: ['John Deere 55', 'A popular self-propelled combine made from 1947 to 1960. The driver sat high up in the open air — no cab or air conditioning!'],
+    atv: ['Ford F-100 Pickup', 'Ford’s F-100 pickup came out in 1953. Farmers used pickups to haul feed, fence posts and milk cans to town.'],
+    atvSport: ['Chevrolet 3100 Pickup', 'A rounded 1950s Chevy pickup. People still fix them up and drive them today.'],
+    utv: ['Willys CJ-3A Jeep', 'After World War II, Willys sold “civilian” Jeeps (CJ) to farmers, who used them like small tractors around the farm.'],
+    utvSport: ['Willys MB Army Jeep', 'Thousands of World War II army Jeeps were sold as “war surplus” after 1945. Farmers bought them cheap for farm chores.'],
+    semi: ['International R-190 Grain Truck', 'A straight truck with a grain box. International Harvester made trucks as well as tractors.'],
+    boatJon: ['Wooden Fishing Boat', 'A simple wooden rowboat with a small outboard motor clamped on the back — the 1950s way to go fishing.'],
+    boatBass: ['Chris-Craft Runabout', 'Chris-Craft built shiny varnished wooden speedboats. In the 1950s they were the fanciest boats on the lake.'],
+    semiHeavy: ['Mack B-61', 'A tough Mack truck made from 1953 to 1966. Mack’s bulldog hood ornament gave the trucks their nickname.'],
+    cultivator: ['Disc Harrow', 'Rows of round steel discs that slice and break up clods of soil after plowing.'],
+    cultivatorXL: ['Wide Disc Harrow', 'A wider disc harrow for bigger tractors.'],
+    cultivatorXXL: ['Giant Disc Harrow', 'An extra-wide disc harrow. The new tractors of the 1950s could pull much more than horses.'],
+    seeder: ['Grain Drill', 'A grain drill drops seed through tubes into little furrows. In the 1950s a tractor pulled it instead of a team of horses.'],
+    seederXL: ['Wide Grain Drill', 'A wider grain drill for planting more acres in a day.'],
+    seederXXL: ['Giant Grain Drill', 'Two or three drills hitched side by side.'],
+    sprayer: ['Fertilizer Spreader', 'After World War II, farmers started using lots of factory-made fertilizer, and crops grew much bigger.'],
+    trailer: ['Wooden Grain Wagon', 'A sturdy wagon with a wooden box for hauling grain from the field.'],
+    header: ['Grain Platform', 'The front of the combine. A sickle bar with little triangle knives snips the stalks, and a reel pushes them in.'],
+    headerXL: ['Wide Grain Platform', 'A wider platform for a bigger combine.'],
+    headerXXL: ['Giant Grain Platform', 'The widest platform of its day.'],
+    cart: ['Gravity Wagon', 'A wagon with a slanted bottom. Open the little door and the grain slides out by gravity — no shoveling!'],
+    hopper: ['Grain Trailer', 'A trailer for hauling grain by truck on the new highways.'],
+  },
+  e1880: {
+    tractor: ['Percheron Team', 'Percherons are big, strong draft horses from France. They were the most popular farm horses in America in the 1880s.'],
+    tractorBig: ['Belgian Draft Team', 'Belgian horses are among the strongest horses in the world. A team could pull a plow all day long.'],
+    tractor4wd: ['Six-Horse Hitch', 'Big jobs needed big teams. Six horses hitched together could pull the heaviest plows and wagons.'],
+    combine: ['Case Steam Engine & Thresher', 'The J.I. Case company of Racine, Wisconsin, built steam engines and threshing machines. The steam engine burned wood or coal to boil water, and the steam ran the thresher with a long belt.'],
+    combineBig: ['Case Agitator Thresher', 'Case’s famous “Agitator” threshing machine shook the grain loose from the straw. A whole crew of neighbors kept it fed.'],
+    combineMega: ['Holt Combined Harvester', 'In 1886 Benjamin Holt of California built a “combined harvester” that cut and threshed in one trip. It was so heavy that a team of 20 or more mules pulled it!'],
+    atv: ['Saddle Horse', 'Before cars, farmers rode horses to check on animals, visit neighbors and go to town.'],
+    atvSport: ['Morgan Horse', 'Morgan horses are one of the first American horse breeds, from Vermont. They are fast, strong and friendly.'],
+    utv: ['Pony Cart', 'A light two-wheeled cart pulled by a pony — handy for small loads and trips to the general store.'],
+    utvSport: ['Studebaker Buggy', 'The Studebaker brothers of South Bend, Indiana, built wagons and buggies — and much later, cars!'],
+    semi: ['Studebaker Freight Wagon', 'Big freight wagons carried grain to the railroad depot. Studebaker made thousands of farm and freight wagons.'],
+    boatJon: ['Wooden Rowboat', 'A rowboat with two oars. There were no outboard motors yet — you rowed!'],
+    boatBass: ['Birchbark Canoe', 'Native peoples of the north built light, fast canoes from birch bark over a wooden frame, a design thousands of years old.'],
+    semiHeavy: ['Mule Team Freight Wagon', 'In the 1880s, famous “20-mule teams” pulled giant wagons across Death Valley in California. Mules are strong and very sure-footed.'],
+    cultivator: ['Spring-Tooth Harrow', 'Curved steel teeth that spring back when they hit a rock. A horse pulled it to break up the soil.'],
+    cultivatorXL: ['Big Spring-Tooth Harrow', 'A wider harrow for a bigger team.'],
+    cultivatorXXL: ['Giant Spring-Tooth Harrow', 'A giant harrow for a six-horse hitch.'],
+    seeder: ['Superior Grain Drill', 'The Superior Drill Company of Springfield, Ohio, built horse-drawn grain drills that planted wheat in neat rows instead of scattering it by hand.'],
+    seederXL: ['Big Superior Grain Drill', 'A wider horse-drawn grain drill.'],
+    seederXXL: ['Giant Superior Grain Drill', 'Two drills hitched together behind a big team.'],
+    sprayer: ['Kemp Manure Spreader', 'In 1877 Joseph Kemp invented a wagon that spread manure as it rolled. Manure feeds the soil — it was the fertilizer of pioneer days!'],
+    trailer: ['Studebaker Grain Wagon', 'A wooden farm wagon with a tall box for hauling grain.'],
+    header: ['McCormick Reaper', 'In 1831 Cyrus McCormick built a horse-drawn reaper that cut grain much faster than people with hand tools called scythes.'],
+    headerXL: ['McCormick Twine Binder', 'In 1881 McCormick sold a binder that cut the grain AND tied it into bundles with twine, using a clever knot-tying gadget.'],
+    headerXXL: ['Deering Twine Binder', 'William Deering sold twine binders starting in 1879. Deering and McCormick later joined together to make International Harvester in 1902.'],
+    cart: ['Big Grain Wagon', 'An extra-large wagon pulled by a big team.'],
+    hopper: ['Railroad Boxcar', 'Grain rode the railroad to big cities in wooden boxcars. Workers shoveled it in and out by hand.'],
+  },
+};
+const machineInfo = (kind, e) => (MACHINES[e || era] || {})[kind];
+function learnMachine(kind, back) {
+  const m = machineInfo(kind); if (!m) return; const E = ERAS[era];
+  openModal(`<h1>📖 ${m[0]}</h1><div class="hcard"><div class="hc-e">${VEH_DEFS[kind] ? (VEH_DEFS[kind].cat === 'combine' ? '🌾' : VEH_DEFS[kind].cat === 'semi' ? '🚚' : VEH_DEFS[kind].cat === 'tractor' ? (era === 'e1880' ? '🐴' : '🚜') : era === 'e1880' ? '🐎' : '🛻') : '⚙️'}</div><h2>${m[0]}</h2><p>${m[1]}</p><small>${E.e} ${E.n}</small></div><div class="row-btns"><button data-act="close">Back</button></div>`, { close: () => { if (back) back(); else closeModal(); } });
+}
 const IMPL_ERA = {
   e1880: { cultivator: ['Horse Harrow', '#7a5a3a'], cultivatorXL: ['Big Horse Harrow', '#7a5a3a'], cultivatorXXL: ['Giant Horse Harrow', '#7a5a3a'], seeder: ['Horse Grain Drill', '#a33a2a'], seederXL: ['Big Horse Grain Drill', '#a33a2a'], seederXXL: ['Giant Horse Grain Drill', '#a33a2a'],
     sprayer: ['Manure Spreader', '#6b4a2e'], trailer: ['Grain Wagon', '#8a6440'], header: ['Reaper', '#b8892e'], headerXL: ['Reaper-Binder', '#b8892e'], headerXXL: ['Big Reaper-Binder', '#b8892e'], cart: ['Big Grain Wagon', '#7a5536'], boatTrailer: ['Rowboat Wagon', '#8a6440'], hopper: ['Railroad Grain Car', '#7a3b2a'] },
@@ -1376,6 +1472,7 @@ const IMPL_ERA = {
     sprayer: ['Fertilizer Spreader', '#d0d3c8'], trailer: ['Wooden Grain Wagon', '#a0522d'], header: ['Grain Platform', '#e0a526'], headerXL: ['Wide Grain Platform', '#e0a526'], headerXXL: ['Giant Grain Platform', '#e0a526'], cart: ['Gravity Wagon', '#c0392b'], hopper: ['Grain Trailer', '#b0b6bb'] },
 };
 for (const [k, [n, c]] of Object.entries(IMPL_ERA[era] || {})) Object.assign(IMPL_DEFS[k], { name: n, color: c });
+for (const k of Object.keys(IMPL_DEFS)) { const m = machineInfo(k); if (m) IMPL_DEFS[k].name = m[0]; }   // real tool names
 const SHOP_ITEMS = ['sprayer', 'trailer', 'cart', 'cultivatorXL', 'seederXL', 'headerXL', 'cultivatorXXL', 'seederXXL', 'headerXXL'];
 
 let vehicles = [], impls = [], driving = null;
@@ -2495,6 +2592,8 @@ function freeSpot(list) {
   for (let r = 2; r < 40; r += 1.5) for (let k = 0, n = Math.ceil(r * 4); k < n; k++) { const a = k / n * Math.PI * 2, p = { x: (cx + Math.cos(a) * r) * TS, y: (cy + Math.sin(a) * r) * TS }; if (clear(p) && room(p) && !shedRects().some(sr => inShed(sr, p.x, p.y, 2))) return p; }
   return { x: list[0][0] * TS, y: list[0][1] * TS };
 }
+const vName = t => eraName(t) || VEH_DEFS[t].name, learnBtn = k => machineInfo(k) ? ` <button class="sec" data-act="learn" data-arg="${k}" title="Learn about it">📖</button>` : '';
+const eraDesc = (k, d) => { const m = machineInfo(k); return m && era !== 'today' ? m[1].split(/(?<=\.) /)[0] : d; };
 function row(name, desc, price, btn) { return `<tr><td><b>${name}</b>${desc ? `<br><span class="muted">${desc}</span>` : ''}</td><td class="r">${price}</td><td class="r">${btn || ''}</td></tr>`; }
 function buyBtn(act, arg, price, label) { return `<button data-act="${act}" data-arg="${arg}" ${money < price ? 'disabled' : ''}>${label || 'Buy'}</button>`; }
 let shopMode = 'dealer';
@@ -2503,23 +2602,36 @@ function shopDrop() {   // where a purchase shows up: the dealer lot in town, or
   return shopMode === 'dealer' ? freeSpot(DEALER_SPOTS) : freeSpot(shedRects().flatMap(shedBays).concat(LOT_SPOTS));
 }
 const dropWhere = p => shopMode === 'dealer' ? (DEALER_SPOTS.some(([x, y]) => Math.hypot(x * TS - p.x, y * TS - p.y) < 8) ? 'on the Valley Farm Equipment lot — go pick it up!' : 'next to the Valley Farm Equipment lot (the lot is packed!) — go pick it up!') : shedRects().some(s => inShed(s, p.x, p.y, 1)) ? 'in your machine shed' : LOT_SPOTS.some(([x, y]) => Math.hypot(x * TS - p.x, y * TS - p.y) < 8) ? 'by your Farm Office (your shed is full)' : 'out in your farmyard (your shed and yard are full — maybe build another shed?)';
+// 🌾 hire the harvest crew: the threshing ring (1880s), custom harvesters (1950s and today) — they take a share of the grain
+const crewWord = () => era === 'e1880' ? 'threshing crew' : 'custom harvesters', CREW_SHARE = .25;
+function ripeTiles(fi) { const F = FIELDS[fi], out = []; for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) { const i = idx(x, y); if (isRipe(i)) out.push(i); } return out; }
+function hireHarvest(fi) {
+  const got = [0, 0, 0]; for (const i of ripeTiles(fi)) { const c = CROPS[fCrop[i]]; got[fCrop[i]] += c.yield * (fFert[i] ? 1.5 : 1); fState[i] = 4; fFert[i] = 0; }
+  let kept = 0, sold = 0, cash = 0, free = bins * BIN_CAP - binTotal();
+  got.forEach((amt, c) => { if (!amt) return; stats.harvested += amt; const mine = amt * (1 - CROPS_SHARE()); const store = Math.max(0, Math.min(free, mine)); binStore[c] += store; free -= store; kept += store; const rest = mine - store; if (rest > 0) { sold += rest; cash += rest * prices[c] / 1000; } });
+  money += Math.round(cash); stats.earned += Math.round(cash); saveGame();
+  toast(`🌾 The ${crewWord()} harvested ${FIELDS[fi].name}: ${fmtL(kept)} into your bins${sold ? `, ${fmtL(sold)} sold for ${fmt(Math.round(cash))}` : ''} (they kept ${Math.round(CROPS_SHARE() * 100)}% as pay)`, null, 'good');
+}
+const CROPS_SHARE = () => CREW_SHARE;
 function openShop(mode) {
   if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
-  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price))); }).join('');
-  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price))); }).join('');
-  const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(d.name + ' + trailer', d.desc, fmt(pr(d.price)), buyBtn('boat', t, pr(d.price))); }).join('');
-  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, d.desc, fmt(pr(d.price)), buyBtn('buy', t, pr(d.price))); }).join('');
+  const vh = SHOP_VEHICLES.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const fm = SHOP_FARM.map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(vName(t) + (era === 'e1880' ? ' + wagon' : ' + trailer'), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('boat', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
   const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); const a = isAnimal(v); return row(v.name, v.wrecked ? `<span class="down">${a ? 'Hurt — needs the vet' : 'Wrecked — needs a tow'}</span>` : `${Math.round(v.damage)}% ${a ? 'sore' : 'damaged'}`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, a ? '🩺 Call the vet' : v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
   const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
-  const catalogue = `<h2>Tractors & combines</h2><table>${fm}</table>
-    <h2>4-wheelers & side-by-sides</h2><table>${vh}</table>
+  const catalogue = `<h2>${era === 'e1880' ? 'Horse teams & threshers' : era === 'dino' ? 'Dinosaurs' : 'Tractors & combines'}</h2><table>${fm}</table>
+    <h2>${era === 'e1880' ? 'Horses & buggies' : era === 'e1950' ? 'Pickups & Jeeps' : era === 'dino' ? 'Little dinos' : '4-wheelers & side-by-sides'}</h2><table>${vh}</table>
     <h2>Boats</h2><p class="muted">Tow the trailer to the Boat Ramp on the lake, back it down to the water and press <kbd>E</kbd> to launch.</p><table>${bt}</table>
     <h2>Equipment</h2><table>${eq}</table>`;
-  const office = `<h2>Grain storage</h2><table>${row('Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
+  const office = `<h2>Grain storage</h2><table>${row(era === 'e1880' ? 'Wooden granary' : era === 'e1950' ? 'Corn crib & grain bin' : 'Grain bin', `+${fmtL(BIN_CAP)} storage by the road east of the office · you have ${bins} of ${BIN_SITES.length}`, fmt(BIN_PRICE), bins < BIN_SITES.length ? buyBtn('bin', 0, BIN_PRICE, 'Build') : '<span class="up">Maxed</span>')}</table>
     <h2>Farm crew</h2><p class="muted">In a tractor or combine with a working implement on your field, press <kbd>J</kbd> to hand it to a worker. Full-time crew work for their salary; when they're all busy you get a day laborer at ${fmt(DAY_RATE)}/hour.</p>
     <table>${row(`Full-time crew member`, `${crew} on staff · ${fmt(CREW_SALARY)}/day each, paid every morning`, `${fmt(CREW_HIRE)} signing`, buyBtn('hire', 0, CREW_HIRE, 'Hire') + (crew > 0 ? ' <button class="sec" data-act="fire">Let one go</button>' : ''))}</table>
+    <h2>🌾 Hire the ${crewWord()}</h2><p class="muted">${era === 'e1880' ? 'Neighbors with a steam thresher go farm to farm at harvest.' : 'A crew with their own combines harvests for you.'} They take ${Math.round(CREW_SHARE * 100)}% of the grain as pay; the rest goes into your bins (or is sold if the bins are full).</p>
+    <table>${FIELDS.map((f, i) => { if (!f.owned) return ''; const n = ripeTiles(i).length; return row(f.name, n ? `${n} ripe tiles ready` : 'Nothing ripe yet', '', n ? `<button data-act="crew" data-arg="${i}">Hire them</button>` : ''); }).join('')}</table>
     <h2>Farmland</h2><table>${fl}</table>`;
   openModal(dealer
     ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Semi trucks are next door at Gus's.</p>
@@ -2533,7 +2645,9 @@ function openShop(mode) {
     bin: () => { if (money < BIN_PRICE || bins >= BIN_SITES.length) return; money -= BIN_PRICE; const [x, y] = BIN_SITES[bins]; bins++; fillT(x, y, x + 2, y + 2, T.BUILD); invalidateTerrain(x, y); toast('New grain bin built by the road!', null, 'good'); saveGame(); openShop(); },
     veh: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const nv = makeVehicle(t, p.x, p.y, -Math.PI / 2); vehicles.push(nv);
       if (d.hdr) { const h = makeImpl(d.hdr, 0, 0, 0); h.attached = nv; nv.front = h; placeAttached(h); impls.push(h); }
-      toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
+      toast(`${vName(t)} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
+    learn: k => learnMachine(k, () => openShop()),
+    crew: i => { hireHarvest(+i); openShop(); },
     boat: t => { const d = VEH_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); const tr = makeImpl('boatTrailer', p.x, p.y, -Math.PI / 2); tr.hasBoat = true; tr.boatType = t; impls.push(tr); toast(`🚤 Your ${d.name} is on a boat trailer ${dropWhere(p)}`, null, 'good'); setTimeout(() => toast('Hitch the boat trailer to a tractor or truck, tow it to the Boat Ramp at the lake, back down and press E to launch!', 'boathelp'), 1800); saveGame(); openShop(); },
     buy: t => { const d = IMPL_DEFS[t], c = pr(d.price); if (money < c) return; money -= c; const p = shopDrop(); impls.push(makeImpl(t, p.x, p.y, -Math.PI / 2)); toast(`${d.name} is waiting ${dropWhere(p)}`, null, 'good'); saveGame(); openShop(); },
     rep: i => { const v = vehicles[+i]; if (v && repairVehicle(v)) openShop(); },
@@ -2547,11 +2661,12 @@ function openShop(mode) {
 }
 function openTrucks() {
   const disc = 1 - hearts('gus') * .02;
-  const rows = TRUCK_ITEMS.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(d.name, `${d.desc} Top speed ${spd(d.road)}.`, fmt(p), buyBtn('truck', t, p)); }).join('')
-    + (() => { const d = IMPL_DEFS.hopper, p = Math.round(d.price * disc); return row(d.name, d.desc, fmt(p), buyBtn('hop', 0, p)); })();
+  const rows = TRUCK_ITEMS.map(t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(p), buyBtn('truck', t, p) + learnBtn(t)); }).join('')
+    + (() => { const d = IMPL_DEFS.hopper, p = Math.round(d.price * disc); return row(d.name, eraDesc('hopper', d.desc), fmt(p), buyBtn('hop', 0, p) + learnBtn('hopper')); })();
   openModal(`<h1>Gus's Trucks & Trailers</h1><p>"Best rigs in the valley! ${hearts('gus') ? `Friends get ${hearts('gus') * 2}% off.` : 'Come back and chat — I give friends a deal.'}" · Cash ${fmt(money)}</p>
     <table>${rows}</table><p class="muted">Back the semi under the trailer's front and press <kbd>Q</kbd> to hitch. Rigs are parked on the lot behind the dealership. Only semis can sell at the Rail Terminal (+15%).</p>
     <div class="row-btns"><button data-act="close">Close</button></div>`, {
+    learn: k => learnMachine(k, openTrucks),
     truck: t => { const d = VEH_DEFS[t], p = Math.round(d.price * disc); if (money < p) return; money -= p; const s = freeSpot(TRUCK_SPOTS); vehicles.push(makeVehicle(t, s.x, s.y, 0)); friend('gus', 1); toast(`${d.name} is on the lot behind Gus's`, null, 'good'); saveGame(); openTrucks(); },
     hop: () => { const p = Math.round(IMPL_DEFS.hopper.price * disc); if (money < p) return; money -= p; const s = freeSpot(TRUCK_SPOTS); impls.push(makeImpl('hopper', s.x, s.y, 0)); toast('Hopper trailer is on the lot behind Gus\'s', null, 'good'); saveGame(); openTrucks(); },
     close: closeModal,
@@ -4098,8 +4213,10 @@ function newGame() {
   }
   FIELDS.forEach((f, i) => f.owned = i === 0);
   vehicles = [makeVehicle('tractor', ...HP(15, 22.4), -Math.PI / 2), makeVehicle('combine', ...HP(12.3, 22.8), -Math.PI / 2), makeVehicle('atv', ...HP(17.7, 22), -Math.PI / 2)];
-  impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];   // parkNeatly() below tidies these into the shed
-  const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr); parkNeatly();
+  impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];
+  const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
+  if (era === 'e1880' || era === 'e1950') { vehicles = vehicles.filter(v => v.kind === 'tractor'); impls = impls.filter(i => i.type !== 'header'); }   // starting out: a team (or one old tractor) and hand-me-down tools — hire the harvest crew until you can buy a thresher   // parkNeatly() below tidies these into the shed
+  parkNeatly();
   driving = null; [player.x, player.y] = HP(9, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
   stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
@@ -5388,6 +5505,7 @@ function nextStep() {
     return { t: 'Sell your grain at the Elevator or Mill', steps: ['Drive into the yellow Sell Grain area at the Elevator (next to your farm) or the Mill.', `Press ${k('E', 'the big button')} to see today's price and sell.`, 'Prices change every day — the Grain prices box shows which way they are moving.'] };
   if (favour && favour.state === 'active') { const f = favour; return { t: favourGoal(f), steps: [f.kind === 'lost' && !f.got ? `Follow the pink arrow at the edge of the screen — the ${f.name} is sparkling in the grass.` : f.kind === 'calf' && !f.follow ? `Follow the pink arrow to find ${f.name}, then walk right up to her.` : f.kind === 'calf' ? `Walk slowly back to ${favWho(f.npc)} — ${f.name} follows you.` : f.kind === 'fish' && !cooler.length ? `Go to the Fishing Dock on the lake and press ${k('F', 'Fish')} (in winter you ice fish).` : `Follow the pink arrow to ${favWho(f.kind === 'deliver' ? f.to : f.npc)}.`, `When you get there, press ${k('E', 'the big button')} to talk.`, `Changed your mind? Talk to ${favWho(f.npc)} and say you can't do it.`] }; }
   const ripe = most('ripe');
+  if (ripe && !vehicles.some(v => !v.npc && v.cat === 'combine')) return { t: `${FIELDS[ripe[0]].name} is ripe — hire the ${crewWord()}!`, steps: ['You don’t own a ' + (era === 'e1880' ? 'thresher' : 'combine') + ' yet.', `Go to the 📋 Farm Office and tap <b>Hire the ${crewWord()}</b> — they harvest the field and take a share of the grain as pay.`, 'Save up and buy your own at the dealer to keep all of your grain.'] };
   if (ripe) return { t: `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
   if (season === 3) return { t: 'Winter: crops rest — go have some fun!', steps: ['Sledding Hill and the Snowmobile Trail are in the mountains to the south (' + map + ').', `The lake is frozen: walk onto the Fishing Dock and press ${k('E', 'the big button')} to ice fish.`, 'Get your fields cultivated now, so you can plant the moment spring arrives.'] };
   const wild = most('wild');
@@ -6228,6 +6346,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 29, items: [
+    ['📖', 'Real machines — learn about each one', 'Every tractor, combine, truck and tool now has its real name — John Deere, Case IH, Farmall, McCormick and more — with a 📖 button at the dealer (or in the 3D shed) to learn its true story.'],
+    ['🧺', 'Start out like a real farmer', 'New 1880s and 1950s farms start with just the basics — no thresher or combine. At harvest, hire the threshing crew (or custom harvesters) at the Farm Office.'],
+    ['🚜', '1950s tractors look the part', 'Open steel seats, big back wheels and no cab — just like a real Farmall.'],
+  ] },
   { v: 28, items: [
     ['🩺', 'Call the vet', 'In the 1880s and dinosaur times, a banged-up horse or dino gets hurt instead of wrecked — call the vet to patch it up. And you now get ON a horse instead of in it!'],
   ] },
@@ -8670,6 +8793,25 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     for (let r = 0; r < rows; r++) for (const z of [-.35, .35]) horse3D(g, bx, hx + r * 1.5, z, coat, .85);
     return true;
   }
+  if (era === 'e1950' && cat === 'tractor' && v.kind !== 'tractor4wd') {   // open-seat row-crop tractor (no cab in the 1950s)
+    bx(L * .5, .55, W * .3, col, L * .12, 1.05, 0); bx(.05, .5, W * .28, '#c9b46a', L * .38, 1.05, 0);
+    for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .32, 18), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(-L * .24, .85, sz * W * .45); g.add(w); const f = bx(L * .34, .08, .4, col, -L * .24, 1.75, sz * W * .45); }
+    for (const sz of [-.08, .08]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .14, 12), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(L * .34, .28, sz); g.add(w); }
+    bx(.35, .1, .4, '#2b2b2b', -L * .28, 1.35, 0); bx(.1, .4, .4, '#2b2b2b', -L * .4, 1.55, 0);   // the steel seat
+    const ex = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .9, 8), M('#333')); ex.position.set(L * .25, 1.75, -W * .08); g.add(ex);
+    const sw = bx(.06, .5, .06, '#222', -L * .1, 1.55, 0); sw.rotation.z = .6; return true;
+  }
+  if (era === 'e1950' && cat === 'combine' && v.kind !== 'combine') {   // self-propelled combine with an open operator's platform
+    bx(L * .8, 1.3, W * .9, col, -L * .05, 1.2, 0); bx(L * .45, .8, W * .8, shade(col, -20), -L * .2, 2.2, 0);
+    bx(L * .2, .1, W * .45, '#2b2b2b', L * .25, 2.0, 0); bx(.3, .45, .4, '#2b2b2b', L * .22, 2.3, 0); const um = new THREE.Mesh(new THREE.ConeGeometry(.9, .35, 12), M('#e8d8a8')); um.position.set(L * .22, 3.2, 0); g.add(um); bx(.04, 1, .04, '#555', L * .22, 2.7, 0);   // seat + sun umbrella
+    for (const [r, x] of [[.75, L * .2], [.45, -L * .32]]) for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .4, 16), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(x, r, sz * W * .48); g.add(w); }
+    return true;
+  }
+  if (era === 'e1950' && cat === 'combine') {   // the All-Crop 60 is pulled by a tractor: no seat at all
+    bx(L * .7, 1.1, W * .8, col, -L * .05, 1.1, 0); bx(L * .3, .6, W * .6, shade(col, -20), -L * .2, 1.95, 0); bx(L * .4, .08, .08, '#2b2b2b', L * .35, .5, 0);
+    for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .3, 14), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(-L * .05, .55, sz * W * .45); g.add(w); }
+    return true;
+  }
   if (era === 'e1950' && (cat === 'atv' || cat === 'utv')) {
     const jeep = /utv/.test(v.kind), Lp = L * 1.25, Wp = W * 1.1;
     bx(Lp * .35, .55, Wp * .8, col, Lp * .3, .85, 0); bx(Lp * .3, 1.0, Wp * .8, col, 0, 1.1, 0);   // hood + cab
@@ -8817,8 +8959,9 @@ function buildShed3D(s) {
     else if (att) tip = att === driving ? 'Hitched to what you’re driving.' : `Hitched to the ${att.name}.`;
     else if (driving && driving.def.hitch) tip = canTow(driving, o) ? '🔗 Back up to its hitch ring and say Yes to hitch it.' : `Too big for the ${driving.name} — you need a bigger tractor.`;
     else tip = 'Get in a tractor and back up to it to hitch it.';
-    infoEl.innerHTML = `<button class="x" aria-label="Close">×</button><b>${w.e} ${w.name}</b>${w.txt ? `<p>${w.txt}</p>` : ''}${w.isV && dmg ? `<p>🔧 ${dmg}% damaged${dmg > 50 ? ' — get it repaired at the Farm Office' : ''}</p>` : ''}${o.fill ? `<p>📦 Carrying ${Math.round(o.fill).toLocaleString()} L</p>` : ''}<p class="tip">${tip}</p>`;
-    infoEl.style.display = ''; infoEl.querySelector('.x').onclick = () => { infoEl.style.display = 'none'; }; clearTimeout(I.infoT); I.infoT = setTimeout(() => { infoEl.style.display = 'none'; }, 7000);
+    infoEl.innerHTML = `<button class="x" aria-label="Close">×</button><b>${w.e} ${w.name}</b>${w.txt ? `<p>${w.txt}</p>` : ''}${w.isV && dmg ? `<p>🔧 ${dmg}% damaged${dmg > 50 ? ' — get it repaired at the Farm Office' : ''}</p>` : ''}${o.fill ? `<p>📦 Carrying ${Math.round(o.fill).toLocaleString()} L</p>` : ''}<p class="tip">${tip}</p>${machineInfo(o.kind === 'impl' ? o.type : o.kind) ? '<button class="learn">📖 Learn about it</button><p class="lrn" style="display:none"></p>' : ''}`;
+    infoEl.style.display = ''; infoEl.querySelector('.x').onclick = () => { infoEl.style.display = 'none'; };
+    const lb = infoEl.querySelector('.learn'); if (lb) lb.onclick = () => { const l = infoEl.querySelector('.lrn'); l.textContent = machineInfo(o.kind === 'impl' ? o.type : o.kind)[1]; l.style.display = ''; lb.style.display = 'none'; clearTimeout(I.infoT); I.infoT = setTimeout(() => { infoEl.style.display = 'none'; }, 25000); }; clearTimeout(I.infoT); I.infoT = setTimeout(() => { infoEl.style.display = 'none'; }, 7000);
   };
   const pick = (cx, cy) => {
     const r = cvs.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), cam);
@@ -8980,7 +9123,7 @@ const ERA_NAMES = {
   e2080: { tractor: 'Hover Tractor', tractorBig: 'Hover Tractor XL', tractor4wd: 'Mega Hover Hauler', combine: 'Robo Harvester', combineBig: 'Robo Harvester X8', combineMega: 'Robo Harvester X12', atv: 'Hover Bike', atvSport: 'Turbo Hover Bike', utv: 'Hover Buggy', utvSport: 'Turbo Hover Buggy', semi: 'Sky Hauler', semiHeavy: 'Heavy Sky Hauler' },
   dino: { tractor: 'Triceratops', tractorBig: 'Big Triceratops', tractor4wd: 'Ankylosaurus', combine: 'Stegosaurus Harvester', combineBig: 'Big Stego Harvester', combineMega: 'Mega Stego Harvester', atv: 'Raptor', atvSport: 'Speedy Raptor', utv: 'Baby Trike', utvSport: 'Zippy Raptor', semi: 'Brontosaurus', semiHeavy: 'Mega Brontosaurus' },
 };
-const eraName = kind => (ERA_NAMES[era] || {})[kind] || null;
+const eraName = kind => { const m = machineInfo(kind); return m ? m[0] : (ERA_NAMES[era] || {})[kind] || null; };
 const ERA_COLORS = { e1950: { tractor: '#c0392b', combine: '#c0392b', atv: '#5b7fa6', utv: '#6b7d4f', semi: '#a0522d' }, e2080: { tractor: '#e9f3ff', combine: '#dfe9f5', atv: '#e9f3ff', utv: '#e9f3ff', semi: '#e9f3ff' }, dino: { tractor: '#7aa55a', combine: '#a67c52', atv: '#c98d3e', utv: '#8fbf5a', semi: '#6f9a8b' } };
 function applyEra() {
   const E = ERAS[era]; cv.style.filter = E.filter || '';
@@ -9001,7 +9144,7 @@ function eraJump(to, mode) {   // save here, then reload straight into the other
 }
 function eraArrived(fresh) {
   applyEra(); const E = ERAS[era];
-  if (fresh && era !== 'today') openModal(`<h1>${E.e} Welcome to ${E.n}!</h1><p>${E.blurb}</p><p>This is a brand-new farm just for this era — your other farms are safe and waiting. Hop back any time at the <b>🕰️ Time Machine</b> in town.</p><div class="row-btns"><button data-act="close">Let's farm! 🌾</button></div>`, { close: () => { closeModal(); const intro = eraHist().intro; if (intro) unlockHist(intro, offerLesson); else offerLesson(); } });
+  if (fresh && era !== 'today') openModal(`<h1>${E.e} Welcome to ${E.n}!</h1><p>${E.blurb}</p><p>This is a brand-new farm just for this era — your other farms are safe and waiting. Hop back any time at the <b>🕰️ Time Machine</b> in town.</p><div class="row-btns"><button data-act="close">Let's farm! 🌾</button></div>`, { close: () => { closeModal(); const intro = eraHist().intro, next = () => { if (eraHist().start) openModal(`<h1>🧺 Starting out</h1><p>${eraHist().start}</p><div class="row-btns"><button data-act="close">Let's get to work!</button></div>`, { close: closeModal }); else offerLesson(); }; if (intro) unlockHist(intro, next); else next(); } });
   else { toast(`🕰️ Welcome ${era === 'today' ? 'back to today' : `to ${E.n}`}!`, null, 'good'); maybeWhatsNew(); }
 }
 function eraRows(pick) {
@@ -9065,6 +9208,14 @@ function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
     g.fillStyle = `rgba(0,230,255,${p})`; g.fillRect(-v.L / 2 + 2, -v.W / 2 - 1, v.L - 4, 2); g.fillRect(-v.L / 2 + 2, v.W / 2 - 1, v.L - 4, 2);
     return true;
   }
+  if (era === 'e1950' && c === 'tractor' && v.kind !== 'tractor4wd') {   // a 1950s row-crop tractor: open seat, big rear wheels, narrow front
+    const L = v.L, W = v.W; g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, L, W);
+    g.fillStyle = '#1d1d1d'; for (const sy of [-1, 1]) g.fillRect(-L * .42, sy * W / 2 - (sy > 0 ? 7 : 0), L * .36, 7); g.fillRect(L * .32, -4, L * .14, 3); g.fillRect(L * .32, 1, L * .14, 3);
+    g.fillStyle = col; for (const sy of [-1, 1]) g.fillRect(-L * .4, sy * W / 2 - (sy > 0 ? 9 : -2), L * .32, 7);   // fenders
+    g.fillRect(-L * .12, -W * .17, L * .5, W * .34); g.fillStyle = shade(col, -25); g.fillRect(L * .1, -W * .17, 2, W * .34); g.fillRect(L * .22, -W * .17, 2, W * .34);
+    g.fillStyle = '#c9b46a'; g.fillRect(L * .38, -W * .15, 3, W * .3);   // grille
+    g.fillStyle = '#2b2b2b'; g.beginPath(); g.arc(-L * .24, 0, W * .15, 0, 7); g.fill(); g.fillStyle = '#444'; g.beginPath(); g.arc(L * .2, -W * .1, 2.5, 0, 7); g.fill();   // seat + exhaust
+    return true; }
   if (era === 'e1950' && (c === 'atv' || c === 'utv')) {   // a rounded 1950s pickup (or a Jeep)
     const L = v.L * 1.25, W = v.W * 1.15, jeep = /utv/.test(v.kind); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, L, W);
     g.fillStyle = '#222'; for (const xx of [-L * .32, L * .28]) for (const yy of [-W / 2 - 1, W / 2 - 3]) g.fillRect(xx - 4, yy, 8, 4);
@@ -9394,10 +9545,10 @@ const FIFTIES_EVENTS = [
 ];
 // ---- one place per era: add a new era's history here and the school, events and chores pick it up ----
 var ERA_HISTORY = {
-  e1880: { school: 'One-Room Schoolhouse', teacher: ['Miss Abigail Hart', '👩‍🏫', 'Miss Hart'], hello: 'Good day! Come in, there’s room on the bench. What shall we learn?', intro: 'homestead', lessonSub: 'Learn something new about pioneer days',
+  e1880: { start: 'Like a real homesteader, you start with just the basics: a team of Percheron horses, a spring-tooth harrow, a grain drill and a wagon. No thresher yet! At harvest time, hire the <b>threshing crew</b> at the Farm Office — they’ll take a share of the grain as pay. Save up to buy your own machines.', school: 'One-Room Schoolhouse', teacher: ['Miss Abigail Hart', '👩‍🏫', 'Miss Hart'], hello: 'Good day! Come in, there’s room on the bench. What shall we learn?', intro: 'homestead', lessonSub: 'Learn something new about pioneer days',
     lessons: ['school', 'sodhouse', 'plow', 'railroad', 'immigrants', 'turkeyred', 'exodusters', 'native', 'catalog'], games: PIONEER_GAMES, gamesTitle: 'Pioneer games', events: PIONEER_EVENTS,
     chores: { title: '🧈 Homestead chores', blurb: 'Pioneer kids helped with chores every single day.', toast: '🐄 Morning chores: milk Bessie and churn the butter — Menu (Esc) → 🧈 Chores', list: [['milk', '🐄', 'Milk Bessie', 'Fill the pail with fresh milk'], ['churn', '🧈', 'Churn the butter', 'Turn cream into butter to trade in town']] } },
-  e1950: { school: 'Valley Consolidated School', teacher: ['Mrs. Helen Brooks', '👩🏽‍🏫', 'Mrs. Brooks'], hello: 'Good morning! Hang your coat up and take a seat. What would you like to learn about?', intro: 'electric', lessonSub: 'Learn something new about the 1950s',
+  e1950: { start: 'Starting out in the 1950s, you have an old Farmall H tractor, a disc harrow, a grain drill and a wooden wagon. No combine yet! At harvest time, hire the <b>custom harvesters</b> at the Farm Office — they’ll take a share of the grain as pay. Save up to buy your own combine.', school: 'Valley Consolidated School', teacher: ['Mrs. Helen Brooks', '👩🏽‍🏫', 'Mrs. Brooks'], hello: 'Good morning! Hang your coat up and take a seat. What would you like to learn about?', intro: 'electric', lessonSub: 'Learn something new about the 1950s',
     lessons: ['consolidated', 'tractor', 'hybrid', 'highway', 'harvesters'], games: FIFTIES_GAMES, gamesTitle: '1950s games', events: FIFTIES_EVENTS,
     chores: { title: '🧺 Farm chores', blurb: '1950s farm kids had chores before the school bus came!', toast: '🥚 Chores today: candle the eggs and mind the party line — Menu (Esc) → 🧺 Chores', list: [['candle', '🥚', 'Candle the eggs', 'Check the eggs before they go to town'], ['phone', '☎️', 'Mind the party line', 'Answer only when it’s your ring']] } },
 };
