@@ -38,6 +38,7 @@
   #in3d .i3help { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); color: #f4ecd0; font: 13px system-ui; opacity: .75; text-shadow: 0 1px 3px #000; white-space: nowrap; }
   body.inside #toasts { z-index: 25; }
   #in3d .i3talk { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, 94vw); background: rgba(16,22,16,.95); border: 3px solid #e8d48a; border-radius: 14px; padding: 14px 16px 12px; color: #f4ecd0; font: 17px/1.4 system-ui; z-index: 2; }
+  #exbar { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; background: rgba(20,28,18,.88); color: #f4ecd0; font: 14px system-ui; padding: 6px 8px 6px 14px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.4); white-space: nowrap; } @media (max-width: 900px) { #exbar span { display: none; } #exbar { padding: 4px; } } #exbar button { font: 600 14px system-ui; padding: 7px 12px; border-radius: 10px; border: 0; background: #ffe27a; color: #2a1d10; cursor: pointer; }
   #in3d .sl-hud { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; color: #fff; font: 600 17px system-ui; text-shadow: 0 1px 4px #000; }
   #in3d .sl-bar { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(420px, 60vw); height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); overflow: hidden; } #in3d .sl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f78c4, #e74c3c); }
   #in3d .sl-msg { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.9); color: #fff; font: 800 26px system-ui; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; } #in3d .sl-msg.on { opacity: 1; transform: translate(-50%, -50%) scale(1); } #in3d .sl-msg.big { font-size: 52px; }
@@ -3778,6 +3779,7 @@ addEventListener('keydown', e => {
   if (bmode) { if (e.code === 'Escape' || e.code === 'Enter') closeBuild(); return; }
   if (modalOpen) { if (e.code === 'Escape') closeModal(); return; }
   if (bigMap) { if (e.code === 'KeyM' || e.code === 'Escape') bigMap = false; return; }
+  if (explore && (e.code === 'Escape' || e.code === 'KeyB')) { endExplore(); return; }
   if (mini) { if (e.code === 'Escape') { mini.exit ? mini.exit() : (mini = null); } else mini.key(e.code); return; }
   if (cutscene) return;
   switch (e.code) {
@@ -3816,9 +3818,11 @@ cv.addEventListener('click', e => {
   if (decor) { decorClick(e.clientX, e.clientY); return; }
   if (bmode) { if (!bmode.dragged) buildClick(e.clientX, e.clientY); bmode.dragged = false; return; }
   if (bigMap && !mini && !modalOpen) { const wp = bmWorld(e.clientX, e.clientY); tipEl.style.display = 'none'; if (wp) openTravel(...wp); else if (isTouch) bigMap = false; return; }
+  if (exDragged) { exDragged = false; return; }
   if (mini && mini.click) mini.click(e.clientX / uiScale, e.clientY / uiScale);
   else if (mini && isTouch && mini.n) mini.key('Space');
-  else if (!mini && !bigMap && !modalOpen && started) { const info = whatIsAt(...toWorld(e.clientX, e.clientY)); showTip(e.clientX, e.clientY, info, true); }
+  else if (!mini && !bigMap && !modalOpen && started) { const wp = toWorld(e.clientX, e.clientY), info = whatIsAt(...wp), me = driving || player, plain = !info || /Grass|Snow|Road|Sidewalk|Dirt path/.test(info[0]);
+    if (explore && !plain && Math.hypot(wp[0] - me.x, wp[1] - me.y) >= 30 * TS) { tipEl.style.display = 'none'; openTravel(...wp); } else showTip(e.clientX, e.clientY, info, true); }
 });
 cv.addEventListener('mousemove', e => { if (mini && mini.move) mini.move(e.clientX / uiScale, e.clientY / uiScale); });
 addEventListener('resize', resize);
@@ -4413,7 +4417,7 @@ let vignette = null;
 function render(now) {
   const g = ctx;
   const vwW = VW / zoom, vwH = VH / zoom;
-  const focus = mini && mini.focus ? mini.focus() : bmode ? { x: bmode.cx, y: bmode.cy } : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
+  const focus = mini && mini.focus ? mini.focus() : bmode ? { x: bmode.cx, y: bmode.cy } : explore && !mini && !bigMap ? explore : decor ? (([x, y]) => ({ x, y }))(HL(10, 20)) : camFocus && performance.now() < camFocus.until ? camFocus : null;
   const tgt = driving || player;
   const tx = focus ? focus.x : tgt.x + (driving ? Math.cos(driving.angle) * driving.speed * .5 : 0);
   const ty = focus ? focus.y : tgt.y + (driving ? Math.sin(driving.angle) * driving.speed * .5 : 0);
@@ -6084,6 +6088,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 18, items: [
+    ['👀', 'Explore the map', 'Drag the screen to look around the whole valley. Tap a building that’s far away to travel there, or press 📍 Back to me (or just start moving) to come back.'],
+  ] },
   { v: 17, items: [
     ['🛷', 'The Sledding Hill is 3D now!', 'In winter, ride the Sledding Hill in 3D: steer through the flags, fly off snow ramps, grab coins and dodge trees and snowmen all the way to the finish line.'],
   ] },
@@ -8373,6 +8380,32 @@ function buildSled3D() {
   return I;
 }
 
+// =====================================================================
+//  👀 Explore: drag the world to look around, tap a far-away place to travel there
+// =====================================================================
+let explore = null, exDrag = null, exDragged = false;
+const exBtn = document.createElement('div'); exBtn.id = 'exbar'; exBtn.style.display = 'none';
+exBtn.innerHTML = `<span>👀 Exploring — ${isTouch ? 'tap' : 'click'} a far-away place to travel there</span><button>📍 Back to me</button>`; document.body.appendChild(exBtn);
+exBtn.querySelector('button').onclick = () => endExplore();
+function endExplore() { if (!explore) return; explore = null; exBtn.style.display = 'none'; }
+cv.addEventListener('pointerdown', e => {
+  if (bmode || decor || mini || bigMap || modalOpen || inside || !started || e.button > 0) return;
+  if (exDrag) { exDrag = null; return; }   // a second finger = pinch zoom, not a drag
+  const me = driving || player; exDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: explore ? explore.x : camX, cy: explore ? explore.y : camY, moved: false };
+});
+addEventListener('pointermove', e => {
+  if (!exDrag || e.pointerId !== exDrag.id) return; const dx = e.clientX - exDrag.x, dy = e.clientY - exDrag.y;
+  if (!exDrag.moved && Math.hypot(dx, dy) < 12) return; exDrag.moved = true; tipEl.style.display = 'none';
+  const me = driving || player;
+  if (!explore) explore = { x: exDrag.cx, y: exDrag.cy, mx: me.x, my: me.y };
+  explore.x = clamp(exDrag.cx - dx / zoom, 0, MW * TS); explore.y = clamp(exDrag.cy - dy / zoom, 0, MH * TS); camX = explore.x; camY = explore.y; exBtn.style.display = '';
+});
+const exUp = e => { if (exDrag && e.pointerId === exDrag.id) { exDragged = exDrag.moved; exDrag = null; if (exDragged) setTimeout(() => { exDragged = false; }, 50); } };
+addEventListener('pointerup', exUp); addEventListener('pointercancel', exUp);
+function exploreTick() {   // walking, driving or opening anything brings the camera back to you
+  if (!explore) return; const me = driving || player;
+  if (Math.hypot(me.x - explore.mx, me.y - explore.my) > 6 || mini || bmode || decor || inside || !started) endExplore();
+}
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -8382,7 +8415,7 @@ function frame(now) {
   if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   if (!inside) render(now);
   endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
-  if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
+  exploreTick(); if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
   requestAnimationFrame(frame);
