@@ -27,6 +27,7 @@
   .pweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; } .pday { background: rgba(255,255,255,.05); border-radius: 8px; padding: 6px 2px; text-align: center; min-height: 64px; display: flex; flex-direction: column; gap: 1px; } .pday small { font-size: 10px; opacity: .6; } .pday span { font-size: 15px; } .pday.now { background: rgba(157,240,157,.18); outline: 2px solid #9df09d; } .pday.past { opacity: .45; }
   .padd { display: flex; gap: 8px; margin: 10px 0; } .padd input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(232,212,138,.4); background: rgba(0,0,0,.3); color: #f4ecd0; font-size: 15px; }
   .job.news { border-color: rgba(255,226,122,.45); background: rgba(255,226,122,.08); } .job.news div { margin-top: 4px; }
+  .pbig button { flex: 1; } .pkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .pk { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; font-size: 13px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.12); } .pk kbd { flex: none; } @media (max-width: 560px) { .pkeys { grid-template-columns: repeat(2, 1fr); } }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
   body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
   #tip { display: none; max-width: 260px; padding: 7px 11px; font-size: 12.5px; line-height: 1.4; z-index: 20; }
@@ -223,7 +224,7 @@
     <button data-k="KeyV" aria-label="Switch vehicle">🚜</button>
     <button data-k="KeyP" aria-label="Planner">📱</button>
     <button data-k="KeyM">Map</button>
-    <button data-k="KeyH" aria-label="Menu">☰</button>
+    <button data-k="Escape" aria-label="Pause &amp; menu">⏸</button>
   </div>
 </div>
 
@@ -3657,7 +3658,8 @@ addEventListener('keydown', e => {
     case 'KeyT': setTimeSpeed(e.shiftKey ? -1 : 1, true); break;
     case 'BracketLeft': setTimeSpeed(-1); break;
     case 'BracketRight': setTimeSpeed(1); break;
-    case 'KeyH': case 'Escape': openHelp(false); break;
+    case 'KeyH': openHelp(false); break;
+    case 'Escape': openPause(); break;
     case 'KeyN': toggleMinimap(); break;
     case 'KeyB': openJobs(); break;
     case 'KeyP': openPlanner(); break;
@@ -4444,11 +4446,11 @@ function updateHUD() {
   if (driving && driving.cat === 'boat') base = '<kbd>WASD</kbd> steer · <kbd>F</kbd> fish · <kbd>E</kbd> get out / load';
   else if (driving) {
     base = '<kbd>WASD</kbd> drive · <kbd>E</kbd> exit · <kbd>Q</kbd> hitch';
-    if (driving.cat === 'tractor' || driving.cat === 'combine') base += ' · <kbd>F</kbd> fold · <kbd>J</kbd> worker';
-    if (driving.cat === 'combine') base += ' · <kbd>U</kbd> unload';
+    if (driving.cat === 'tractor' || driving.cat === 'combine') base += ' · <kbd>F</kbd> fold';
+    if (driving.cat === 'combine') base += ' · <kbd>C</kbd> hauler';
     const im = attachedOf(driving); if (im && im.def.work === 'seed') base += ' · <kbd>R</kbd> seed';
-  } else base = '<kbd>WASD</kbd> walk · <kbd>E</kbd> talk / enter / use · <kbd>F</kbd> fish';
-  base += ' · <kbd>M</kbd> map · <kbd>V</kbd> vehicles · <kbd>K</kbd> helpers · <kbd>P</kbd> planner · <kbd>B</kbd> jobs · <kbd>[</kbd><kbd>]</kbd> time · <kbd>H</kbd> help';
+  } else base = '<kbd>WASD</kbd> walk · <kbd>E</kbd> use';
+  base += ' · <kbd>M</kbd> map · <kbd>Esc</kbd> menu';
   if (isTouch) {
     hintEl.innerHTML = ctxHint ? `<div class="ctx">${ctxHint.replace(/^[A-Z] · /, '')}</div>` : '';
     document.getElementById('touch').style.display = modalOpen ? 'none' : '';
@@ -5854,6 +5856,34 @@ function drawSky(g, now) {
   if (ev.sky === 'leaves') for (let k = 0; k < 26; k++) { const x = ((t * (60 + k * 7) + k * 97) % (VW + 60)) - 30, y = ((t * (25 + k * 3) + k * 61) % (VH + 40)) - 20; g.fillStyle = ['#d35400', '#e67e22', '#c0392b', '#f1c40f'][k % 4]; g.save(); g.translate(x, y); g.rotate(t * 3 + k); g.fillRect(-4, -2, 8, 4); g.restore(); }
 }
 
+// =====================================================================
+//  ⏸ Pause menu — Esc (or ⏸ on touch). The world stops while it's open.
+// =====================================================================
+function openPause() {
+  const K = (k, t, act) => `<button class="pk" data-act="${act}"><kbd>${k}</kbd><span>${t}</span></button>`;
+  openModal(`<h1>⏸ Paused</h1><p class="muted">${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()} · ${fmt(money)}</p>
+    <div class="row-btns pbig"><button data-act="resume">▶ Keep playing</button><button class="sec" data-act="save">💾 Save</button><button class="sec" data-act="quit">🏠 Save &amp; exit</button></div>
+    <h2>Shortcuts</h2><div class="pkeys">
+      ${K('M', 'Map & travel', 'map')}${K('V', 'My vehicles', 'veh')}${K('K', 'Helpers', 'helpers')}
+      ${K('P', 'Planner & goals', 'planner')}${K('B', 'My jobs', 'jobs')}${K('[ ]', 'Time speed', 'time')}
+      ${K('C', 'Call the hauler', 'haul')}${K('Tab', 'Last vehicle', 'tab')}${K('H', 'Settings & help', 'help')}
+    </div>
+    <p class="muted" style="margin-top:10px">${isTouch ? '' : 'Esc opens and closes this menu. '}Your farm also saves by itself every so often.</p>`, {
+    resume: closeModal,
+    save: () => { saveGame(); cloudPush(true); toast('💾 Farm saved', 'save', 'good'); },
+    quit: () => { saveGame(); cloudPush(true); closeModal(); if (driving) { driving.speed = 0; } started = false; openStart(); toast('💾 Farm saved — see you soon!', 'save', 'good'); },
+    map: () => { closeModal(); bigMap = true; },
+    veh: () => { closeModal(); openSwitcher(); },
+    helpers: () => { closeModal(); openHelpers(); },
+    planner: () => { closeModal(); openPlanner(); },
+    jobs: () => { closeModal(); openJobs(); },
+    time: () => { setTimeSpeed(1, true); openPause(); },
+    haul: () => { closeModal(); callHauler(); },
+    tab: () => { closeModal(); if (lastVeh && lastVeh !== driving) switchTo(lastVeh); else openSwitcher(); },
+    help: () => { closeModal(); openHelp(false); },
+  });
+}
+
 // ---------- main loop ----------
 let last = performance.now(), hudT = 0, mmT = 0;
 function frame(now) {
@@ -5861,7 +5891,7 @@ function frame(now) {
   if (mini && (mini.aimable || mini.stick)) { if (mini.stick) { keys.KeyW = !!touchVec && touchVec.y < -.45; keys.KeyS = !!touchVec && touchVec.y > .45; } keys.KeyA = !!touchVec && touchVec.x < -.3; keys.KeyD = !!touchVec && touchVec.x > .3; }
   if (!modalOpen && !bigMap) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   render(now);
-  endFreePlay(); updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); }
+  endFreePlay(); if (!modalOpen && !bigMap) { updateFavour(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
