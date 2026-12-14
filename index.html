@@ -6107,7 +6107,7 @@ function openPause(idle) {
 // =====================================================================
 const WHATS_NEW = [
   { v: 22, items: [
-    ['🔗', 'Hitching asks first', 'Back up near a tool in the 3D shed and it asks “Hitch up the …?” — say yes for the hitch view, or No thanks to just park. Unhitching shows the hitch view too.'],
+    ['🔗', 'Hitching asks first', 'Back up near a tool in the 3D shed and it asks “Hitch up the …?” — say yes for the hitch view, or No thanks to just park. Unhitch and you’re straight back to the driving view.'],
   ] },
   { v: 21, items: [
     ['🎯', 'Hitch view', 'In the 3D shed, back up toward a tool and the camera drops behind the drawbar. Follow the guide line, steer until it turns green, then hit 🔗 CONNECT!'],
@@ -8569,7 +8569,7 @@ function buildShed3D(s) {
   const hcYes = () => { if (hc.ask) { hc.armed = hc.ask; hc.ask = null; blip(700, .06, .04); } }, hcNo = () => { if (hc.ask) { hc.no = hc.ask; hc.ask = null; } };
   root.querySelector('[data-i="hy"]').onclick = hcYes; root.querySelector('[data-i="hn"]').onclick = hcNo;
   const connect = () => { if (!driving || attachedOf(driving)) return; tryAttach(); if (attachedOf(driving)) { I.shake = .5; blip(180, .12, .09); setTimeout(() => blip(900, .1, .05), 120); for (let k = 0; k < 2; k++) toast('🔗 Clunk! Hooked up — nice backing!', 'att', 'good'); } };
-  const hitchKey = () => { const was = driving && attachedOf(driving); tryAttach(); if (was && driving && !attachedOf(driving)) { hc.armed = was; hc.ask = null; hc.unT = 3; blip(300, .08, .05); } };
+  const hitchKey = () => { const was = driving && attachedOf(driving); tryAttach(); if (was && driving && !attachedOf(driving)) { hc.armed = null; hc.ask = null; hc.no = was; blip(300, .08, .05); } };
   hcGo.onclick = connect;
   const I = { kind: 'shed', s, root, renderer, scene, cam, raf: 0, t: 0, last: performance.now(), touch: null, camP: null, useBtn };
   const inp = () => { const t = I.touch || [0, 0]; return { up: keys.KeyW || keys.ArrowUp || t[1] < -.35, down: keys.KeyS || keys.ArrowDown || t[1] > .35, left: keys.KeyA || keys.ArrowLeft || t[0] < -.35, right: keys.KeyD || keys.ArrowRight || t[0] > .35 }; };
