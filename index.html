@@ -574,12 +574,14 @@ BUILDINGS[0].x += HOUSE_DX; { const z = ZONES.find(q => q.id === 'house'); z.x0 
 PLACES.forEach(p => { const [x, y] = RM(p[1], p[2]); p[1] = x; p[2] = y; });
 { const b = BUILDINGS.find(q => q.name === 'Valley School'), cx = Math.round(b.x + b.w / 2); ZONES.push({ id: 'school', x0: cx - 3, y0: b.y + b.h, x1: cx + 2, y1: b.y + b.h + 1, label: '🏫 Valley School · lessons, quiz & History Book', foot: true }); }
 { const z = ZONES.find(q => q.id === 'float'), y = z.y0, x = (50 + riverOff(y / K)) * K + 9; z.x1 += x - z.x0; z.x0 = x; }
-const MAZE_PATCH = [72, 36, 90, 47], FAIR_LOT = [69, 48, 92, 57];   // new-map tiles: the fairgrounds (fair tent, pull, clay, bales, maze)
-{   // the County Fair lives on the fairgrounds with the bales and maze, not beside your farm (world tiles)
-  Object.assign(BUILDINGS.find(b => b.name === 'County Fair'), { x: 85, y: 49 });
-  Object.assign(ZONES.find(z => z.id === 'fair'), { x0: 84, y0: 53, x1: 91, y1: 55 });
-  Object.assign(ZONES.find(z => z.id === 'clay'), { x0: 76, y0: 52, x1: 80, y1: 55 });
-  const p = PLACES.find(q => q[0] === 'County Fair'); p[1] = 88; p[2] = 51;
+const FAIR_DX = 91, FAIR_DY = -11;   // the fairgrounds sit out on the meadow north of the grain elevator, partway to town
+const MAZE_PATCH = [72 + FAIR_DX, 36 + FAIR_DY, 90 + FAIR_DX, 47 + FAIR_DY], FAIR_LOT = [69 + FAIR_DX, 48 + FAIR_DY, 92 + FAIR_DX, 57 + FAIR_DY];   // new-map tiles: the fairgrounds (fair tent, pull, clay, bales, maze)
+const FAIR_LANE = [176 , 47, 177, 59];   // a dirt lane from the fairgrounds down to the main road
+{   // the County Fair lives on its own fairgrounds with the bales and maze (world tiles)
+  Object.assign(BUILDINGS.find(b => b.name === 'County Fair'), { x: 85 + FAIR_DX, y: 49 + FAIR_DY });
+  Object.assign(ZONES.find(z => z.id === 'fair'), { x0: 84 + FAIR_DX, y0: 53 + FAIR_DY, x1: 91 + FAIR_DX, y1: 55 + FAIR_DY });
+  Object.assign(ZONES.find(z => z.id === 'clay'), { x0: 76 + FAIR_DX, y0: 52 + FAIR_DY, x1: 80 + FAIR_DX, y1: 55 + FAIR_DY });
+  const p = PLACES.find(q => q[0] === 'County Fair'); p[1] = 88 + FAIR_DX; p[2] = 51 + FAIR_DY;
 }
 const DEALER_LOT = [409, 128, 444, 155], DEALER_SPOTS = [412, 418, 424, 430, 436, 442].flatMap(x => [[x, 141], [x, 149]]);   // Valley Farm Equipment, in town next to Gus's (world tiles)
 BUILDINGS.push({ x: 420, y: 130, w: 14, h: 6, name: 'Valley Farm Equipment', roof: '#2e8b57', town: false });
@@ -588,7 +590,7 @@ PLACES.push(['Valley Farm Equipment', 427, 133]);
 BUILDINGS.push({ x: 425, y: 114, w: 10, h: 6, name: 'Time Machine', roof: '#6a1b9a', town: false });
 ZONES.push({ id: 'timemachine', x0: 427, y0: 120, x1: 432, y1: 121, label: '🕰️ Time Machine · farm in other eras', foot: true });
 PLACES.push(['🕰️ Time Machine', 430, 112]);
-ZONES.push({ id: 'maze', x0: 79, y0: 48, x1: 83, y1: 49, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70, y0: 52, x1: 74, y1: 55, label: 'Hay Bale Stack-Off', foot: true });
+ZONES.push({ id: 'maze', x0: 79 + FAIR_DX, y0: 48 + FAIR_DY, x1: 83 + FAIR_DX, y1: 49 + FAIR_DY, label: 'Corn Maze', foot: true }, { id: 'bales', x0: 70 + FAIR_DX, y0: 52 + FAIR_DY, x1: 74 + FAIR_DX, y1: 55 + FAIR_DY, label: 'Hay Bale Stack-Off', foot: true });
 { const [x, y] = RM(RAMP_TOP.x / TS, RAMP_TOP.y / TS); RAMP_TOP.x = x * TS; RAMP_TOP.y = y * TS; }
 const fR = (x0, y0, x1, y1, t) => { const [a, b] = RM(x0, y0); fillT(a, b, a + x1 - x0, b + y1 - y0, t); };
 let bins = 1;
@@ -676,7 +678,8 @@ function buildMap() {
   { const [lx, ly] = RM(35, 8.5); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dx = (x + .5 - lx) / 10.3, dy = (y + .5 - ly) / 6.2; if (dx * dx + dy * dy < 1) setT(x, y, T.WATER); } }
   fR(34, 11, 35, 14, T.BRIDGE);
   fR(40, 12, 42, 17, T.RAMP);
-  fillT(FAIR_LOT[0], FAIR_LOT[1], FAIR_LOT[2], FAIR_LOT[3], T.DIRT);
+  for (let y = FAIR_LOT[1] - 12; y <= FAIR_LOT[3] + 1; y++) for (let x = FAIR_LOT[0] - 1; x <= FAIR_LOT[2] + 1; x++) if (getT(x, y) === T.TREE) setT(x, y, T.GRASS);
+  fillT(FAIR_LOT[0], FAIR_LOT[1], FAIR_LOT[2], FAIR_LOT[3], T.DIRT); fillT(FAIR_LANE[0], FAIR_LANE[1], FAIR_LANE[2], FAIR_LANE[3], T.DIRT);
   fillT(DEALER_LOT[0], DEALER_LOT[1], DEALER_LOT[2], DEALER_LOT[3], T.YARD);
   fillT(MAZE_PATCH[0], MAZE_PATCH[1], MAZE_PATCH[2], MAZE_PATCH[3], T.BUILD);
   // fields
@@ -6732,6 +6735,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 43, items: [
+    ['🎪', 'The fair moved out of town… well, out of your yard', 'The County Fair, tractor pull, clay shooting, hay bales and corn maze are now on their own fairgrounds north of the Grain Elevator, partway to town. Follow the dirt lane off the main road!'],
+  ] },
   { v: 42, items: [
     ['🤖', 'Self-driving tractors', 'Today and in 2084 you can buy a John Deere 8R Autonomous (an AI Robo-Tractor in 2084). Hitch a tool, drive into your field, press J — it works the whole field by itself with no wages.'],
     ['🛰️', 'Machine upgrades', 'At Valley Farm Equipment, add GPS AutoSteer (guidance lines + faster workers), a Turbo engine, or an Autopilot kit to the tractors and combines you already own.'],
