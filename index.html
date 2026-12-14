@@ -2428,7 +2428,11 @@ function doSell(src, mult, buyer) {
   saveGame();
 }
 function freeSpot(list) {
-  for (const [x, y] of list) { const p = { x: x * TS, y: y * TS }; if (!impls.some(i => dist(i, p) < 80) && !vehicles.some(v => dist(v, p) < 80)) return p; }
+  const clear = p => !impls.some(i => dist(i, p) < 80) && !vehicles.some(v => dist(v, p) < 80);
+  for (const [x, y] of list) { const p = { x: x * TS, y: y * TS }; if (clear(p)) return p; }
+  // everything's taken: spiral out from the last spot for open, solid-free ground (never on top of another machine)
+  const [cx, cy] = list[list.length - 1], room = p => { for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const t = getT(Math.floor(p.x / TS) + dx, Math.floor(p.y / TS) + dy); if (solidAt(p.x + dx * TS, p.y + dy * TS) || t === T.ROAD || t === T.BRIDGE) return false; } return true; };
+  for (let r = 2; r < 40; r += 1.5) for (let k = 0, n = Math.ceil(r * 4); k < n; k++) { const a = k / n * Math.PI * 2, p = { x: (cx + Math.cos(a) * r) * TS, y: (cy + Math.sin(a) * r) * TS }; if (clear(p) && room(p) && !shedRects().some(sr => inShed(sr, p.x, p.y, 2))) return p; }
   return { x: list[0][0] * TS, y: list[0][1] * TS };
 }
 function row(name, desc, price, btn) { return `<tr><td><b>${name}</b>${desc ? `<br><span class="muted">${desc}</span>` : ''}</td><td class="r">${price}</td><td class="r">${btn || ''}</td></tr>`; }
@@ -2438,7 +2442,7 @@ const PHONE_FEE = 1.1;   // ordering from the Farm Office costs 10% more but arr
 function shopDrop() {   // where a purchase shows up: the dealer lot in town, or a free bay in your shed
   return shopMode === 'dealer' ? freeSpot(DEALER_SPOTS) : freeSpot(shedRects().flatMap(shedBays).concat(LOT_SPOTS));
 }
-const dropWhere = p => shopMode === 'dealer' ? 'on the Valley Farm Equipment lot — go pick it up!' : shedRects().some(s => inShed(s, p.x, p.y, 1)) ? 'in your machine shed' : 'by your Farm Office (your shed is full)';
+const dropWhere = p => shopMode === 'dealer' ? (DEALER_SPOTS.some(([x, y]) => Math.hypot(x * TS - p.x, y * TS - p.y) < 8) ? 'on the Valley Farm Equipment lot — go pick it up!' : 'next to the Valley Farm Equipment lot (the lot is packed!) — go pick it up!') : shedRects().some(s => inShed(s, p.x, p.y, 1)) ? 'in your machine shed' : LOT_SPOTS.some(([x, y]) => Math.hypot(x * TS - p.x, y * TS - p.y) < 8) ? 'by your Farm Office (your shed is full)' : 'out in your farmyard (your shed and yard are full — maybe build another shed?)';
 function openShop(mode) {
   if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
@@ -8525,6 +8529,18 @@ function implModel3D(im, k, M) {
   else if (/cultivator/.test(t)) { bx(dp * .3, .12, 1, col, 0, .55, 0, inner); for (let r = 0; r < 2; r++) bx(.05, .45, 1, '#555', (r - .5) * dp * .5, .3, 0, inner); }
   else if (/seeder/.test(t)) { bx(dp * .6, .5, 1, col, 0, .9, 0, inner); bx(dp * .8, .1, 1, '#555', 0, .35, 0, inner); }
   else if (/sprayer/.test(t)) { const tk = new THREE.Mesh(new THREE.CylinderGeometry(dp * .4, dp * .4, dp * .9, 14), M('#ecf0f1')); tk.rotation.z = Math.PI / 2; tk.position.set(0, .9, 0); g.add(tk); bx(.08, .08, 1, '#555', -dp * .3, .6, 0, inner); }
+  else if (t === 'boatTrailer') {   // low frame with bunks, and the boat riding on top
+    for (const sz of [-.32, .32]) { bx(dp * .95, .1, .1, col, 0, .5, sz * 1.2); bx(dp * .6, .08, .14, '#6b4a2a', -dp * .05, .62, sz * .9); }
+    for (const sz of [-.75, .75]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .22, 12), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(-dp * .1, .3, sz); g.add(w); bx(.5, .06, .3, '#555', -dp * .1, .65, sz); }
+    const bd = VEH_DEFS[im.boatType] || VEH_DEFS.boatJon, bL = bd.L * k, bW = bd.W * k, hc = bd.color, boat = new THREE.Group(); boat.position.set(bL * .12, .72, 0); g.add(boat);
+    const hb = (w, h, dd, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), M(c)); m.position.set(x, y, z); boat.add(m); return m; };
+    hb(bL * .72, .5, bW, hc, -bL * .14, .25, 0); hb(bL * .7, .08, bW * .8, '#f1ede0', -bL * .14, .48, 0);
+    const bow = new THREE.Mesh(new THREE.CylinderGeometry(bW / 2 / Math.cos(Math.PI / 3) * .5, bW / 2 / Math.cos(Math.PI / 3) * .5, .5, 3), M(hc)); bow.rotation.y = Math.PI / 2; bow.scale.set(1, 1, 1); bow.position.set(bL * .22 + bW * .1, .25, 0); boat.add(bow);
+    hb(bL * .1, .25, bW * .5, '#c9b38a', -bL * .1, .62, 0); hb(bL * .1, .18, bW * .4, '#c9b38a', bL * .08, .58, 0);
+    hb(.22, .7, .22, '#222', -bL * .52, .45, 0); hb(.35, .35, .3, '#333', -bL * .52, .85, 0);
+    if (bd.road > 30) { const ws = hb(.06, .3, bW * .7, '#9ed3ef', bL * .02, .72, 0); ws.material.transparent = true; ws.material.opacity = .6; }
+    g.userData.boat = boat;
+  }
   else if (d.grain || /trailer|cart|wagon/.test(t)) { bx(dp, .9, 1, col, 0, 1, 0, inner); const fill = bx(dp * .92, .1, .92, '#e3c16f', 0, .6, 0, inner); g.userData.fill = fill;
     for (const sz of [-.5, .5]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .25, 12), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(0, .35, sz); inner.add(w); } }
   else bx(dp, .6, 1, col, 0, .7, 0, inner);
@@ -8616,7 +8632,7 @@ function buildShed3D(s) {
     // models
     for (const o of [...vehicles.filter(v => !v.npc || near(v)), ...impls]) {
       if (!near(o) && !models.has(o)) continue; const g = modelOf(o), [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, fl ? Math.sin(fl * Math.PI) * .9 : 0, z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
-      if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
+      if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
     }
     me.visible = true;
     if (driving) {   // sit in the seat / cab of whatever you're driving
