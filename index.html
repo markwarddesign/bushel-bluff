@@ -616,6 +616,12 @@ const FAIR_LANE = [176 , 47, 177, 59];   // a dirt lane from the fairgrounds dow
   Object.assign(ZONES.find(z => z.id === 'clay'), { x0: 76 + FAIR_DX, y0: 52 + FAIR_DY, x1: 80 + FAIR_DX, y1: 55 + FAIR_DY });
   const p = PLACES.find(q => q[0] === 'County Fair'); p[1] = 88 + FAIR_DX; p[2] = 51 + FAIR_DY;
 }
+// ---------- 🏞️ Bushel Bluff: the sandstone cliff over the river that the valley is named for (world tiles) ----------
+const BLUFF = { y0: 4, y1: 36, w: 3 };   // runs along the river's west bank, north of your farm
+const bluffLip = y => (50 + riverOff(y / K)) * K - BLUFF.w;   // first cliff tile in this row; the grassy top ends just west of it
+const isBluff = (x, y) => y >= BLUFF.y0 && y <= BLUFF.y1 && x >= bluffLip(y) && x < bluffLip(y) + BLUFF.w;
+const BLUFF_LOOK = { x: bluffLip(18) - 2, y: 18 };   // the lookout deck at the top
+PLACES.push(['Bushel Bluff', BLUFF_LOOK.x - 4, BLUFF_LOOK.y - 6]);
 const DEALER_LOT = [409, 128, 444, 155], DEALER_SPOTS = [412, 418, 424, 430, 436, 442].flatMap(x => [[x, 141], [x, 149]]);   // Valley Farm Equipment, in town next to Gus's (world tiles)
 BUILDINGS.push({ x: 420, y: 130, w: 14, h: 6, name: 'Valley Farm Equipment', roof: '#2e8b57', town: false });
 ZONES.push({ id: 'dealer', x0: 420, y0: 136, x1: 433, y1: 137, label: 'Valley Farm Equipment · tractors, tools, boats, repairs', foot: true });
@@ -635,6 +641,8 @@ const mountainness = (x, y) => Math.max(sstep(OMW * K - 14 + (vnoise(y / 16, 3.3
 function rawHeight(x, y) {
   let h = (fbm(x / 44 + 3.1, y / 44 + 7.7) - .5) * 1.0 + (vnoise(x / 130 + 11, y / 130 + 5) - .5) * .7;   // knolls + broad swells
   const rx = (50 + riverOff(y / K)) * K + 4; h -= .5 * Math.exp(-(((x - rx) / 36) ** 2));                 // the river carved a valley
+  { const ey = sstep(BLUFF.y0 - 10, BLUFF.y0 + 4, y) * sstep(BLUFF.y1 + 10, BLUFF.y1 - 4, y), bl = bluffLip(clamp(Math.round(y), BLUFF.y0, BLUFF.y1));
+    if (ey > 0 && x < bl + BLUFF.w) h += ey * .8 * sstep(bl - 28, bl - 5, x); }   // 🏞️ the land climbs up to the top of the bluff
   const m = mountainness(x, y);
   if (m > 0) { const ridge = 1 - Math.abs(fbm(x / 20 + 40, y / 20 + 9) * 2 - 1); h += m * (.9 + ridge * 1.5) + m * m * .9; }
   return h;
@@ -744,6 +752,8 @@ function buildMap() {
     let p = .01 + sstep(.12, .45, h) * .5 * (1 - m) + (dr > 5 && dr < 13 ? .22 : 0) + (nearRoad(x, y, 4) ? 0 : m * .62);
     if (hash(x * 7, y * 13) < p) setT(x, y, T.TREE);
   }
+  for (let y = BLUFF.y0; y <= BLUFF.y1; y++) { const l = bluffLip(y); for (let x = l - 8; x < l; x++) if (getT(x, y) === T.TREE) setT(x, y, T.GRASS); fillT(l, y, l + BLUFF.w - 1, y, T.ROCK); }
+  { const { x, y } = BLUFF_LOOK; for (let yy = y; yy < ROAD_Y[0]; yy++) for (let xx = x - 4; xx <= x - 3; xx++) { const t = getT(xx, yy); if (t === T.GRASS || t === T.TREE) setT(xx, yy, T.DIRT); } }   // trail up from the farm road
   seasonGrounds();
   buildHeights();
 }
@@ -997,6 +1007,27 @@ function hAt(fx, fy) {
   const r = 1 - Math.abs(fbm(fx / 7 + 70, fy / 7 + 30) * 2 - 1);   // sharp ridgelines
   return h + (r * .9 + (vnoise(fx / 1.6 + 5, fy / 1.6 + 8) - .5) * .25) * mountainness(fx, fy);
 }
+function paintBluff(g, x, y) {   // 🏞️ the sandstone cliff seen from above: a grassy lip, then layer on layer of rock stepping down to the river
+  const px = x * TS, py = y * TS, l = bluffLip(y), snow = season === 3;
+  const BANDS = [[222, 170, 112], [198, 134, 80], [230, 186, 128], [182, 116, 66], [208, 150, 92], [172, 106, 60], [154, 94, 54], [134, 84, 50]];
+  for (let j = 0; j < TS; j += 4) for (let i = 0; i < TS; i += 4) {
+    const wx = x + (i + 2) / TS, wy = y + (j + 2) / TS, d = clamp((wx - l + (vnoise(wy * 1.3, 4.2) - .5) * .45) / BLUFF.w, 0, .999);
+    const band = clamp(Math.floor(d * 8 + (vnoise(wy / 2.2, 7.7) - .5) * .9), 0, 7), n = hash(Math.floor(wx * 8), Math.floor(wy * 8));
+    const k = 1.1 - d * .4 + (n - .5) * .1; let c = BANDS[band].map(v => v * k);
+    if (snow && band % 2 === 0 && n < .55) c = [236, 239, 245];
+    g.fillStyle = css(c); g.fillRect(px + i, py + j, 4, 4);
+  }
+  g.fillStyle = 'rgba(80,40,15,.35)';   // cracks and ledges
+  for (let k = 0; k < 3; k++) { const a = hash(x * 7 + k, y * 11); if (a < .5) g.fillRect(px + 4 + hash(x, y + k) * 22, py + a * 30, 7, 1.5); else g.fillRect(px + hash(y, x + k) * 28, py + hash(x + k, y) * 20, 1.5, 9); }
+  if (x === l) {   // the grassy (or snowy) lip hangs over the edge
+    g.fillStyle = snow ? '#eef1f6' : '#5f9b3b';
+    for (let j = 0; j < TS; j += 4) g.fillRect(px, py + j, 3 + hash(x * 3, y * 32 + j) * 6, 4);
+    g.fillStyle = 'rgba(40,20,5,.25)'; g.fillRect(px + 9, py, 2, TS);
+  }
+  if (x === l + BLUFF.w - 1) {   // tumbled rocks where the cliff meets the river
+    for (let k = 0; k < 4; k++) { const r = 2 + hash(x + k, y * 5) * 3; g.fillStyle = k % 2 ? '#8a5a36' : '#a36d44'; g.beginPath(); g.arc(px + 20 + hash(k, y) * 10, py + 4 + k * 8, r, 0, 7); g.fill(); }
+  }
+}
 function paintRock(g, x, y, edge) {
   const px = x * TS, py = y * TS;
   for (let j = 0; j < TS; j += 8) for (let i = 0; i < TS; i += 8) {
@@ -1070,14 +1101,14 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
         break;
       case T.FIELD: g.fillStyle = '#5a4630'; g.fillRect(px, py, TS, TS); break;
       case T.BUILD: cells(g, px, py, PAL.yard, 4, 70, 10); break;
-      case T.ROCK: drawGrass(g, px, py, x, y); paintRock(g, x, y, false); break;
+      case T.ROCK: if (isBluff(x, y)) { paintBluff(g, x, y); break; } drawGrass(g, px, py, x, y); paintRock(g, x, y, false); break;
     }
     if (season === 3 && (t === T.YARD || t === T.PAVE || t === T.DIRT || t === T.BUILD || t === T.RAMP)) dust(g, px, py, x, y, .75);
     if (season === 3 && t === T.ROAD) dust(g, px, py, x, y, .18);
   }
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
     if (getT(x, y) !== T.GRASS && getT(x, y) !== T.TREE) continue;
-    let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (getT(x + dx, y + dy) === T.ROCK) { near = true; break; }
+    let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (getT(x + dx, y + dy) === T.ROCK && !isBluff(x + dx, y + dy)) { near = true; break; }
     if (near) paintRock(g, x, y, true);
   }
   // shorelines: sandy bank, shallows and a foam line where water meets land
@@ -5038,7 +5069,7 @@ function render(now) {
   if (onScreen(...HP(41, 34), 300)) drawBins(g);
   if (onScreen(81 * TS, 46 * TS, 700)) drawAttractions(g, now);
   drawSeasonPlaces(g, now, onScreen);
-  drawGpsLines(g); drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
+  drawGpsLines(g); drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBluff(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(4, 20), 900)) drawHomestead(g, now);
   drawShedFloors(g, onScreen);
   const pulse = .5 + .5 * Math.sin(now / 300);
@@ -5234,7 +5265,7 @@ function updateMinimap() {
       const F = FIELDS[fieldId[i]];
       if (!F.owned && !F.owner) c = [c[0] * .6, c[1] * .6, c[2] * .6];
       if (F.owner) c = [c[0] * .8, c[1] * .8, c[2] * .9];
-    } else { c = MMC[tiles[i]] || [0, 0, 0]; if (tiles[i] === T.ROCK && HRAW[i] > 3.1) c = [236, 240, 246]; }
+    } else { c = MMC[tiles[i]] || [0, 0, 0]; if (tiles[i] === T.ROCK && HRAW[i] > 3.1) c = [236, 240, 246]; else if (tiles[i] === T.ROCK && isBluff(i % MW, (i / MW) | 0)) c = [196, 136, 84]; }
     if (season === 3 && tiles[i] !== T.ROAD && tiles[i] !== T.BUILD) c = [c[0] * .25 + 180, c[1] * .25 + 186, c[2] * .25 + 194];
     { const s = 1 + SHADE[i] * .28; c = [c[0] * s, c[1] * s, c[2] * s]; }
     d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
@@ -6148,6 +6179,7 @@ function whatIsAt(wx, wy) {
   const F = fieldAt(wx, wy);
   if (F >= 0) { const FF = FIELDS[F]; return [`🌾 ${FF.name}`, `${FF.owner ? npcName(FF.owner) + "'s field" : FF.owned ? 'Your field' : 'For sale — buy it at your Farm Office'} · ${stateDesc(idx(tx, ty))}`]; }
   const t = getT(tx, ty), ti = TILE_INFO[t];
+  if (t === T.ROCK && isBluff(tx, ty)) return ['🏞️ Bushel Bluff', 'A tall sandstone cliff over the river. Climb the trail to the lookout at the top!'];
   if (!ti) return null;
   if (t === T.GRASS && season === 3) return ['❄️ Snow', 'Winter! Crops rest until spring.'];
   return ti;
@@ -6801,6 +6833,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 51, items: [
+    ['🏞️', 'Visit Bushel Bluff', 'The cliff the valley is named for is on the map now! Follow the dirt trail north from the farm road, just west of the river, up to the lookout. Read how it got its name and earn a sticker.'],
+    ['🔭', 'Look off the edge in 3D', 'At the lookout, step into 3D: gaze over the river, use the telescope and peek straight down the cliff.'],
+    ['🔍', 'Secrets fixed', 'Treasure sparkles, the old notes and the hidden secrets show up again when you walk near them.'],
+  ] },
   { v: 50, items: [
     ['🏞️', 'A new look for Bushel Bluff', 'The title screen now shows the bluff your farm is named for — a sandstone cliff over the river with your barn on top. Plant it · Grow it · Haul it home!'],
   ] },
@@ -7543,6 +7580,8 @@ const STICKERS = [
   ['tower', '🗼', 'Lookout', 'Find the old lookout tower'],
   ['ruin', '🏚️', 'Old homestead', 'Find the old stone cabin'],
   ['willow', '🌳', 'Carving willow', 'Find the willow by the river'],
+  ['bluff', '🏞️', 'Top of the bluff', 'Climb up to the lookout on Bushel Bluff'],
+  ['bluff3d', '🔭', 'Over the edge', 'Look off the edge of Bushel Bluff in 3D'],
   ['notes', '📜', 'Story finder', 'Find all 4 old notes'],
   ['capsule', '📦', 'Mystery solved!', 'Dig up the time capsule'],
   ['meetfam', '🤝', 'Meet the family', 'Meet your sweetheart\'s family'],
@@ -7784,12 +7823,14 @@ function exploreTick(dt) {
   digAnim = Math.max(0, digAnim - dt);
   const S = initSecrets(), p = driving || player;
   for (const id of Object.keys(SECRET_INFO)) { const s = S[id]; if (s && !coll.secrets[id] && Math.hypot((s.x + .5) * TS - p.x, (s.y + .5) * TS - p.y) < 3.2 * TS) discover(id); }
+  if (!coll.bluff && Math.hypot((BLUFF_LOOK.x + .5) * TS - p.x, (BLUFF_LOOK.y + .5) * TS - p.y) < 3.5 * TS) { coll.bluff = today() + 1; sticker('bluff'); sfxDing(); toast(era === 'dino' ? '🏞️ What a view from this tall cliff!' : '🏞️ You climbed Bushel Bluff — the cliff the valley is named for! Press E at the lookout.', null, 'good'); if (era !== 'dino' && typeof addMoment === 'function') addMoment('🏞️', 'We climbed Bushel Bluff!'); saveGame(); }
   if (driving || modalOpen || mini) return;
   for (const [k, at] of [[0, 'ruin'], [2, 'willow']]) { const s = S[at]; if (s && !coll.notes[k] && Math.hypot((s.x + .5) * TS - player.x, (s.y + 1.3) * TS - player.y) < 22) readNote(k); }
 }
 function exploreInteract() {   // on foot, E: dig / enter cave / climb tower / dig up the capsule
   if (!coll) return false;
   const d = nearDig(); if (d) { digHere(d); return true; }
+  if (nearBluff()) { openBluff(); return true; }
   const S = initSecrets(), near = (s, r) => s && Math.hypot((s.x + .5) * TS - player.x, (s.y + .5) * TS - player.y) < r;
   if (near(S.capsule, 26) && Object.keys(coll.notes).length >= 4 && !coll.capsule) {
     coll.capsule = true; money += 1000; stats.earned += 1000; digAnim = .8; emit(player.x, player.y, '#7a5a3a', 20, 14, .7, 90, 3);
@@ -7810,9 +7851,174 @@ function exploreInteract() {   // on foot, E: dig / enter cave / climb tower / d
   }
   return false;
 }
+const nearBluff = () => !driving && Math.hypot((BLUFF_LOOK.x + .5) * TS - player.x, (BLUFF_LOOK.y + .5) * TS - player.y) < 2.2 * TS;
+function openBluff() {
+  const view = `<div class="row-btns">${hasWebGL ? '<button data-act="v3d">🔭 Look off the edge in 3D</button>' : ''}<button class="sec" data-act="map">🗺️ Look at the map</button><button class="sec" data-act="ok">Close</button></div>`, acts = { v3d: () => { closeModal(); startBluff3D(); }, map: () => { closeModal(); bigMap = true; }, ok: closeModal };
+  if (era === 'dino') return openModal(`<h1>🏞️ A tall sandstone cliff</h1><p>The wind whistles up the cliff, and far below the river rushes past. Every stripe in the rock is a layer of sand, pressed hard over a very, very long time.</p><p class="muted">Millions of years from now, farmers will stack their bushel baskets up here — and call this place <b>Bushel Bluff</b>.</p>${view}`, acts);
+  const story = era === 'e1880'
+    ? 'Farmers from all over the valley haul their wheat up here in <b>bushel</b> baskets. When a riverboat blows its whistle, everyone helps lower the baskets down the cliff on ropes, and the boat carries the grain off to market. That\'s why folks call this place Bushel Bluff!'
+    : 'Back in the 1800s, before there were trucks or trains here, farmers hauled their wheat to the top of this cliff in <b>bushel</b> baskets. When a riverboat came, they lowered the baskets down on ropes, and the boat carried the grain off to market. Everyone called it Bushel Bluff — and the whole valley took the name!';
+  openModal(`<h1>🏞️ Bushel Bluff</h1><p>A <b>bluff</b> is a tall, steep cliff beside a river. This one is sandstone — every stripe is a layer of sand laid down long, long ago.</p><p>📜 <b>How it got its name:</b> ${story}</p><p class="muted">🧺 A bushel basket holds about 8 gallons of grain — that's around 60 pounds of wheat!</p>${view}`, acts);
+}
+async function startBluff3D() {
+  if (inside || mini) return;
+  if (!(await load3D(() => toast('The 3D view needs a newer browser', 'b3d', 'bad'), '🏞️ Climbing up to the lookout…'))) return;
+  try { inside = buildBluff3D(); sticker('bluff3d'); } catch (e) { console.error(e); const r = document.getElementById('in3d'); if (r) r.remove(); document.body.classList.remove('inside'); inside = null; toast('Couldn\'t open the 3D view', 'b3d', 'bad'); }
+}
+function buildBluff3D() {   // 🏞️ stand on the lookout and gaze off the edge: the real valley around the bluff, built from the map in 3D
+  const S = 2, TOP = 17, LX = BLUFF_LOOK.x, LY = BLUFF_LOOK.y, X0 = LX - 46, X1 = LX + 70, Y0 = LY - 60, Y1 = LY + 62, ST = .5, dino = era === 'dino';
+  const root = document.createElement('div'); root.id = 'in3d';
+  root.innerHTML = `<canvas></canvas><div class="i3top"><button data-i="out">⬅ Back</button><b>🏞️ ${dino ? 'A tall sandstone cliff' : 'Bushel Bluff lookout'}</b></div>
+    <div class="sh-btns"><button data-i="scope">🔭 Telescope</button> <button data-i="peek">👀 Peek over the edge</button></div>
+    <div class="i3help">${isTouch ? 'Drag to look around' : 'Drag or ← → ↑ ↓ to look around · Space = telescope · Esc = back'}</div>`;
+  document.body.appendChild(root); document.body.classList.add('inside');
+  const cvs = root.querySelector('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isTouch }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
+  const SKY = ['#a9d8f2', '#8fcdf2', '#c9d6dc', '#d3dde5'][season] || '#9fd3f5';
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 70, 230);
+  const cam = new THREE.PerspectiveCamera(55, 1, .1, 400);
+  scene.add(new THREE.HemisphereLight('#fff6e8', '#6a7a4a', .95)); const sun = new THREE.DirectionalLight('#fff3dc', 1); sun.position.set(40, 60, 30); scene.add(sun);
+  const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const box = (w, h, d, c, x, y, z, par) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); (par || scene).add(m); return m; };
+  const cyl = (r, h, c, x, y, z, par) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 14), M(c)); m.position.set(x, y, z); (par || scene).add(m); return m; };
+  // --- the land: heights from the map, a river level, and the bluff rising to its cliff ---
+  let wl = 0, wn = 0; for (let y = LY - 20; y < LY + 20; y++) for (let x = LX; x < LX + 14; x++) if (getT(x, y) === T.WATER) { wl += HRAW[y * MW + x]; wn++; }
+  const WL = (wn ? wl / wn : -.4) * 3 + .2;
+  const tileAt = (fx, fy) => getT(clamp(Math.floor(fx), 0, MW - 1), clamp(Math.floor(fy), 0, MH - 1));
+  const lipS = fy => (50 + Math.sin((clamp(fy, BLUFF.y0, BLUFF.y1 + 1) / K - 31) * .12) * 2) * K - BLUFF.w;   // in 3D the cliff edge follows a smooth curve
+  const bE = fy => sstep(BLUFF.y0 - .5, BLUFF.y0 + 6, fy) * sstep(BLUFF.y1 + 1.5, BLUFF.y1 - 5, fy);
+  const onFace = (fx, fy) => bE(fy) > 0 && fx >= lipS(fy) && fx < lipS(fy) + BLUFF.w;
+  const H = (fx, fy) => {
+    const e = bE(fy), l = lipS(fy), base = Math.max(WL + .3, hAt(clamp(fx, 0, MW - 2), clamp(fy, 0, MH - 2)) * 3);
+    if (e > 0 && fx < l) return base + TOP * e * sstep(l - 42, l - 2, fx);
+    if (e > 0 && fx < l + BLUFF.w) return Math.max(WL - 1.4, base + TOP * e - (base + TOP * e - (WL - .6)) * Math.sqrt((fx - l) / BLUFF.w));
+    if (e > 0 && fx < l + BLUFF.w + 2.5) return WL - 1;   // the river runs right along the foot of the cliff
+    return tileAt(fx, fy) === T.WATER ? WL - 1.4 : base;
+  };
+  const W = (tx, ty) => [(tx - LX) * S, (ty - LY) * S];
+  const BANDS = [[232, 196, 140], [190, 118, 66], [240, 210, 156], [168, 96, 52], [214, 160, 100], [150, 84, 46], [226, 182, 124], [182, 110, 62]];
+  const GR = [[111, 160, 74], [95, 154, 59], [163, 154, 74], [232, 237, 242]][season] || [100, 160, 70], snow = season === 3;
+  const colAt = (fx, fy, h) => {
+    const tx = clamp(Math.floor(fx), 0, MW - 1), ty = clamp(Math.floor(fy), 0, MH - 1), t = getT(tx, ty), i = ty * MW + tx, n = (hash(Math.floor(fx * 2), Math.floor(fy * 2)) - .5) * .12;
+    let c;
+    if (onFace(fx, fy)) { const k = fx - lipS(fy); c = k < .05 ? (snow ? [236, 239, 245] : [95, 150, 60]) : BANDS[((Math.floor(h / 1.3 + vnoise(fy / 3, 2.2) * .8) % 8) + 8) % 8]; if (snow && hash(Math.floor(h * 3), ty) < .25) c = [236, 239, 245]; }
+    else if (t === T.FIELD && fieldId[i] >= 0) { const st = fState[i]; c = snow ? [228, 232, 236] : st === 0 ? [127, 154, 70] : st === 1 ? [110, 75, 47] : st === 4 ? [196, 174, 116] : isRipe(i) ? [232, 194, 82] : [80, 160, 60]; }
+    else if (t === T.ROAD) c = OLD_ROADS ? [150, 118, 80] : [96, 98, 102];
+    else if (t === T.DIRT || t === T.RAMP) c = snow ? [220, 214, 206] : [160, 122, 80];
+    else if (t === T.YARD || t === T.BUILD || t === T.PAVE) c = snow ? [226, 228, 232] : [168, 164, 150];
+    else if (t === T.BRIDGE) c = [130, 96, 60];
+    else if (t === T.WATER) c = [70, 90, 80];
+    else if (t === T.ROCK) c = snow ? [240, 242, 248] : [140, 132, 122];
+    else c = t === T.TREE ? GR.map(v => v * .85) : GR;
+    return c.map(v => clamp(v * (1 + n), 0, 255) / 255);
+  };
+  let cA = 1e9, cB = -1e9; for (let y = BLUFF.y0; y <= BLUFF.y1; y++) { cA = Math.min(cA, bluffLip(y)); cB = Math.max(cB, bluffLip(y) + BLUFF.w); }
+  const XS = []; for (let x = X0; x <= X1 + 1e-6; ) { XS.push(x); x += x >= cA - 1 && x < cB + 1 ? .125 : ST; }   // extra detail across the cliff face so its rock layers show
+  const NX = XS.length, NZ = Math.round((Y1 - Y0) / ST) + 1, pos = new Float32Array(NX * NZ * 3), col = new Float32Array(NX * NZ * 3), ind = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const fx = XS[i], fy = Y0 + j * ST, h = H(fx, fy), [wx, wz] = W(fx, fy), k = (j * NX + i) * 3, c = colAt(fx + .01, fy + .01, h);
+    pos[k] = wx; pos[k + 1] = h; pos[k + 2] = wz; col[k] = c[0]; col[k + 1] = c[1]; col[k + 2] = c[2];
+    if (i < NX - 1 && j < NZ - 1) { const a = j * NX + i, b = a + 1, d = a + NX, e = d + 1; ind.push(a, d, b, b, d, e); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(ind); geo.computeVertexNormals();
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry((X1 - X0) * S, (Y1 - Y0) * S), new THREE.MeshPhongMaterial({ color: snow ? '#d4e8f2' : '#3f86bf', shininess: snow ? 10 : 90, specular: '#cfe8ff', transparent: true, opacity: snow ? .95 : .88 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(((X0 + X1) / 2 - LX) * S, WL, ((Y0 + Y1) / 2 - LY) * S); scene.add(water);
+  // --- trees and buildings from the map ---
+  const trees = []; for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (getT(clamp(x, 0, MW - 1), clamp(y, 0, MH - 1)) === T.TREE && hash(x * 5, y * 3) < .8) trees.push([x + .5 + (hash(x, y) - .5) * .6, y + .5 + (hash(y, x) - .5) * .6]);
+  if (trees.length) {
+    const cone = new THREE.ConeGeometry(1.15, 3, 7); cone.translate(0, 2.6, 0); const trunk = new THREE.CylinderGeometry(.18, .22, 1.3, 6); trunk.translate(0, .65, 0);
+    const cm = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: '#ffffff' }), trees.length), tm = new THREE.InstancedMesh(trunk, M('#6b4a2a'), trees.length), o = new THREE.Object3D(), cc = new THREE.Color();
+    const LEAF = season === 2 ? ['#c9822e', '#b5562a', '#d9a43a', '#3f6e2f'] : snow ? ['#3d5f45', '#4a6b50', '#dfe8ea'] : ['#3f7a34', '#4c8a3a', '#2f6a2c', '#5a9441'];
+    trees.forEach(([fx, fy], k) => { const [x, z] = W(fx, fy), sc = .8 + hash(Math.floor(fx * 3), Math.floor(fy * 7)) * .7; o.position.set(x, H(fx, fy) - .1, z); o.scale.set(sc, sc * (.9 + hash(k, 3) * .4), sc); o.rotation.y = k; o.updateMatrix(); cm.setMatrixAt(k, o.matrix); tm.setMatrixAt(k, o.matrix); cm.setColorAt(k, cc.set(LEAF[k % LEAF.length])); });
+    scene.add(cm, tm);
+  }
+  if (!dino) for (const b of BUILDINGS) {
+    if (b.x + b.w < X0 || b.x > X1 || b.y + b.h < Y0 || b.y > Y1) continue;
+    const [x, z] = W(b.x + b.w / 2, b.y + b.h / 2), g = H(b.x + b.w / 2, b.y + b.h / 2), hh = 2.6 + Math.min(4, b.w * b.h / 30);
+    box(b.w * S * .96, hh, b.h * S * .96, '#e6dcc4', x, g + hh / 2, z); const r = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(b.w, b.h) * S * .52, 2.2, 4), M(b.roof || '#8a3b2b')); r.rotation.y = Math.PI / 4; r.scale.set(b.w / Math.max(b.w, b.h), 1, b.h / Math.max(b.w, b.h)); r.position.set(x, g + hh + 1.1, z); scene.add(r);
+  }
+  // --- the lookout ---
+  const L = bluffLip(LY), top = H(L - .6, LY + .5), [lipX] = W(L, 0), deckY = top + .25;
+  if (!dino) {
+    if (era === 'e1880') { for (let z = -8; z <= 8; z += 2.4) box(.18, 1.1, .18, '#5a3d22', lipX - .6, top + .55, z); for (const y of [.5, .95]) box(.12, .12, 17, '#7a5332', lipX - .6, top + y, 0); cyl(.35, 2.4, '#7a5332', lipX - 4, top + .35, 2.2).rotation.x = Math.PI / 2; }
+    else {
+      const glass = era === 'e2080'; box(6.6, .3, 6, glass ? '#cfd8dc' : '#a87c4f', lipX - 2.7, top + .1, 0);   // deck pokes out over the edge
+      for (const z of [-2.9, 2.9]) for (let x = lipX - 5.8; x <= lipX + .6; x += 1.6) box(.12, 1.1, .12, glass ? '#90a4ae' : '#5b3d22', x, deckY + .55, z);
+      for (const z of [-2.9, -1.45, 1.45, 2.9]) box(.12, 1.1, .12, glass ? '#90a4ae' : '#5b3d22', lipX + .6, deckY + .55, z);
+      if (glass) { const gm = new THREE.MeshPhongMaterial({ color: '#8fe8ff', transparent: true, opacity: .28, shininess: 100 }); for (const [w, d, x, z] of [[.06, 5.8, lipX + .6, 0], [6.4, .06, lipX - 2.6, -2.9], [6.4, .06, lipX - 2.6, 2.9]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), gm); m.position.set(x, deckY + .55, z); scene.add(m); } }
+      else { box(.07, .07, 5.8, '#7a5332', lipX + .6, deckY + 1.1, 0); for (const z of [-2.9, 2.9]) box(6.4, .1, .1, '#7a5332', lipX - 2.6, deckY + 1.1, z); }
+      box(2.2, .12, .6, glass ? '#90a4ae' : '#6b4a2a', lipX - 4.4, deckY + .55, -2.1); box(.12, .55, .12, '#444', lipX - 5.3, deckY + .27, -2.1); box(.12, .55, .12, '#444', lipX - 3.5, deckY + .27, -2.1);   // bench
+      if (!glass) { cyl(.07, 1.2, '#556', lipX - .2, deckY + .6, 2.5); const sc = cyl(.16, .8, '#7a8a99', lipX - .05, deckY + 1.25, 2.5); sc.rotation.z = Math.PI / 2; }   // coin telescope
+    }
+    for (const [dx, dz] of [[-7.5, 3.6], [-8.3, 4.6], [-7.2, 5]]) { cyl(.45, .6, '#8a5a2b', lipX + dx, H(L + dx / S, LY + dz / S) + .3, dz); cyl(.38, .05, snow ? '#eef1f6' : '#e9c45a', lipX + dx, H(L + dx / S, LY + dz / S) + .62, dz); }   // bushel baskets
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = era === 'e2080' ? '#14283c' : era === 'e1880' ? '#c9b48a' : '#7a5332'; c2.fillRect(0, 0, 256, 64); c2.fillStyle = era === 'e2080' ? '#9ff0ff' : era === 'e1880' ? '#3b2a1a' : '#f6e7c1'; c2.font = 'bold 34px system-ui'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('BUSHEL BLUFF', 128, 34);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(.1, .7, 2.8), [M('#5a3d22'), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv) }), M('#5a3d22'), M('#5a3d22'), M('#5a3d22'), M('#5a3d22')]);
+    sign.position.set(lipX - 9.5, H(L - 4.7, LY + 3) + 1.4, 5.5); sign.rotation.y = Math.PI; scene.add(sign); for (const dz of [-1.2, 1.2]) box(.12, 1.4, .12, '#4e3620', lipX - 9.5, H(L - 4.7, LY + 3) + .7, 5.5 + dz);
+  }
+  // --- a boat on the river and birds riding the wind ---
+  const boat = new THREE.Group(); scene.add(boat);
+  if (era === 'e1880') { box(5, .5, 2, '#7a5332', 0, .25, 0, boat); box(1.2, 1.4, 1.4, '#e8e0cc', -1.6, 1, 0, boat); for (let k = 0; k < 4; k++) cyl(.35, .55, '#8a5a2b', .2 + (k % 2) * .9, .78, (k < 2 ? -.45 : .45), boat); }
+  else if (dino) { boat.visible = false; }
+  else { box(3, .4, 1, era === 'e2080' ? '#e0f0f5' : '#c0392b', 0, .2, 0, boat); box(.3, .3, .9, '#333', -1, .55, 0, boat); }
+  const riverX = y => ((50 + riverOff(y / K)) * K + 4 - LX) * S, birds = [];
+  for (let k = 0; k < 6; k++) { const g = new THREE.Group(); for (const s of [-1, 1]) { const w = box(.9, .06, .22, dino ? '#6a4a3a' : '#2b2b2b', s * .4, 0, 0, g); w.rotation.z = s * .35; } scene.add(g); birds.push({ g, r: 10 + k * 3, a: k * 1.1, y: TOP + 3 + k * .9, sp: .25 + hash(k, 9) * .2, cx: riverX(LY) + 2, cz: (k - 3) * 6 }); }
+  for (let k = 0; k < 8; k++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85, fog: false })); c.scale.set(10 + hash(k, 1) * 10, 2.4, 6 + hash(k, 2) * 6); c.position.set(-40 + k * 35 + hash(k, 3) * 20, 42 + hash(k, 4) * 14, -90 + hash(k, 5) * 180); scene.add(c); }
+  // --- you, standing at the rail ---
+  const eye = { x: lipX - 1.1, y: (dino ? top : deckY) + 1.6 }, peekE = { x: lipX + .5, y: eye.y + .2 };
+  const I = { kind: 'bluff', root, renderer, scene, cam, raf: 0, yaw: 0, pitch: -.5, peek: 0, peekT: 0, scope: false, fov: 55, t: 0, last: performance.now(), drag: null, boatZ: -60 };
+  I.use = () => { I.scope = !I.scope; blip(I.scope ? 720 : 520, .06, .04); };
+  const peekBtn = root.querySelector('[data-i="peek"]');
+  root.querySelector('[data-i="out"]').onclick = () => exitHouse();
+  root.querySelector('[data-i="scope"]').onclick = () => I.use();
+  peekBtn.onclick = () => { I.peekT = I.peekT ? 0 : 1; peekBtn.textContent = I.peekT ? '↩ Step back' : '👀 Peek over the edge'; if (I.peekT) { I.pitch = Math.min(I.pitch, -.95); } else I.pitch = -.5; };
+  cvs.addEventListener('pointerdown', e => { try { cvs.setPointerCapture(e.pointerId); } catch (er) {} I.drag = { x: e.clientX, y: e.clientY }; });
+  cvs.addEventListener('pointermove', e => { if (!I.drag) return; const k = (I.scope ? .0012 : .004); I.yaw -= (e.clientX - I.drag.x) * k; I.pitch = clamp(I.pitch - (e.clientY - I.drag.y) * k, -1.35, .9); I.drag = { x: e.clientX, y: e.clientY }; });
+  const up = () => { I.drag = null; }; cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+  I.resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+  I.resize(); addEventListener('resize', I.resize);
+  I.step = dt => {
+    I.t += dt; const kk = I.scope ? .35 : 1.2;
+    I.yaw += ((keys.ArrowLeft || keys.KeyA ? 1 : 0) - (keys.ArrowRight || keys.KeyD ? 1 : 0)) * kk * dt; I.pitch = clamp(I.pitch + ((keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0)) * kk * dt, -1.35, .9);
+    I.peek += (I.peekT - I.peek) * Math.min(1, dt * 3); I.fov += ((I.scope ? 16 : 55) - I.fov) * Math.min(1, dt * 5); cam.fov = I.fov; cam.updateProjectionMatrix();
+    cam.position.set(eye.x + (peekE.x - eye.x) * I.peek, eye.y + (peekE.y - eye.y) * I.peek + Math.sin(I.t * 1.3) * .02, 0);
+    const cp = Math.cos(I.pitch); cam.lookAt(cam.position.x + Math.cos(I.yaw) * cp, cam.position.y + Math.sin(I.pitch), cam.position.z - Math.sin(I.yaw) * cp);
+    for (const b of birds) { b.a += b.sp * dt; b.g.position.set(b.cx + Math.cos(b.a) * b.r, b.y + Math.sin(I.t + b.r) * .6, b.cz + Math.sin(b.a) * b.r); b.g.rotation.y = -b.a; b.g.children.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (.35 + Math.sin(I.t * 7 + b.r) * .3); }); }
+    if (boat.visible && !snow) { I.boatZ += dt * 2.2; if (I.boatZ > 70) I.boatZ = -70; const by = LY + I.boatZ / S; boat.position.set(riverX(by), WL + .05, I.boatZ); boat.rotation.y = Math.PI / 2; } else boat.visible = false;
+    renderer.render(scene, cam);
+  };
+  const loop = now => { if (inside !== I) return; const dt = Math.min(.05, (now - I.last) / 1000); I.last = now; I.step(dt); I.raf = requestAnimationFrame(loop); };
+  I.raf = requestAnimationFrame(loop); I.step(0);
+  return I;
+}
+function drawBluff(g, now, onScreen) {   // the lookout at the top of the bluff — it changes with the era
+  const P = TS, x = BLUFF_LOOK.x * P, y = BLUFF_LOOK.y * P, t = now / 1000;
+  if (era === 'dino' || !onScreen(x + P, y + P, 220)) return;
+  const L = bluffLip(BLUFF_LOOK.y) * P, x0 = L - 3 * P, y0 = y - P, w = 3 * P + 14, h = 3 * P;   // deck runs right out over the edge
+  if (era === 'e1880') {   // split-rail fence along the edge, a log bench, a painted board
+    g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(L - 4 + k * 2, y0 - 2 * P); g.lineTo(L - 4 + k * 2, y0 + h + 2 * P); g.stroke(); }
+    g.fillStyle = '#5a3d22'; for (let yy = y0 - 2 * P; yy <= y0 + h + 2 * P; yy += 26) g.fillRect(L - 7, yy - 3, 8, 6);
+    g.fillStyle = '#7a5332'; g.fillRect(x0 + 18, y0 + 30, 10, 36); g.fillStyle = '#5a3d22'; g.fillRect(x0 + 18, y0 + 30, 10, 3);
+  } else {
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0 + 6, y0 + 6, w, h);
+    for (let k = 0; k < h; k += 6) { g.fillStyle = era === 'e2080' ? (k % 12 ? '#cfd8dc' : '#b8c4c9') : mix('#a87c4f', '#b98c5c', hash(k, 3)); g.fillRect(x0, y0 + k, w, 6); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x0, y0 + k + 5, w, 1); }
+    g.strokeStyle = era === 'e2080' ? 'rgba(120,230,255,.85)' : '#5b3d22'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0 + 1.5); g.lineTo(x0 + w - 1.5, y0 + 1.5); g.lineTo(x0 + w - 1.5, y0 + h - 1.5); g.lineTo(x0, y0 + h - 1.5); g.stroke();
+    g.fillStyle = era === 'e2080' ? '#90a4ae' : '#6b4a2a'; g.fillRect(x0 + 10, y0 + 36, 30, 10);   // bench
+    if (era !== 'e2080') { g.fillStyle = '#556'; g.beginPath(); g.arc(x0 + w - 14, y0 + 18, 5, 0, 7); g.fill(); g.fillStyle = '#7a8a99'; g.fillRect(x0 + w - 13, y0 + 15, 11, 6); }   // coin telescope looking out over the river
+  }
+  for (const [bx, by] of [[x0 - 26, y0 + h - 8], [x0 - 14, y0 + h + 4], [x0 - 30, y0 + h + 8]]) {   // bushel baskets full of wheat
+    g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(bx, by, 8, 0, 7); g.fill(); g.fillStyle = season === 3 ? '#eef1f6' : '#e9c45a'; g.beginPath(); g.arc(bx, by, 5.5, 0, 7); g.fill(); g.strokeStyle = 'rgba(70,40,10,.6)'; g.lineWidth = 1; g.beginPath(); g.arc(bx, by, 7, 0, 7); g.stroke();
+  }
+  const sx = x0 - P + 4, sy = y0 + h + 24;   // the sign at the top of the trail
+  g.fillStyle = '#4e3620'; g.fillRect(sx + 6, sy + 10, 3, 12); g.fillRect(sx + 63, sy + 10, 3, 12);
+  const glow = era === 'e2080'; g.fillStyle = glow ? `rgba(20,40,60,.9)` : era === 'e1880' ? '#c9b48a' : '#7a5332'; g.beginPath(); g.roundRect(sx, sy - 4, 72, 18, 3); g.fill();
+  if (glow) { g.strokeStyle = `rgba(120,230,255,${.6 + .3 * Math.sin(t * 2)})`; g.lineWidth = 1.5; g.stroke(); }
+  g.fillStyle = glow ? '#9ff0ff' : era === 'e1880' ? '#3b2a1a' : '#f6e7c1'; g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.fillText('BUSHEL BLUFF', sx + 36, sy + 8.5);
+}
 function exploreHint() {
   if (!coll || driving) return '';
   if (nearDig()) return 'E · dig here ✨';
+  if (nearBluff()) return era === 'dino' ? 'E · look out over the river' : 'E · look out from Bushel Bluff';
   const S = initSecrets(), near = (s, r) => s && Math.hypot((s.x + .5) * TS - player.x, (s.y + .5) * TS - player.y) < r;
   if (near(S.cave, 46)) return 'E · go into the cave';
   if (near(S.tower, 46)) return 'E · climb the lookout tower';
@@ -9473,7 +9679,7 @@ addEventListener('pointermove', e => {
 });
 const exUp = e => { if (exDrag && e.pointerId === exDrag.id) { exDragged = exDrag.moved; exDrag = null; if (exDragged) setTimeout(() => { exDragged = false; }, 50); } };
 addEventListener('pointerup', exUp); addEventListener('pointercancel', exUp);
-function exploreTick() {   // walking, driving or opening anything brings the camera back to you
+function exploreCamTick() {   // walking, driving or opening anything brings the camera back to you
   if (!explore) return; const me = driving || player;
   if (Math.hypot(me.x - explore.mx, me.y - explore.my) > 6 || mini || bmode || decor || inside || !started) endExplore();
 }
@@ -10433,7 +10639,7 @@ function frame(now) {
   if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   if (!inside) render(now);
   endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateTrip(); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
-  exploreTick(); shedEnterTick(); if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
+  exploreCamTick(); shedEnterTick(); if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
   mmT += dt; if (mmT > .5) { mmT = 0; updateMinimap(); }
   requestAnimationFrame(frame);
