@@ -3044,6 +3044,9 @@ function openShop(mode) {
     <table>${row(`Full-time crew member`, `${crew} on staff · ${fmt(CREW_SALARY)}/day each, paid every morning`, `${fmt(CREW_HIRE)} signing`, buyBtn('hire', 0, CREW_HIRE, 'Hire') + (crew > 0 ? ' <button class="sec" data-act="fire">Let one go</button>' : ''))}</table>
     <h2>🌾 Hire the ${crewWord()}</h2><p class="muted">${era === 'e1880' ? 'Neighbors with a steam thresher go farm to farm at harvest.' : 'A crew with their own combines harvests for you.'} They take ${Math.round(CREW_SHARE * 100)}% of the grain as pay; the rest goes into your bins (or is sold if the bins are full).</p>
     <table>${FIELDS.map((f, i) => { if (!f.owned) return ''; const n = ripeTiles(i).length; return row(f.name, n ? `${n} ripe tiles ready` : 'Nothing ripe yet', '', n ? `<button data-act="crew" data-arg="${i}">Hire them</button>` : ''); }).join('')}</table>
+    <h2>🛡️ Crop insurance</h2>${diff === 'easy' ? '<p class="muted">No disasters on 🧸 Easy — you don\'t need insurance.</p>' : `<p class="muted">Hail, floods, fire… if a disaster ruins your crops, insurance pays you back <b>75%</b> of what they were worth. Covers all your fields until the end of this season.</p>
+    <table>${row(insured() ? '<span class="up">✅ Your crops are covered</span>' : 'Not covered', insured() ? `Until the end of ${SEASONS[season].name}${stats.insPaid ? ` · paid you ${fmt(stats.insPaid)} so far` : ''}` : `${insTiles().toLocaleString()} tiles · ${fmt(insCost(true))} for a whole season`, insured() ? '' : fmt(insCost()), insured() ? '' : buyBtn('insure', 0, insCost(), 'Buy cover'))}
+    ${row('Renew every season', brain.ins && brain.ins.auto ? 'ON — paid automatically on the first day of each season' : 'OFF', '', `<button class="sec" data-act="autoins">${brain.ins && brain.ins.auto ? 'Turn off' : 'Turn on'}</button>`)}</table>`}
     ${lend}<h2>Farmland</h2><p class="muted">Buy a field to keep it, or lease it for a year for much less.</p><table>${fl}</table>`;
   openModal(dealer
     ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Cars, vans, ATVs and semis are next door at ${eraLabel("Gus's Cars & Trucks")}.</p>
@@ -3068,6 +3071,8 @@ function openShop(mode) {
     park: () => { const n = parkNeatly(); closeModal(); toast(n ? `🅿️ ${n} machine${n > 1 ? 's' : ''} parked neatly in your shed` : 'Nothing to park — or the shed is full', null, n ? 'good' : ''); saveGame(); },
     hire: () => { if (money < CREW_HIRE) return; money -= CREW_HIRE; crew++; toast(`Welcome aboard! ${crew} full-time crew`, null, 'good'); saveGame(); openShop(); },
     fire: () => { if (crew > 0) { crew--; for (const v of vehicles) if (v.ai && v.ai.crew && !v.ai.npc && crewBusy() > crewTotal()) v.ai.crew = false; toast('Crew member let go', null); saveGame(); openShop(); } },
+    insure: () => { const c = insCost(); if (money < c || insured()) return; money -= c; brain.ins = Object.assign(brain.ins || {}, { until: seasonEnd() }); toast(`🛡️ Your crops are insured until the end of ${SEASONS[season].name}`, null, 'good'); saveGame(); openShop(); },
+    autoins: () => { brain.ins = Object.assign(brain.ins || { until: -1 }, { auto: !(brain.ins && brain.ins.auto) }); saveGame(); openShop(); },
     lease: i => { const f = FIELDS[+i], c = leaseCost(f); if (money < c) return; money -= c; lease.in[+i] = Math.max(lease.in[+i] || today(), today()) + LEASE_DAYS; f.owned = true; toast(`📝 ${f.name} is yours to farm for ${LEASE_DAYS} days`, null, 'good'); saveGame(); openShop(); },
     rentout: i => { const f = FIELDS[+i]; if (!f.owned || cropsOn(+i)) return; const npc = pickOne(['hank', 'rosa']), pay = rentPay(f); lease.out[+i] = { npc, end: today() + SEASON_DAYS }; applyLeases(); money += pay; stats.earned += pay; friend(npc, 1); toast(`🤝 ${firstName(npc)} rented ${f.name} for a season — paid you ${fmt(pay)}`, null, 'good'); saveGame(); openShop(); },
     lend: a => { const [k, d] = a.split(':').map(Number), v = vehicles[k]; if (!v || v.npc || v.ai || v === driving) return; lendOut(v, d); openShop(); },
@@ -4641,7 +4646,7 @@ function onNewDay(day) {
   if (favour && favour.state === 'offer') { favour = null; favourAt = 0; }
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day); wiltDay(); leaseDay(day); returnLoans(day);
-  { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); if (sn === 3) frostDay(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
+  { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); if (sn === 3) frostDay(); insRenew(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
   weather.today = day > 0 && !(brain.drought > day) && Math.random() < (season === 3 ? .35 : .28);
   if (weather.today) toast(season === 3 ? '❄ Snowy day — bundle up!' : '🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
   saveGame();
@@ -6946,7 +6951,21 @@ function runEvent(e, quiet) {
 // ⛈️ Natural disasters — rare, fit the season (and era), never on Easy. Farming has bad days too.
 const DISASTER_ODDS = { easy: 0, normal: .1, hard: .25 };
 function cropTiles(f, test) { const F = FIELDS[f], L = []; for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) { const i = idx(x, y); if (fState[i] === 2 && (!test || test(i, x, y))) L.push(i); } return L; }
-function ruin(list, frac) { let n = 0; for (const i of list) if (Math.random() < frac) { fState[i] = 4; fFert[i] = 0; n++; } return n; }
+let disLoss = 0;   // value of insured crops lost in the current disaster
+const tileValue = i => CROPS[fCrop[i]].yield * (fFert[i] ? 1.5 : 1) / 1000 * prices[fCrop[i]];
+function lose(i) { if (fState[i] === 2 && FIELDS[fieldId[i]].owned) disLoss += tileValue(i); fState[i] = 4; fFert[i] = 0; }
+function ruin(list, frac) { let n = 0; for (const i of list) if (Math.random() < frac) { lose(i); n++; } return n; }
+// 🛡️ Crop insurance: pay a little each season, get 75% of the value back when a disaster ruins your crops
+const INS_RATE = { easy: 0, normal: 6, hard: 12 };   // $ per field tile per season
+const seasonEnd = () => seasonStart + (Math.floor((today() - seasonStart) / SEASON_DAYS) + 1) * SEASON_DAYS - 1;
+const insTiles = () => FIELDS.reduce((a, f) => a + (f.owned ? f.tiles : 0), 0);
+const insCost = (full) => { const left = full ? SEASON_DAYS : seasonEnd() - today() + 1; return Math.max(100, Math.round(insTiles() * INS_RATE[diff] * left / SEASON_DAYS / 50) * 50); };
+const insured = () => !!(brain.ins && brain.ins.until >= today());
+function insRenew() {   // first day of a season: auto-renew if switched on
+  if (!brain.ins || !brain.ins.auto || diff === 'easy') return;
+  const c = insCost(true); if (money < c) { toast(`🛡️ Not enough money to renew crop insurance (${fmt(c)}) — your crops aren't covered this season`, null, 'bad'); return; }
+  money -= c; brain.ins.until = seasonEnd(); toast(`🛡️ Crop insurance renewed for ${SEASONS[season].name} — ${fmt(c)}`, null);
+}
 const myCropFields = test => FIELDS.map((f, i) => i).filter(i => FIELDS[i].owned && cropTiles(i, test).length > 30);
 const outsideMachines = () => vehicles.filter(v => !v.npc && !v.wrecked && v !== driving && !v.ai && !machineShed(v) && !isAnimal(v));
 const DISASTERS = [
@@ -6959,7 +6978,7 @@ const DISASTERS = [
     else if (v) t += `. It spun your ${v.name} around, but it's fine`;
     return t + '. Park machines in the shed when storms come!'; } },
   { id: 'flood', e: '🌊', when: () => season === 0, run: () => {
-    let n = 0; for (const i of fIdx) { if (!FIELDS[fieldId[i]].owned || (fState[i] !== 1 && fState[i] !== 2)) continue; const x = i % MW, y = Math.floor(i / MW), rx = (50 + riverOff(y / K)) * K; if (Math.abs(x - rx) < 16 && Math.random() < .8) { fState[i] = 4; fFert[i] = 0; n++; } }
+    let n = 0; for (const i of fIdx) { if (!FIELDS[fieldId[i]].owned || (fState[i] !== 1 && fState[i] !== 2)) continue; const x = i % MW, y = Math.floor(i / MW), rx = (50 + riverOff(y / K)) * K; if (Math.abs(x - rx) < 16 && Math.random() < .8) { lose(i); n++; } }
     return n ? `Flood! Spring snowmelt pushed the river over its banks and washed out ${n} tiles of your fields near the water.` : 'The river flooded the low meadows after the snowmelt — your fields stayed dry!'; } },
   { id: 'drought', e: '☀️', when: () => season === 1, run: () => {
     brain.drought = today() + 3; for (const i of fIdx) if (fState[i] === 2 && !fFert[i] && growth(i) < 1) fPlant[i] += 1440;
@@ -6981,7 +7000,10 @@ const DISASTERS = [
 function maybeDisaster(day) {
   if (day < 3 || brain.lastDis > day - 4 || Math.random() >= DISASTER_ODDS[diff]) return;
   const d = pickOne(DISASTERS.filter(x => x.when())); if (!d) return;
-  const txt = `${d.e} ${d.run()}`; brain.lastDis = day; brain.dis = { day, txt };
+  disLoss = 0; let txt = `${d.e} ${d.run()}`;
+  if (disLoss > 0 && insured()) { const pay = Math.round(disLoss * .75 / 10) * 10; money += pay; stats.insPaid = (stats.insPaid || 0) + pay; txt += ` 🛡️ Your crop insurance paid ${fmt(pay)}!`; }
+  else if (disLoss > 0 && diff !== 'easy') txt += ` (Crop insurance would have paid ${fmt(Math.round(disLoss * .75 / 10) * 10)} — see the Farm Office.)`;
+  brain.lastDis = day; brain.dis = { day, txt };
   stats.disasters = (stats.disasters || 0) + 1;
   setTimeout(() => { toast(txt, null, 'bad'); blip && blip(110, .4, .06); }, 4200);
   saveGame();
@@ -7129,6 +7151,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 60, items: [
+    ['🛡️', 'Crop insurance', 'At the Farm Office, insure your crops for the season. If hail, a flood, fire or another disaster ruins them, insurance pays back 75% of what they were worth. Switch on “Renew every season” and forget about it.'],
+  ] },
   { v: 59, items: [
     ['⛈️', 'Natural disasters', 'On Normal and Hard, now and then the weather turns: hail and tornadoes in spring and summer, river floods, droughts and grasshoppers, prairie fires and early frost in fall, blizzards in winter. Park machines in the shed and harvest ripe fields fast! Easy has none.'],
   ] },
