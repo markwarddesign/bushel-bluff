@@ -2473,12 +2473,12 @@ function tryAttach() {
   if (cur) {
     if (cur.def.grain && cur.fill > 0) toast(`${cur.def.name} detached with ${fmtL(cur.fill)} ${CROPS[cur.crop].name}`, 'att');
     else toast(`${cur.def.name} detached`, 'att');
-    cur.attached = null; setAttached(v, null); if (wallStuck(cur)) unstick(cur); return;
+    cur.attached = null; setAttached(v, null); if (wallStuck(cur)) freeMachine(cur); return;
   }
   const cand = findAttachable(v);
   if (!cand) {
     const jam = impls.find(im => !im.attached && !im.npc && dist(im, v) < 8 * TS && wallStuck(im));
-    if (jam) { unstick(jam); saveGame(); toast(`🧲 The ${jam.def.name} was jammed against the wall — we turned it around. Back up to it and press ${isTouch ? 'Hitch' : 'Q'}!`, 'att', 'good'); locate = { ref: jam, e: '🔧', until: performance.now() + 30000 }; return; }
+    if (jam) { freeMachine(jam); saveGame(); toast(`🧲 The ${jam.def.name} was jammed against the wall — we turned it around. Back up to it and press ${isTouch ? 'Hitch' : 'Q'}!`, 'att', 'good'); locate = { ref: jam, e: '🔧', until: performance.now() + 30000 }; return; }
     const near = impls.find(im => !im.attached && !im.def.rigid && dist(implHitch(im), hitchPoint(v)) < 30);
     const nearH = v.def.front && impls.find(im => !im.attached && im.def.rigid && dist(implHitch(im), frontPoint(v)) < 30);
     if (nearH && !strongEnough(v, nearH)) { toast(`The ${nearH.def.name} is too big for this combine — get a Combine X8 or X12`, 'att', 'bad'); return; }
@@ -2497,7 +2497,7 @@ function tryAttach() {
   }
   if (bodyHit(implBody(cand), [v, cand])) {
     cand.attached = null; setAttached(v, null); cand.x = saved.x; cand.y = saved.y; cand.angle = saved.a;
-    if (wallStuck(cand)) { unstick(cand); toast(`🧲 The ${cand.def.name} was stuck in the wall — we slid it out. Back up to it again!`, 'att', 'good'); return; }
+    if (wallStuck(cand)) { freeMachine(cand); toast(`🧲 The ${cand.def.name} was stuck in the wall — we slid it out. Back up to it again!`, 'att', 'good'); return; }
     toast('Line up straighter with the drawbar to hitch', 'att', 'bad'); return;
   }
   toast(`${cand.def.name} attached`, 'att', 'good');
@@ -6062,7 +6062,7 @@ function openNext() {
     <div class="row-btns"><button data-act="close">Got it</button>${n.need && n.need.some(x => x.work) ? '<button class="sec" data-act="help">👷 Have someone do it</button>' : ''}<button class="sec" data-act="menu">More help</button></div>`, {
     close: closeModal, menu: () => { closeModal(); openHelp(false); }, help: () => { closeModal(); openHelpers(); },
     take: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); takeMeTo(o); },
-    free: k => { const o = findMine(n.need[+k]); if (!o) return; unstick(o); saveGame(); toast(`🧲 Your ${o.kind === 'impl' ? o.def.name : o.name} is free!`, 'free', 'good'); openNext(); },
+    free: k => { const o = findMine(n.need[+k]); if (!o) return; freeMachine(o); saveGame(); toast(`🧲 Your ${o.kind === 'impl' ? o.def.name : o.name} is free!`, 'free', 'good'); openNext(); },
     find: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); locate = { ref: o, e: o.kind === 'impl' ? '🔧' : o.cat === 'combine' ? '🌾' : '🚜', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to your ${o.kind === 'impl' ? o.def.name : o.name}!`, 'loc', 'good'); },
   });
 }
@@ -9189,7 +9189,7 @@ function furnishHouse(C) {
       const bot = C.cyl(.16, .5, '#eef3f8', x1 - 1.2, 0, z + 1.1); C.cyl(.13, .02, '#36e2ff', x1 - 1.2, .5, z + 1.1); C.emo('🤖', x1 - 1.2, .75, z + 1.1, .3); C.spot(x1 - 1.2, z + 1.7, .7, '🤖 Chat with the house robot', () => toast(pickOne(['Beep! Dinner will be printed at six. 🍲', 'The floors are clean. You\'re welcome! ✨', 'Solar battery 98%. Have a lovely day!', 'I watered the rooftop garden 🌱']), 'bot'));
     } else { C.box(.7, .9, .65, E === 'e1950' ? '#f3ead2' : '#3d3d3d', x1 - .4, 0, z + .36, true); for (const dx of [-.15, .15]) C.cyl(.1, .02, E === 'e1950' ? '#3a3a3a' : '#c0392b', x1 - .4 + dx, .91, z + .28); if (E === 'e1950') C.box(.72, .04, .67, '#e8e8e8', x1 - .4, .88, z + .36); }
     C.spot(x0 + 1.6, z + 1.2, 1, '🥪 Grab a snack', snack);
-    kids.slice(0, 2).forEach((k, i) => { C.plaque(kidDrawing(k), 1.3, x0 + .4 + (i ? .2 : -.2), 1.25 - i * .1, z + .76, .26, 'z+'); const mg = new C.THREE.Mesh(new C.THREE.SphereGeometry(.025, 6, 5), C.M(i ? '#2f5d9a' : '#c0392b')); mg.position.set(x0 + .4 + (i ? .2 : -.2), 1.36 - i * .1, z + .77); C.scene.add(mg); });
+    kids.slice(0, 2).forEach((k, i) => { C.plaque(kidDrawingTex(k), 1.3, x0 + .4 + (i ? .2 : -.2), 1.25 - i * .1, z + .76, .26, 'z+'); const mg = new C.THREE.Mesh(new C.THREE.SphereGeometry(.025, 6, 5), C.M(i ? '#2f5d9a' : '#c0392b')); mg.position.set(x0 + .4 + (i ? .2 : -.2), 1.36 - i * .1, z + .77); C.scene.add(mg); });
   };
   const living = (x, z, withFire, rugC, len, dogDx) => {   // fireplace (or wood stove) on the back wall at x, couch in front
     C.mantel = withFire ? [x, 1.4, z + .3] : null; C.coffee = [x, z + 2.2]; C.livingX = x;
@@ -9393,7 +9393,7 @@ function furnishBloom(C) {
 }
 
 // ---------- Phase 3: your progress on the walls ----------
-function kidDrawing(k) {
+function kidDrawingTex(k) {
   const c = document.createElement('canvas'); c.width = 208; c.height = 160; const g = c.getContext('2d'); let s = [...k.name].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 9973; const R = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   g.fillStyle = '#fffef8'; g.fillRect(0, 0, 208, 160); g.lineWidth = 4; g.lineCap = 'round';
   g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(30 + R() * 30, 30, 16, 0, 7); g.fill(); g.strokeStyle = '#ffb020'; for (let a = 0; a < 6.3; a += .8) { g.beginPath(); g.moveTo(45 + Math.cos(a) * 20, 30 + Math.sin(a) * 20); g.lineTo(45 + Math.cos(a) * 28, 30 + Math.sin(a) * 28); g.stroke(); }
@@ -9652,7 +9652,7 @@ function hitchBlocked(o) {   // the tongue — or the spot a tractor needs to ba
   return contacts({ x: h.x + c * (L / 2 + 4), y: h.y + s * (L / 2 + 4), a: o.angle, l: L, w: 30 }, [], false).wall > 0;   // room for a tractor
 }
 const wallStuck = o => contacts(bodyOf(o), [o, o.attached, o.hitch, o.front].filter(Boolean), false).wall > 0 || hitchBlocked(o);
-function unstick(o) {
+function freeMachine(o) {
   const x0 = o.x, y0 = o.y, a0 = o.angle, ign = [o, o.hitch, o.front].filter(Boolean);
   for (let r = 0; r <= 10 * TS; r += 6) for (let k = 0, n = r ? Math.max(8, Math.ceil(r / 5)) : 1; k < n; k++) for (const a of [a0, a0 + Math.PI, a0 + Math.PI / 2, a0 - Math.PI / 2]) {
     o.angle = a; o.x = x0 + Math.cos(k / n * 2 * Math.PI) * r; o.y = y0 + Math.sin(k / n * 2 * Math.PI) * r;
@@ -9664,7 +9664,7 @@ function shedRescue() {   // older farms: a machine parked where a new wall went
   if (fam && !fam.yardV) clearYardFor(HOME_SHED[0], HOME_SHED[1], HOME_SHED[0] + HOME_SHED[2] - 1, HOME_SHED[1] + HOME_SHED[3] - 1);
   const bays = shedRects().flatMap(shedBays).concat(LOT_SPOTS);
   for (const o of [...vehicles.filter(v => !v.npc), ...impls.filter(i => !i.attached)]) {
-    if (!SOLID.has(getT(Math.floor(o.x / TS), Math.floor(o.y / TS)))) { if (wallStuck(o)) unstick(o); continue; }
+    if (!SOLID.has(getT(Math.floor(o.x / TS), Math.floor(o.y / TS)))) { if (wallStuck(o)) freeMachine(o); continue; }
     const p = freeSpot(bays); o.x = p.x; o.y = p.y; o.angle = -Math.PI / 2; if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front);
   }
 }
