@@ -1353,8 +1353,32 @@ let diff = 'normal', wiltFrom = 0;
 const WILT = { easy: null, normal: [2, 5], hard: [1, 3] };   // days past ripe: starts to wilt → dead
 const DIFF_MSG = { easy: '🧸 Easy — crops never go bad, and your helpers work on their own', normal: '🚜 Normal — crops left ripe too long wilt, then die', hard: '💪 Hard — crops wilt fast. Harvest on time!' };
 const growMins = t => t - winterMins(t);
+// 🌾 Planting calendar (northern plains). Spring wheat or winter wheat · corn once the soil warms in spring · canola early in spring.
+const PLANT_SEASONS = [[0, 2], [0], [0]];
+const GROW_DAYS = [10, 12, 9];          // ripe: wheat mid-summer (or next spring/summer if sown in fall), corn early fall, canola late summer
+const HARDY = [true, false, false];     // winter wheat sleeps under the snow; corn & canola die at the first frost
+const growDays = c => diff === 'easy' ? CROPS[c].grow : GROW_DAYS[c];
+const plantable = (c, sn = season) => PLANT_SEASONS[c].includes(sn);
+const seedOK = () => CROPS.map((c, i) => i).filter(c => diff === 'easy' || plantable(c));
+function plantWord(c, sn = season) {   // a short, kid-readable verdict for planting crop c now
+  if (diff === 'easy') return '';
+  if (sn === 3) return '❄️ the ground is frozen — plant in spring';
+  if (plantable(c, sn)) return c === 0 && sn === 2 ? '✅ winter wheat — it sleeps under the snow and is ready next year' : '✅ good time to plant';
+  if (c === 0) return '⚠️ too late for spring wheat — sow winter wheat this fall';
+  return sn === 1 ? '⚠️ late! It may not ripen before the first frost' : '⚠️ too late — the frost will kill it. Plant it next spring';
+}
+function plantTip() {
+  if (diff === 'easy') return 'canola earns the most';
+  return ['it’s spring — plant corn, canola or wheat now', 'it’s summer — too late for most crops. Winter wheat goes in this fall', 'it’s fall — plant winter wheat. It sleeps under the snow and is ready next year', 'the ground is frozen — wait for spring'][season];
+}
+function frostDay() {   // first day of winter: unripe corn & canola freeze
+  if (diff === 'easy') return;
+  const dead = {};
+  for (const i of fIdx) if (fState[i] === 2 && !HARDY[fCrop[i]] && growth(i) < 1) { fState[i] = 4; fFert[i] = 0; const f = fieldId[i]; dead[f] = (dead[f] || 0) + 1; }
+  for (const f in dead) if (FIELDS[f].owned) toast(`🥶 First frost! ${dead[f]} tiles in ${FIELDS[f].name} froze — corn and canola must be ripe before winter.`, null, 'bad');
+}
 function pastRipe(i) {   // days a ripe crop has been waiting (winter pauses it; old farms start counting from this update)
-  const c = CROPS[fCrop[i]], over = growMins(gameTime) - growMins(fPlant[i]) - c.grow * 1440;
+  const c = CROPS[fCrop[i]], over = growMins(gameTime) - growMins(fPlant[i]) - growDays(fCrop[i]) * 1440;
   return Math.min(over, growMins(gameTime) - growMins(wiltFrom)) / 1440;
 }
 function wiltLv(i) { const W = WILT[diff]; if (!W || fState[i] !== 2) return 0; const d = pastRipe(i); return d <= W[0] ? 0 : clamp((d - W[0]) / (W[1] - W[0]), 0, 1); }
@@ -1366,7 +1390,7 @@ function wiltDay() {   // each morning: crops past the limit die; warn about wil
   for (const f in dead) if (FIELDS[f].owned) { toast(`💀 ${dead[f]} tiles of ${FIELDS[f].name} died — they waited too long. Cultivate and plant again.`, null, 'bad'); stats.lostTiles = (stats.lostTiles || 0) + dead[f]; }
   for (const f of wilt) if (FIELDS[f].owned && !dead[f]) toast(`🥀 ${FIELDS[f].name} is wilting — harvest it soon, or have a helper do it (K)!`, null, 'bad');
 }
-function growth(i) { const c = CROPS[fCrop[i]]; return clamp((gameTime - fPlant[i] - winterMins(gameTime) + winterMins(fPlant[i])) / (c.grow * 1440), 0, 1); }
+function growth(i) { return clamp((gameTime - fPlant[i] - winterMins(gameTime) + winterMins(fPlant[i])) / (growDays(fCrop[i]) * 1440), 0, 1); }
 function setSeason(sn) {
   season = sn;
   terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
@@ -2249,6 +2273,8 @@ function applyOp(op, tx, ty, im, v, quiet) {
     case 'cultivate': if (s === 0 || s === 4) { fState[i] = 1; return true; } break;
     case 'seed': if (s === 1) {
       const c = CROPS[crop];
+      if (diff !== 'easy' && season === 3 && !(v && v.npc)) { if (!quiet) toast('❄️ The ground is frozen — you can plant again in spring', 'frozen', 'bad'); return false; }
+      if (!quiet && v === driving && diff !== 'easy' && !plantable(crop)) toast(`${c.name}: ${plantWord(crop)}`, 'late', 'bad');
       if (!free) { if (money < c.seed) { toast('Not enough money for seed!', 'nomoney', 'bad'); return false; } money -= c.seed; }
       fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime; return true; } break;
     case 'fertilize': if ((s === 1 || (s === 2 && !isRipe(i))) && !fFert[i]) {
@@ -2527,7 +2553,7 @@ function cycleSeed() {
   const im = attachedOf(driving);
   if (!im || im.def.work !== 'seed') { toast('Attach a seed drill to choose seed', 'seed'); return; }
   im.seed = (im.seed + 1) % CROPS.length; const c = CROPS[im.seed];
-  toast(`Seed: ${c.name} — ${fmt(c.seed)}/tile, ripe in ${c.grow} day${c.grow === 1 ? '' : 's'}`, 'seed');
+  const gd = growDays(im.seed), pw = plantWord(im.seed); toast(`Seed: ${c.name} — ${fmt(c.seed)}/tile, ripe in about ${gd} day${gd === 1 ? '' : 's'}${pw ? ' · ' + pw : ''}`, 'seed', pw.startsWith('✅') || !pw ? 'good' : 'bad');
 }
 // the unloading auger reaches past the edge of the header so a trailer can run alongside while harvesting
 function pipeLen(c) { const h = c.front; return Math.max(50, (h ? curW(h) / 2 : 0) + 34 - c.W / 2); }
@@ -2792,8 +2818,8 @@ function seedNPCFields() {
     const F = FIELDS[fi], phase = Math.random(), crop = Math.floor(Math.random() * 3);
     for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) {
       const i = idx(x, y);
-      if (phase < .35) { fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime - CROPS[crop].grow * 1440 * rnd(.2, .7); }
-      else if (phase < .6) { fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime - CROPS[crop].grow * 1440 - 10; }
+      if (phase < .35) { fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime - growDays(crop) * 1440 * rnd(.2, .7); }
+      else if (phase < .6) { fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime - growDays(crop) * 1440 - 10; }
       else fState[i] = 4;
     }
   }
@@ -2808,12 +2834,12 @@ function farmBrains(dt) {
       let best = null;
       for (const f of free) {
         if (vehicles.some(o => o !== v && o.ai && o.ai.f === f)) continue;
-        const ops = v.cat === 'combine' ? ['harvest'] : ['cultivate', 'seed'];
+        const ops = v.cat === 'combine' ? ['harvest'] : seedOK().length ? ['cultivate', 'seed'] : ['cultivate'];
         for (const op of ops) { const n = countNeeds(f, op); if (n >= 8 && (!best || n > best.n)) best = { f, op, n }; }
       }
       if (!best) continue;
       const F = FIELDS[best.f], im = attachedOf(v);
-      if (v.cat === 'tractor') { const type = (best.op === 'cultivate' ? 'cultivator' : 'seeder') + (v.def.power >= 3 ? 'XXL' : v.def.power >= 2 ? 'XL' : ''); if (im.type !== type) { im.type = type; im.def = IMPL_DEFS[type]; } im.seed = Math.floor(Math.random() * 3); }
+      if (v.cat === 'tractor') { const type = (best.op === 'cultivate' ? 'cultivator' : 'seeder') + (v.def.power >= 3 ? 'XXL' : v.def.power >= 2 ? 'XL' : ''); if (im.type !== type) { im.type = type; im.def = IMPL_DEFS[type]; } im.seed = pickOne(seedOK().length ? seedOK() : [0]); }
       if (fieldAt(v.x, v.y) !== best.f) { v.x = (F.x0 + 4) * TS; v.y = (F.y0 + 4) * TS; v.angle = 0; }
       im.folded = false; im.foldT = 1; placeAttached(im);
       v.ai = { npc: true, f: best.f, crew: true, segs: buildPlan(v, im, F), i: 0, paid: 0, left: null, acc: 0, waiting: false };
@@ -4615,7 +4641,7 @@ function onNewDay(day) {
   if (favour && favour.state === 'offer') { favour = null; favourAt = 0; }
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day); wiltDay(); leaseDay(day); returnLoans(day);
-  { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
+  { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); if (sn === 3) frostDay(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
   weather.today = day > 0 && Math.random() < (season === 3 ? .35 : .28);
   if (weather.today) toast(season === 3 ? '❄ Snowy day — bundle up!' : '🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
   saveGame();
@@ -4638,7 +4664,7 @@ function newGame() {
   const f = FIELDS[0];
   for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
     const i = idx(x, y);
-    if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
+    if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - growDays(0) * 1440 - 60; }   // last fall's winter wheat, ripe for the lesson else fState[i] = 4;
   }
   FIELDS.forEach((f, i) => f.owned = i === 0); lease = { in: {}, out: {} }; applyLeases(); wiltFrom = 0;
   vehicles = [makeVehicle('tractor', ...HP(15, 22.4), -Math.PI / 2), makeVehicle('combine', ...HP(12.3, 22.8), -Math.PI / 2), makeVehicle('atv', ...HP(17.7, 22), -Math.PI / 2)];
@@ -4658,7 +4684,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, gv: 2, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map((f, i) => lease.in[i] ? false : lease.out[i] ? true : f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined, up: v.up || undefined })),
@@ -4723,6 +4749,7 @@ function loadGame() {
   driving = d.drv >= 0 && vehicles[d.drv] ? vehicles[d.drv] : null; player.x = d.px; player.y = d.py; player.stun = 0;
   npcState = d.npcState || {}; contracts = d.contracts || { offers: [], active: [], next: 1 };
   fam = Object.assign(newFamily(), d.fam || {}); dog = null; if (fam.spouse && !(d.fam && d.fam.trees)) fam.trees = [{ day: Math.max(0, fam.wedDay), gen: 0 }];
+  if (!d.gv) for (const i of fIdx) if (fState[i] === 2) { const c = fCrop[i], g = clamp((growMins(gameTime) - growMins(fPlant[i])) / (CROPS[c].grow * 1440), 0, 1); fPlant[i] = gameTime - g * growDays(c) * 1440; }   // grow times changed (v58): keep each crop's progress
   initNPCs(); syncFamily(); syncHerd();
   if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); applyLeases(); for (const l of d.ln || []) if (VEH_DEFS[l.kind]) { const o = makeVehicle(l.kind, 0, 0, 0); o.damage = l.dmg || 0; if (l.col) { o.color = o.paint = l.col; } o.deco = l.deco || null; if (l.nm) { o.nick = l.nm; o.name = l.nm; } if (l.up) { o.up = l.up; applyUpgrades(o); } lendSetup(o, l.npc, l.back, l.days); } initTraffic();
@@ -6006,7 +6033,7 @@ function nextStep() {
   const wild = most('wild');
   if (wild) return { need: [{ cat: 'tractor' }, { work: 'cultivate' }], t: `Cultivate ${FIELDS[wild[0]].name}`, steps: [`Get in a tractor (${k('E', 'big button')}).`, `Back up to the Cultivator and press ${k('Q', 'Hitch')} to hook it on.`, `Press ${k('F', 'Fold')} to unfold it for work.`, `Drive across ${FIELDS[wild[0]].name} until it's all brown soil (${map}).`] };
   const plow = most('plow');
-  if (plow) return { need: [{ cat: 'tractor' }, { work: 'seed' }], t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — canola earns the most.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
+  if (plow) return { need: [{ cat: 'tractor' }, { work: 'seed' }], t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — ${plantTip()}.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
   const fun = season === 1 ? 'the County Fair and the Rodeo are open' : season === 2 ? 'the Corn Maze is open' : 'go meet the neighbours in town';
   if (favour && favour.state === 'offer') return { t: `${cap1(favWho(favour.npc))} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
   if (own.some(i => per[i].grow > 0))
@@ -6400,7 +6427,7 @@ function fieldPlan() {   // per owned field: what it needs and when it'll be rip
       const i = idx(x, y); if (fieldId[i] !== f) continue; n++;
       const st = fState[i];
       if (st === 0 || st === 4) wild++; else if (st === 1) plow++;
-      else if (st === 2) { const gr = growth(i); crop = fCrop[i]; if (gr >= 1) ripe++; else { grow++; last = Math.max(last, (1 - gr) * CROPS[fCrop[i]].grow * 1440); } }
+      else if (st === 2) { const gr = growth(i); crop = fCrop[i]; if (gr >= 1) ripe++; else { grow++; last = Math.max(last, (1 - gr) * growDays(fCrop[i]) * 1440); } }
     }
     out.push({ f, name: F.name, n, wild, plow, ripe, grow, crop, ripeAt: grow ? gameTime + last : 0 });
   });
@@ -6458,6 +6485,7 @@ function openPlanner() {
   openModal(`<div class="phone"><div class="phead"><span>📱 Planner</span><span>${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()}</span></div>
     ${bh.news}<h2>Today</h2>${list}${bh.goals}
     <h2>This ${SEASONS[season].name.toLowerCase()}</h2>${plannerWeek()}
+    <h2>🌱 When to plant</h2>${CROPS.map((c, i) => `<div class="prow"><span class="pe">${diff === 'easy' || plantable(i) ? '✅' : '⏳'}</span><div><b>${c.name}</b><div class="muted">${diff === 'easy' ? 'Any time but winter' : `Plant in ${PLANT_SEASONS[i].map(n => SEASONS[n].name).join(' or ')}`} · ripe in about ${growDays(i)} days${diff !== 'easy' && !HARDY[i] ? ' · frost kills it' : ''}</div></div></div>`).join('')}
     <h2>Coming up</h2>${coming}
     <h2>My to-do list</h2>${mine || '<p class="muted">Add your own goals — like “buy Field 5” or “win the rodeo”.</p>'}
     <div class="padd"><input id="todoIn" maxlength="60" placeholder="Add a to-do…"><button data-act="add">Add</button></div>
@@ -6816,8 +6844,8 @@ function autoTeam(dt) {   // 🤖 free family & crew pick up jobs by themselves:
   teamT += dt; if (teamT < 4) return; teamT = 0;
   if (!teamOn() || season === 3 || crewBusy() >= crewTotal()) return;
   const h = helperList().find(h => h.crew && !h.many && !h.child && !helperJob(h.id)); if (!h) return;
-  const order = ['harvest', 'cultivate', 'seed'], best = CROPS.map((c, i) => i).sort((a, b) => prices[b] / CROPS[b].base - prices[a] / CROPS[a].base)[0];
-  for (const j of jobList().filter(j => order.includes(j.op) && !j.con).sort((a, b) => order.indexOf(a.op) - order.indexOf(b.op))) if (machineFor(j.op)) { assignJob(h, j, j.op === 'seed' ? best : -1); return; }
+  const order = ['harvest', 'cultivate', 'seed'], best = seedOK().sort((a, b) => prices[b] / CROPS[b].base - prices[a] / CROPS[a].base)[0];
+  for (const j of jobList().filter(j => order.includes(j.op) && !j.con && (j.op !== 'seed' || best !== undefined)).sort((a, b) => order.indexOf(a.op) - order.indexOf(b.op))) if (machineFor(j.op)) { assignJob(h, j, j.op === 'seed' ? best : -1); return; }
 }
 function openHelpers() {
   const H = helperList();
@@ -6847,7 +6875,7 @@ function openJobPicker(h) {
   const J = jobList().sort((a, b) => ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(a.op) - ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(b.op));
   const rows = J.map((j, k) => {
     const m = machineFor(j.op), F = FIELDS[j.f];
-    const btns = !m ? `<span class="muted">needs ${needTool(j.op)}</span>` : j.op === 'seed' ? CROPS.map((c, ci) => `<button data-act="go" data-arg="${k}:${ci}">${c.name}</button>`).join(' ') : `<button data-act="go" data-arg="${k}:-1">Do it</button>`;
+    const btns = !m ? `<span class="muted">needs ${needTool(j.op)}</span>` : j.op === 'seed' ? CROPS.map((c, ci) => `<button data-act="go" data-arg="${k}:${ci}" class="${diff === 'easy' || plantable(ci) ? '' : 'sec'}" title="${plantWord(ci)}">${diff === 'easy' || plantable(ci) ? '' : '⚠️ '}${c.name}</button>`).join(' ') : `<button data-act="go" data-arg="${k}:-1">Do it</button>`;
     return `<div class="prow"><span class="pe">${OP_ICON[j.op]}</span><div><b>${{ harvest: 'Harvest', cultivate: 'Cultivate', seed: 'Plant', fertilize: 'Fertilize' }[j.op]} ${F.name}</b>${j.con ? ' <span class="up">★ contract</span>' : ''}<div class="muted">${j.n.toLocaleString()} tiles${m ? ` · uses the ${m.v.name}${m.hook ? ` + ${m.im.def.name}` : ''}` : ''}</div></div><div class="pbtns">${btns}</div></div>`;
   }).join('');
   openModal(`<h1>${h.icon} Job for ${h.name}</h1>${rows || '<p class="muted">Nothing needs doing on your fields right now. 🎉</p>'}
@@ -7057,6 +7085,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 58, items: [
+    ['🌱', 'Plant in the right season', 'Crops now follow a real farm calendar: corn and canola go in during spring, wheat in spring or fall (winter wheat sleeps under the snow). Crops take longer to grow, like on a real farm.'],
+    ['🥶', 'First frost', 'On Normal and Hard, corn and canola that aren\'t ripe when winter arrives freeze. You can\'t plant in frozen ground. The 📱 Planner shows when to plant each crop. Easy stays fast and frost-free.'],
+  ] },
   { v: 57, items: [
     ['🧲', 'Jammed tools turn around', 'If a tool\'s drawbar is pointing into a wall so no tractor can reach it, press Q in a tractor nearby (or just reload) and it turns around so you can hitch it.'],
   ] },
