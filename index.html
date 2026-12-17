@@ -7181,6 +7181,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 65, items: [
+    ['🚜', '3D shed starts closer', 'The 3D view now switches on about 4 tiles from the shed door instead of 7.'],
+  ] },
   { v: 64, items: [
     ['⚙️', 'Turn off the 3D shed', 'Prefer the top-down view? Settings now has a “3D machine shed” switch — turn it off and sheds stay in the normal view.'],
   ] },
@@ -10100,15 +10103,16 @@ function exploreCamTick() {   // walking, driving or opening anything brings the
 let shedSkip = null, shed3dBusy = false, shedLastY = null;
 let shed3dOff = (() => { try { return localStorage.getItem('bb.shed3d') === 'off'; } catch (e) { return false; } })();
 function setShed3D(on) { shed3dOff = !on; try { localStorage.setItem('bb.shed3d', on ? 'on' : 'off'); } catch (e) {} if (!on && inside && inside.kind === 'shed') exitHouse(); }
-const SHED_APRON = 7;   // tiles in front of the open door where the 3D view already starts
-const onApron = (s, px, py) => px > (s.x + 1) * TS && px < (s.x + s.w - 1) * TS && py >= (s.y + s.h) * TS && py < (s.y + s.h + SHED_APRON) * TS;
+const SHED_APRON = 7;   // tiles in front of the open door that still count as "at the shed" (the 3D view stays on while backing out)
+const SHED_TRIGGER = 4; // tiles in front of the door where driving in switches to 3D
+const onApron = (s, px, py, depth = SHED_APRON) => px > (s.x + 1) * TS && px < (s.x + s.w - 1) * TS && py >= (s.y + s.h) * TS && py < (s.y + s.h + depth) * TS;
 const atShed = (s, px, py) => inShed(s, px, py, 0) || onApron(s, px, py);
 function shedEnterTick() {
   if (shed3dOff || !hasWebGL || !started || inside || mini || modalOpen || bmode || decor || bigMap || visiting || shed3dBusy) return;
   const me = driving || player; if (driving && driving.cat === 'boat') return;
   const ly = shedLastY; shedLastY = me.y;
   const toward = driving ? Math.sin(driving.angle) * Math.sign(driving.speed) < -.35 && Math.abs(driving.speed) > 1 : ly !== null && me.y < ly - .5;   // heading for the door
-  const s = shedRects().find(r => inShed(r, me.x, me.y, 1) || (toward && onApron(r, me.x, me.y)));
+  const s = shedRects().find(r => inShed(r, me.x, me.y, 1) || (toward && onApron(r, me.x, me.y, SHED_TRIGGER)));
   if (!s) { if (!shedRects().some(r => atShed(r, me.x, me.y))) shedSkip = null; return; }
   if (shedSkip === s.key) return;
   if (driving && (driving.cat === 'semi' || driving.cat === 'horse')) return;
