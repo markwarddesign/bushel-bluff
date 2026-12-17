@@ -1351,7 +1351,7 @@ function winterMins(t) {   // minutes of winter between the season epoch and t �
 // 🌱 Farming level: Easy (crops never go bad, the team works on its own), Normal, Hard
 let diff = 'normal', wiltFrom = 0;
 const WILT = { easy: null, normal: [2, 5], hard: [1, 3] };   // days past ripe: starts to wilt → dead
-const DIFF_MSG = { easy: '🧸 Easy — crops never go bad, and your helpers work on their own', normal: '🚜 Normal — crops left ripe too long wilt, then die', hard: '💪 Hard — crops wilt fast. Harvest on time!' };
+const DIFF_MSG = { easy: '🧸 Easy — crops never go bad, no disasters, and your helpers work on their own', normal: '🚜 Normal — crops wilt if left too long, and now and then a storm, flood or drought hits', hard: '💪 Hard — crops wilt fast and disasters come more often. Harvest on time!' };
 const growMins = t => t - winterMins(t);
 // 🌾 Planting calendar (northern plains). Spring wheat or winter wheat · corn once the soil warms in spring · canola early in spring.
 const PLANT_SEASONS = [[0, 2], [0], [0]];
@@ -4642,7 +4642,7 @@ function onNewDay(day) {
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day); wiltDay(); leaseDay(day); returnLoans(day);
   { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); if (sn === 3) frostDay(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
-  weather.today = day > 0 && Math.random() < (season === 3 ? .35 : .28);
+  weather.today = day > 0 && !(brain.drought > day) && Math.random() < (season === 3 ? .35 : .28);
   if (weather.today) toast(season === 3 ? '❄ Snowy day — bundle up!' : '🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
   saveGame();
 }
@@ -6943,10 +6943,54 @@ function runEvent(e, quiet) {
   if (!quiet) toast(txt, null, 'good');
   return { id: e.id, txt, sky: e.sky || null };
 }
+// ⛈️ Natural disasters — rare, fit the season (and era), never on Easy. Farming has bad days too.
+const DISASTER_ODDS = { easy: 0, normal: .1, hard: .25 };
+function cropTiles(f, test) { const F = FIELDS[f], L = []; for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) { const i = idx(x, y); if (fState[i] === 2 && (!test || test(i, x, y))) L.push(i); } return L; }
+function ruin(list, frac) { let n = 0; for (const i of list) if (Math.random() < frac) { fState[i] = 4; fFert[i] = 0; n++; } return n; }
+const myCropFields = test => FIELDS.map((f, i) => i).filter(i => FIELDS[i].owned && cropTiles(i, test).length > 30);
+const outsideMachines = () => vehicles.filter(v => !v.npc && !v.wrecked && v !== driving && !v.ai && !machineShed(v) && !isAnimal(v));
+const DISASTERS = [
+  { id: 'hail', e: '🌩️', when: () => season <= 1, run: () => { const f = pickOne(myCropFields()); if (f === undefined) return 'A hailstorm rolled through the valley — lucky you, it missed your crops!';
+    return `Hailstorm! Hail the size of marbles flattened ${ruin(cropTiles(f), rnd(.3, .55))} tiles of crops in ${FIELDS[f].name}.`; } },
+  { id: 'tornado', e: '🌪️', when: () => season <= 1, run: () => {
+    const f = pickOne(myCropFields()), v = pickOne(outsideMachines()); let t = 'Tornado! A twister touched down';
+    if (f !== undefined) { const F = FIELDS[f], yc = F.y0 + Math.floor(Math.random() * (F.y1 - F.y0 + 1)); t += ` and tore a path through ${FIELDS[f].name} (${ruin(cropTiles(f, (i, x, y) => Math.abs(y - yc) <= 3), .9)} tiles)`; }
+    if (v && !kidMode) { v.damage = Math.min(80, v.damage + 25); t += `. Your ${v.name} was parked outside and got banged up — get it repaired`; }
+    else if (v) t += `. It spun your ${v.name} around, but it's fine`;
+    return t + '. Park machines in the shed when storms come!'; } },
+  { id: 'flood', e: '🌊', when: () => season === 0, run: () => {
+    let n = 0; for (const i of fIdx) { if (!FIELDS[fieldId[i]].owned || (fState[i] !== 1 && fState[i] !== 2)) continue; const x = i % MW, y = Math.floor(i / MW), rx = (50 + riverOff(y / K)) * K; if (Math.abs(x - rx) < 16 && Math.random() < .8) { fState[i] = 4; fFert[i] = 0; n++; } }
+    return n ? `Flood! Spring snowmelt pushed the river over its banks and washed out ${n} tiles of your fields near the water.` : 'The river flooded the low meadows after the snowmelt — your fields stayed dry!'; } },
+  { id: 'drought', e: '☀️', when: () => season === 1, run: () => {
+    brain.drought = today() + 3; for (const i of fIdx) if (fState[i] === 2 && !fFert[i] && growth(i) < 1) fPlant[i] += 1440;
+    return 'Drought! No rain for days — unfertilized crops are thirsty and fell a day behind. No rain for 3 days.'; } },
+  { id: 'hoppers', e: era === 'dino' ? '🦕' : '🦗', when: () => season === 1, run: () => {
+    let n = 0; for (const f of myCropFields()) n += ruin(cropTiles(f), rnd(.12, .28));
+    const who = era === 'e1880' ? 'A cloud of Rocky Mountain locusts darkened the sky' : era === 'dino' ? 'A herd of hungry Triceratops wandered through' : era === 'e2080' ? 'A grasshopper swarm got past the pest-zapper drones' : 'Grasshoppers swarmed in from the west';
+    return `${who} and ate ${n} tiles of your crops!`; } },
+  { id: 'fire', e: '🔥', when: () => season === 2 && era !== 'dino', run: () => { const f = pickOne(myCropFields(i => isRipe(i)));
+    if (f === undefined) return `${era === 'e2080' ? 'Wildfire' : 'Prairie fire'} on the far hills! The fire crews stopped it before it reached your farm.`;
+    return `${era === 'e2080' ? 'Wildfire' : 'Prairie fire'}! Dry ripe crops caught a spark — ${ruin(cropTiles(f, i => isRipe(i)), rnd(.3, .5))} tiles of ${FIELDS[f].name} burned. Harvest ripe fields quickly!`; } },
+  { id: 'volcano', e: '🌋', when: () => era === 'dino' && season !== 3, run: () => { let n = 0; for (const f of myCropFields()) n += ruin(cropTiles(f), rnd(.1, .2));
+    return `The volcano rumbled and puffed ash over the valley — ${n} tiles of crops were smothered!`; } },
+  { id: 'earlyfrost', e: '🥶', when: () => season === 2, run: () => { let n = 0; for (const f of myCropFields()) n += ruin(cropTiles(f, i => !HARDY[fCrop[i]] && growth(i) < 1), .6);
+    return `Early frost! A cold snap came weeks early${n ? ` and froze ${n} tiles of corn and canola that weren't ripe yet` : ' — luckily your crops were ready'}.`; } },
+  { id: 'blizzard', e: '🌨️', when: () => season === 3, run: () => { const out = outsideMachines(); if (!kidMode) out.forEach(v => v.damage = Math.min(80, v.damage + 10));
+    return `Blizzard! Snow drifts everywhere${out.length && !kidMode ? ` — ${out.length} machine${out.length > 1 ? 's' : ''} parked outside got iced up (+10% wear). Park them in the shed!` : '. Stay warm!'}`; } },
+];
+function maybeDisaster(day) {
+  if (day < 3 || brain.lastDis > day - 4 || Math.random() >= DISASTER_ODDS[diff]) return;
+  const d = pickOne(DISASTERS.filter(x => x.when())); if (!d) return;
+  const txt = `${d.e} ${d.run()}`; brain.lastDis = day; brain.dis = { day, txt };
+  stats.disasters = (stats.disasters || 0) + 1;
+  setTimeout(() => { toast(txt, null, 'bad'); blip && blip(110, .4, .06); }, 4200);
+  saveGame();
+}
 function brainNewDay(day) {
   brain.day = day; brain.mid = false; brain.ev2 = null;
   const e = pickEvent(false); brain.ev = e ? runEvent(e, true) : null;
   if (brain.ev) setTimeout(() => toast(`📰 ${brain.ev.txt}`, 'news', 'good'), 1800);
+  maybeDisaster(day);
   checkGoalPeriod();
 }
 // ---- goals ----
@@ -6997,7 +7041,7 @@ function updateBrain(dt) {
   if (all && !brain.allDone) { brain.allDone = brain.gp; }
 }
 function brainHTML() {
-  const evs = [brain.ev, brain.ev2].filter(Boolean).filter(() => brain.day === today());
+  const evs = [brain.ev, brain.ev2].filter(Boolean).filter(() => brain.day === today()).concat(brain.dis && brain.dis.day === today() ? [brain.dis] : []);
   const news = evs.length ? `<div class="job news">📰 <b>Today in the valley</b>${evs.map(e => `<div>${e.txt}</div>`).join('')}</div>` : '';
   const goals = brain.goals.map(g => { const p = Math.min(g.need, Math.max(0, gVal(g.key) - g.base)); return `<div class="prow ${g.done ? 'todo done' : ''}"><span class="pe">${g.done ? '✅' : '🎯'}</span><div><b>${g.txt}</b> <span class="up">${fmt(g.pay)}</span><div class="jbar"><i style="width:${Math.round(p / g.need * 100)}%"></i></div><div class="muted">${g.key === 'harvested' || g.key === 'earned' ? (g.key === 'earned' ? fmt(p) : fmtL(p)) : p} / ${g.key === 'harvested' ? fmtL(g.need) : g.key === 'earned' ? fmt(g.need) : g.need}</div></div></div>`; }).join('');
   return { news, goals: goals ? `<h2>🎯 Goals this ${SEASONS[season].name.toLowerCase()}</h2>${goals}` : '' };
@@ -7085,6 +7129,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 59, items: [
+    ['⛈️', 'Natural disasters', 'On Normal and Hard, now and then the weather turns: hail and tornadoes in spring and summer, river floods, droughts and grasshoppers, prairie fires and early frost in fall, blizzards in winter. Park machines in the shed and harvest ripe fields fast! Easy has none.'],
+  ] },
   { v: 58, items: [
     ['🌱', 'Plant in the right season', 'Crops now follow a real farm calendar: corn and canola go in during spring, wheat in spring or fall (winter wheat sleeps under the snow). Crops take longer to grow, like on a real farm.'],
     ['🥶', 'First frost', 'On Normal and Hard, corn and canola that aren\'t ripe when winter arrives freeze. You can\'t plant in frozen ground. The 📱 Planner shows when to plant each crop. Easy stays fast and frost-free.'],
