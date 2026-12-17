@@ -34,7 +34,8 @@
   .need-c { display: flex; gap: 12px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 10px; text-align: left; }
   .need-c.miss { opacity: .85; } .need-c b { display: block; } .need-c small { display: block; opacity: .85; margin: 2px 0 6px; line-height: 1.3; }
   .need-p { flex: 0 0 96px; height: 60px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; font-size: 30px; overflow: hidden; } .need-p img { width: 96px; height: 60px; object-fit: contain; }
-  .need-c button { padding: 5px 10px; font-size: 13px; }
+  .need-c button { padding: 5px 10px; font-size: 13px; } .need-b { display: flex; flex-wrap: wrap; gap: 6px; }
+  .prow .pe.tv-p { width: 70px; height: 44px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; overflow: hidden; flex: 0 0 70px; font-size: 24px; } .tv-p img { width: 70px; height: 44px; object-fit: contain; }
   #in3d { position: fixed; inset: 0; z-index: 15; background: #1a1512; touch-action: none; } #in3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #in3d .i3top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 12px; align-items: center; color: #ffe27a; font: 15px system-ui; text-shadow: 0 1px 3px #000; }
   #in3d button { font: 600 15px system-ui; padding: 9px 14px; border-radius: 12px; border: 0; background: rgba(30,24,18,.85); color: #f4ecd0; box-shadow: 0 2px 8px rgba(0,0,0,.4); cursor: pointer; }
@@ -5943,7 +5944,7 @@ function needHTML(n) {
     const name = o.kind === 'impl' ? o.def.name : o.name, inIt = driving === o, on = o.kind === 'impl' && o.attached && o.attached === driving;
     const st = inIt ? '✅ You\'re in it!' : on ? `✅ Hooked on to your ${o.attached.name}` : o.kind === 'impl' && o.attached ? `🔗 On your ${o.attached.name}, ${machineWhere(o)}` : `📍 ${cap1(machineWhere(o))}`;
     const pic = machinePic(o);
-    return `<div class="need-c"><div class="need-p">${pic ? `<img src="${pic}" alt="">` : '🚜'}</div><div><b>${name}</b><small>${st}</small>${inIt || on ? '' : `<button class="sec" data-act="find" data-arg="${k}">📍 Show me</button>`}</div></div>`;
+    return `<div class="need-c"><div class="need-p">${pic ? `<img src="${pic}" alt="">` : '🚜'}</div><div><b>${name}</b><small>${st}</small>${inIt || on ? '' : `<span class="need-b"><button class="sec" data-act="find" data-arg="${k}">📍 Show me</button>${hopCost(o) ? `<button data-act="take" data-arg="${k}">🚚 Take me there · ${durStr(hopCost(o))}</button>` : ''}</span>`}</div></div>`;
   }).join('');
   return `<h2>🧰 What you'll need</h2><div class="need-g">${cards}</div>`;
 }
@@ -5952,8 +5953,19 @@ function openNext() {
   openModal(`<h1>💡 What to do next</h1>${nextHTML()}${needHTML(n)}<p class="muted">This tip updates as you play — tap the 💡 line under your money any time.</p>
     <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, {
     close: closeModal, menu: () => { closeModal(); openHelp(false); },
+    take: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); takeMeTo(o); },
     find: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); locate = { ref: o, e: o.kind === 'impl' ? '🔧' : o.cat === 'combine' ? '🌾' : '🚜', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to your ${o.kind === 'impl' ? o.def.name : o.name}!`, 'loc', 'good'); },
   });
+}
+function takeMeTo(o) {   // 🚚 skip the trip: hop into the vehicle, or bring what you're driving over to the implement — the clock moves forward
+  if (o.kind !== 'impl') return switchTo(o);
+  if (o.attached) return switchTo(o.attached);
+  if (driving && Math.abs(driving.speed) > 8) { toast('Slow down first', 'take', 'bad'); return; }
+  const mins = hopCost(o), name = o.def.name;
+  if (driving && driving.cat !== 'boat') { if (!parkVehicleNear(driving, o.x + Math.cos(o.angle) * 3 * TS, o.y + Math.sin(o.angle) * 3 * TS)) { toast('No room to park next to it — try walking there', 'take', 'bad'); return; } camX = driving.x; camY = driving.y; }
+  else { if (driving) { exitVehicle(); if (driving) return; } const p = landSpot(o.x + 2 * TS, o.y + TS); if (!p) return; player.x = p.x; player.y = p.y; camX = p.x; camY = p.y; }
+  if (mins) gameTime += mins; locate = { ref: o, e: '🔧', until: performance.now() + 60000 };
+  toast(`🚚 You're at the ${name}${mins ? ` — ${durStr(mins)} passed` : ''}.${driving ? ` Back up to it and press ${isTouch ? 'Hitch' : 'Q'} to hook it on.` : ''}`, 'take', 'good'); saveGame();
 }
 function locTarget() {
   if (!locate) return null; const r = locate.ref, me = driving || player;
@@ -6360,8 +6372,8 @@ function openPlanner() {
 // =====================================================================
 //  🚚 Travel — click a spot on the big map to go there. The clock moves forward as long as the drive would take.
 // =====================================================================
-function travelMinutes(from, to, quickest) {
-  const roadKmh = driving && !quickest ? driving.def.road : Math.max(25, ...vehicles.filter(v => !v.npc && !v.wrecked && v.cat !== 'boat').map(v => v.def.road || 0));
+function travelMinutes(from, to, quickest, veh) {
+  const roadKmh = veh ? Math.max(15, veh.def.road || 0) : driving && !quickest ? driving.def.road : Math.max(25, ...vehicles.filter(v => !v.npc && !v.wrecked && v.cat !== 'boat').map(v => v.def.road || 0));
   const px = Math.hypot(to.x - from.x, to.y - from.y) * 1.3;            // roads wind about: +30%
   const drive = px / (roadKmh * .85 * KMH) * 6;                       // what the drive would cost on the clock
   return clamp(Math.round(drive / 12 / 5) * 5, 10, 90);              // travel: about a twelfth of that, 10 min – 1½ h
@@ -6444,25 +6456,37 @@ function openTravel(wx, wy) {
   const me = driving || player, info = whatIsAt(wx, wy) || ['Here', ''], dest = landSpot(wx, wy);
   if (!dest) { toast("Can't get there", null, 'bad'); return; }
   if (Math.hypot(dest.x - me.x, dest.y - me.y) < 30 * TS) { toast("That's close — just walk or drive there", 'near'); return; }
-  const mins = travelMinutes(me, dest), arrive = gameTime + mins, wasMap = bigMap;
-  const cm = Math.floor(arrive % 1440), clock = `${String(Math.floor(cm / 60)).padStart(2, '0')}:${String(cm % 60).padStart(2, '0')}`;
+  const wasMap = bigMap, at = mins => { const cm = Math.floor((gameTime + mins) % 1440); return `${Math.floor((gameTime + mins) / 1440) > today() ? 'tomorrow' : 'today'} ${String(Math.floor(cm / 60)).padStart(2, '0')}:${String(cm % 60).padStart(2, '0')}`; };
+  // 🚜 what do you want to take there? the one you're in, any other machine you own (we fetch it on the way), or just yourself
+  const others = vehicles.filter(v => !v.npc && !v.wrecked && !v.ai && v.cat !== 'boat' && v !== driving).map(v => ({ v, mins: Math.min(240, hopCost(v) + travelMinutes(v, dest, false, v)) })).sort((a, b) => a.mins - b.mins).slice(0, 6);
+  const opts = [...(driving ? [{ v: driving, mins: travelMinutes(me, dest, false, driving) }] : []), { v: null, mins: travelMinutes(me, dest, true) }, ...others];
+  const rowOf = (o, k) => {
+    const v = o.v, im = v && attachedOf(v), pic = v && machinePic(v);
+    const what = !v ? (driving ? `Leave the ${driving.name} here and go on your own` : 'Get a ride over') : v === driving ? `The one you're in${im ? ` — with the ${im.def.name}` : ''}` : `It's ${machineWhere(v).replace(/<\/?b>/g, '').replace(/ — walk.*$/, '')} — we'll pick it up on the way${im ? ` (with the ${im.def.name})` : ''}`;
+    return `<div class="prow ${v === driving && v ? 'cur' : ''}"><span class="pe tv-p">${pic ? `<img src="${pic}" alt="">` : v ? (VEH_ICON[v.cat] || '🚗') : '🚶'}</span><div><b>${v ? v.name : 'Just me'}</b><div class="muted">${what} · arrive ${at(o.mins)} (${durStr(o.mins)})</div></div><button data-act="go" data-arg="${k}" ${k ? 'class="sec"' : ''}>Go</button></div>`;
+  };
   openModal(`<h1>🚚 Travel here?</h1>
     <div class="job"><div class="jt">${info[0]}</div>${info[1] ? `<div class="muted">${info[1]}</div>` : ''}</div>
-    <p>${driving ? `Drive the <b>${driving.name}</b>${attachedOf(driving) ? ` with the ${attachedOf(driving).def.name}` : ''}` : 'Head over'} there in about <b>${durStr(mins)}</b>.
-    You'll arrive <b>${Math.floor(arrive / 1440) > today() ? 'tomorrow' : 'today'} at ${clock}</b>.</p>
-    <div class="row-btns"><button data-act="go">🚚 Go there</button><button class="sec" data-act="no">Cancel</button></div>`, {
-    go: () => {
+    <h2>What do you want to take there?</h2>${opts.map(rowOf).join('')}
+    <p class="muted">The clock moves forward by the travel time.</p>
+    <div class="row-btns"><button class="sec" data-act="no">Cancel</button></div>`, {
+    go: k => {
+      const o = opts[+k]; if (!o) return; const v = o.v;
       closeModal(); bigMap = false;
-      if (driving) { if (!parkVehicleNear(driving, dest.x, dest.y)) { toast('No room to park there — try a road or an open spot', null, 'bad'); bigMap = wasMap; return; } camX = driving.x; camY = driving.y; }
-      else { player.x = dest.x; player.y = dest.y; camX = player.x; camY = player.y; }
-      if (favour && favour.kind === 'calf' && favour.follow) { favour.x = (driving || player).x - 30; favour.y = (driving || player).y + 10; }
-      gameTime += mins; stats.travels = (stats.travels || 0) + 1;
-      toast(`🚚 Arrived after ${durStr(mins)} — it's ${clockStr()}`, null, 'good'); saveGame();
+      if (v === driving && v) { if (!parkVehicleNear(v, dest.x, dest.y)) { toast('No room to park there — try a road or an open spot', null, 'bad'); bigMap = wasMap; return; } }
+      else {
+        if (driving) { driving.speed = 0; driving.steer = 0; if (driving.cat === 'combine') driving.unloading = false; lastVeh = driving; driving = null; }
+        if (v) { player.x = v.x; player.y = v.y; enterVehicle(v); if (!parkVehicleNear(v, dest.x, dest.y)) toast(`No room to park the ${v.name} there — you're with it where it was parked`, null, 'bad'); }
+        else { player.x = dest.x; player.y = dest.y; }
+      }
+      const m = driving || player; camX = m.x; camY = m.y;
+      if (favour && favour.kind === 'calf' && favour.follow) { favour.x = m.x - 30; favour.y = m.y + 10; }
+      gameTime += o.mins; stats.travels = (stats.travels || 0) + 1;
+      toast(`🚚 Arrived${v ? ` with the ${v.name}` : ''} after ${durStr(o.mins)} — it's ${clockStr()}`, null, 'good'); saveGame();
     },
     no: () => { closeModal(); bigMap = wasMap; },
   });
 }
-
 // =====================================================================
 //  🚜 Vehicle switcher — V (or the 🚜 button) lists every machine you own; hop straight into one
 // =====================================================================
@@ -6896,6 +6920,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 53, items: [
+    ['🚚', 'Take me there', 'In the 💡 tip card, tap Take me there to jump straight to the machine you need. The clock moves forward by the travel time.'],
+    ['🚜', 'Pick what to bring', 'Travelling on the map now asks what to take: the machine you are in, just yourself, or any other machine you own — we pick it up on the way.'],
+  ] },
   { v: 52, items: [
     ['📍', 'Find your machines', 'Tap the 💡 tip under your money: it now shows a picture of each machine you need, where it is (even inside the shed), and a Show me button that points an arrow right to it.'],
   ] },
