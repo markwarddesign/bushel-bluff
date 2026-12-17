@@ -1348,13 +1348,31 @@ function winterMins(t) {   // minutes of winter between the season epoch and t �
   const u = t - seasonStart * 1440, Y = 4 * SEASON_DAYS * 1440, W0 = 3 * SEASON_DAYS * 1440, WL = SEASON_DAYS * 1440;
   return u <= 0 ? 0 : Math.floor(u / Y) * WL + clamp(u % Y - W0, 0, WL);
 }
+// 🌱 Farming level: Easy (crops never go bad, the team works on its own), Normal, Hard
+let diff = 'normal', wiltFrom = 0;
+const WILT = { easy: null, normal: [2, 5], hard: [1, 3] };   // days past ripe: starts to wilt → dead
+const DIFF_MSG = { easy: '🧸 Easy — crops never go bad, and your helpers work on their own', normal: '🚜 Normal — crops left ripe too long wilt, then die', hard: '💪 Hard — crops wilt fast. Harvest on time!' };
+const growMins = t => t - winterMins(t);
+function pastRipe(i) {   // days a ripe crop has been waiting (winter pauses it; old farms start counting from this update)
+  const c = CROPS[fCrop[i]], over = growMins(gameTime) - growMins(fPlant[i]) - c.grow * 1440;
+  return Math.min(over, growMins(gameTime) - growMins(wiltFrom)) / 1440;
+}
+function wiltLv(i) { const W = WILT[diff]; if (!W || fState[i] !== 2) return 0; const d = pastRipe(i); return d <= W[0] ? 0 : clamp((d - W[0]) / (W[1] - W[0]), 0, 1); }
+function fieldWilting(f) { const F = FIELDS[f]; for (let y = F.y0; y <= F.y1; y += 2) for (let x = F.x0; x <= F.x1; x += 2) if (wiltLv(idx(x, y)) > 0) return true; return false; }
+function wiltDay() {   // each morning: crops past the limit die; warn about wilting fields you own
+  const W = WILT[diff]; if (!W) return;
+  const dead = {}, wilt = new Set();
+  for (const i of fIdx) { if (fState[i] !== 2) continue; const d = pastRipe(i); if (d >= W[1]) { fState[i] = 4; fFert[i] = 0; const f = fieldId[i]; dead[f] = (dead[f] || 0) + 1; } else if (d > W[0] - 1) wilt.add(fieldId[i]); }
+  for (const f in dead) if (FIELDS[f].owned) { toast(`💀 ${dead[f]} tiles of ${FIELDS[f].name} died — they waited too long. Cultivate and plant again.`, null, 'bad'); stats.lostTiles = (stats.lostTiles || 0) + dead[f]; }
+  for (const f of wilt) if (FIELDS[f].owned && !dead[f]) toast(`🥀 ${FIELDS[f].name} is wilting — harvest it soon, or have a helper do it (K)!`, null, 'bad');
+}
 function growth(i) { const c = CROPS[fCrop[i]]; return clamp((gameTime - fPlant[i] - winterMins(gameTime) + winterMins(fPlant[i])) / (c.grow * 1440), 0, 1); }
 function setSeason(sn) {
   season = sn;
   terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
 }
 function isRipe(i) { return fState[i] === 2 && growth(i) >= 1; }
-function tileKey(i) { const s = fState[i]; let k = s * 10000 + fFert[i] * 5000; if (s === 2) k += fCrop[i] * 100 + Math.floor(growth(i) * 20); return k; }
+function tileKey(i) { const s = fState[i]; let k = s * 10000 + fFert[i] * 5000; if (s === 2) { const g = growth(i); k += fCrop[i] * 100 + Math.floor(g * 20); if (g >= 1) k += Math.round(wiltLv(i) * 3) * 21; } return k; }
 function fieldEdges(g, x, y, px, py) {   // grassy verge along the field boundary
   const id = fieldId[idx(x, y)];
   for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
@@ -1374,6 +1392,7 @@ function furrows(g, px, py, a) {
 const RIPE_PAL = [pal('#d9ab45', '#e8be55', '#f2cd66'), pal('#c7ab70', '#d4ba80', '#dfc890'), pal('#8c8a48', '#9b9853', '#aaa75f')];
 function drawFieldTile(x, y) {
   drawFieldTileBase(x, y);
+  { const i = idx(x, y), w = fState[i] === 2 ? wiltLv(i) : 0; if (w > 0) { const g = getChunk(fieldChunks, Math.floor(x / CH), Math.floor(y / CH)).g; g.fillStyle = `rgba(110,72,34,${.22 + .45 * w})`; g.fillRect(x * TS, y * TS, TS, TS); } }   // 🥀 wilting
   if (season !== 3) return;
   const g = getChunk(fieldChunks, Math.floor(x / CH), Math.floor(y / CH)).g, i = idx(x, y), px = x * TS, py = y * TS, a = fState[i] === 2 ? .6 : .9;
   for (let j = 0; j < TS; j += 8) for (let q = 0; q < TS; q += 8) { const n = fbm((px + q) / 70, (py + j) / 70); g.fillStyle = `rgba(244,248,252,${a * (.75 + n * .35)})`; g.fillRect(px + q, py + j, 8, 8); }
@@ -1901,11 +1920,13 @@ function genOffers() {
       }
     }
     const crop = Math.floor(Math.random() * 3), amount = 1000 * Math.floor(rnd(6, 31));
+    if (Math.random() < .6) { const hc = Math.floor(Math.random() * 3), ha = 1000 * Math.floor(rnd(10, 25)); contracts.offers.push({ id: contracts.next++, type: 'haul', npc: id, crop: hc, amount: ha, hauled: 0, pay: Math.round(ha / 1000 * 70 / 10) * 10, due: today() + 3 }); }
     contracts.offers.push({ id: contracts.next++, type: 'deliver', npc: id, crop, amount, delivered: 0, pay: Math.round(amount / 1000 * CROPS[crop].base * rnd(1.25, 1.42) / 10) * 10, due: today() + 3 + Math.floor(Math.random() * 3) });
   }
 }
 function offerText(o) {
   if (o.type === 'work') { const n = countNeeds(o.f, o.op); return `${OP_VERB[o.op]} ${n} tiles of ${FIELDS[o.f].name}${o.crop >= 0 ? ' with ' + CROPS[o.crop].name : ''} — ${fmt(n * OP_RATE[o.op])}${o.op !== 'cultivate' ? ' (supplies provided)' : ''}`; }
+  if (o.type === 'haul') return `🚚 Haul ${fmtL(o.amount)} of ${firstName(o.npc)}'s ${CROPS[o.crop].name.toLowerCase()} to a grain buyer — ${fmt(o.pay)} for the trucking`;
   return `${o.rush ? '🔥 RUSH (today only): ' : ''}Deliver ${fmtL(o.amount)} ${CROPS[o.crop].name} to ${npcName(o.npc).split(' ')[0]}'s farm — ${fmt(o.pay)}`;
 }
 function acceptOffer(o) {
@@ -1913,7 +1934,7 @@ function acceptOffer(o) {
   contracts.offers = contracts.offers.filter(x => x !== o);
   if (o.type === 'work') { o.total = countNeeds(o.f, o.op); o.pay = o.total * OP_RATE[o.op]; }
   contracts.active.push(o);
-  toast(`Contract accepted: ${o.type === 'work' ? `${OP_VERB[o.op]} ${FIELDS[o.f].name}` : `deliver ${fmtL(o.amount)} ${CROPS[o.crop].name}`}`, null, 'good');
+  toast(`Contract accepted: ${o.type === 'haul' ? `haul ${firstName(o.npc)}'s grain` : o.type === 'work' ? `${OP_VERB[o.op]} ${FIELDS[o.f].name}` : `deliver ${fmtL(o.amount)} ${CROPS[o.crop].name}`}`, null, 'good');
   saveGame(); return true;
 }
 function completeContract(c) {
@@ -1924,6 +1945,7 @@ function completeContract(c) {
 function cancelContract(c) { contracts.active = contracts.active.filter(x => x !== c); friend(c.npc, -1); toast(`Contract cancelled`, null, 'bad'); }
 function contractProgress(c) {
   if (c.type === 'work') { const left = countNeeds(c.f, c.op); return `${OP_VERB[c.op]} ${FIELDS[c.f].name}: ${Math.max(0, c.total - left)}/${c.total} tiles`; }
+  if (c.type === 'haul') return `Hauled for ${firstName(c.npc)}: ${fmtL(c.hauled)} / ${fmtL(c.amount)}`;
   return `${CROPS[c.crop].name} → ${npcName(c.npc).split(' ')[0]}: ${fmtL(c.delivered)} / ${fmtL(c.amount)}`;
 }
 let contractCheckT = 0;
@@ -2233,7 +2255,7 @@ function applyOp(op, tx, ty, im, v, quiet) {
       if (!free) { if (money < 3) { toast('Not enough money for fertilizer!', 'nomoney', 'bad'); return false; } money -= 3; }
       fFert[i] = 1; return true; } break;
     case 'harvest': if (isRipe(i)) {
-      const c = CROPS[fCrop[i]], amt = c.yield * (fFert[i] ? 1.5 : 1);
+      const c = CROPS[fCrop[i]], amt = c.yield * (fFert[i] ? 1.5 : 1) * (1 - .5 * wiltLv(i));
       if (v.fill > 0 && v.crop !== fCrop[i]) { if (!v.npc) toast(`Tank holds ${CROPS[v.crop].name} — unload before harvesting ${c.name}`, 'mix', 'bad'); if (!v.npc) return false; v.fill = 0; }
       if (v.fill + amt > v.cap) { if (v.npc) v.fill = 0; else { if (!v.ai) toast('Combine tank FULL — unload into a trailer (U) or sell it', 'full', 'bad'); return false; } }
       v.fill += amt; v.crop = fCrop[i]; fState[i] = 4; fFert[i] = 0; if (!v.npc) stats.harvested += amt; return true; } break;
@@ -2552,7 +2574,7 @@ function openBins() {
     <table>${rows}</table>
     <div class="row-btns">${src && src.fill > 0 ? `<button data-act="in" ${free <= 0 ? 'disabled' : ''}>Unload ${fmtL(Math.min(src.fill, free))} ${CROPS[src.crop].name} into bins</button>` : ''}<button class="sec" data-act="close">Close</button></div>
     <p class="muted">Buy more bins at your Farm Office (up to ${BIN_SITES.length}).</p>`, {
-    in: () => { closeModal(); xfer = { dir: 'in', src }; toast('Auger running — stay put', 'aug'); },
+    in: () => { if (src.haulFor) { toast("That's a neighbour's grain — sell it at the Elevator or Mill", 'aug', 'bad'); return; } closeModal(); xfer = { dir: 'in', src }; toast('Auger running — stay put', 'aug'); },
     out: c => { closeModal(); xfer = { dir: 'out', src: recv, crop: +c }; toast('Auger running — stay put', 'aug'); },
     close: closeModal,
   });
@@ -2703,6 +2725,52 @@ const NPC_FARMS = [
   { npc: 'al',   color: '#b03a2e', fields: [32, 33], fleet: ['tractorBig', 'combineBig', 'tractor4wd', 'combineMega'] },
 ];
 let farmBrainT = 0;
+// 📝 Leasing: rent a field for a year instead of buying it, or rent one of yours out — the neighbour farms it
+let lease = { in: {}, out: {} };
+NPC_FARMS.forEach(f => f.base = f.fields.slice());
+const leaseCost = f => Math.max(200, Math.round(f.price * .15 / 50) * 50), rentPay = f => Math.max(100, Math.round(f.price * .05 / 50) * 50);
+const LEASE_DAYS = 4 * SEASON_DAYS;
+const cropsOn = f => { const F = FIELDS[f]; for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) if (fState[idx(x, y)] === 2) return true; return false; };
+function applyLeases() {
+  NPC_FARMS.forEach(f => f.fields = f.base.slice());
+  for (const i in lease.in) { if (!FIELDS[i]) { delete lease.in[i]; continue; } FIELDS[i].owned = true; }
+  for (const i in lease.out) { const o = lease.out[i], farm = NPC_FARMS.find(f => f.npc === o.npc); if (!FIELDS[i] || !farm) { delete lease.out[i]; continue; } FIELDS[i].owned = false; farm.fields.push(+i); }
+}
+function leaseDay(day) {
+  for (const i in lease.in) { const end = lease.in[i], F = FIELDS[i];
+    if (end <= day) { delete lease.in[i]; F.owned = false; toast(`📝 Your lease on ${F.name} ended — lease it again at the Farm Office`, null, 'bad'); }
+    else if (end - day === 2) toast(`📝 Your lease on ${F.name} ends in 2 days — harvest soon, or renew it at the Farm Office`, null); }
+  for (const i in lease.out) { const o = lease.out[i], F = FIELDS[i];
+    if (o.end <= day) { delete lease.out[i]; F.owned = true; for (let y = F.y0; y <= F.y1; y++) for (let x = F.x0; x <= F.x1; x++) { const j = idx(x, y); fState[j] = 4; fFert[j] = 0; }
+      for (const v of vehicles) if (v.ai && v.ai.npc && v.ai.f === +i) v.ai = null;
+      toast(`🤝 ${firstName(o.npc)} gave ${F.name} back — it's yours to farm again`, null, 'good'); } }
+  applyLeases();
+}
+// 🤝 Lend a machine: a neighbour pays by the day, uses it on their own farm, then parks it back on your lot
+const lendRate = v => Math.max(50, Math.round((v.def.price || 20000) * .005 / 10) * 10);
+const borrower = () => contractNPCs().sort((a, b) => hearts(b) - hearts(a))[0];
+function lendSetup(v, npc, back, days) {
+  const farm = NPC_FARMS.find(f => f.npc === npc) || NPC_FARMS[0], F = FIELDS[farm.fields[0]], d = v.def;
+  v.x = (F.x0 + 6) * TS; v.y = (F.y0 + 14) * TS; v.angle = 0; v.npc = npc; v.loan = { npc, back, days: days || 1 };
+  const im = makeImpl(v.cat === 'combine' ? d.hdr : 'cultivator' + (d.power >= 3 ? 'XXL' : d.power >= 2 ? 'XL' : ''), v.x - 80, v.y, 0);
+  im.npc = npc; im.loaner = true; im.attached = v; setAttached(v, im); placeAttached(im);
+  if (!vehicles.includes(v)) vehicles.push(v); impls.push(im);
+}
+function lendOut(v, days) {
+  const npc = borrower(), pay = lendRate(v) * days, im = attachedOf(v);
+  if (im) { im.attached = null; setAttached(v, null); if (im.def.fold) im.folded = true; }
+  v.speed = 0; v.ai = null; lendSetup(v, npc, today() + days, days);
+  money += pay; stats.earned += pay; friend(npc, 1);
+  toast(`🤝 ${firstName(npc)} borrowed your ${v.name} for ${days} day${days > 1 ? 's' : ''} — paid you ${fmt(pay)}`, null, 'good'); saveGame();
+}
+function returnLoans(day) {
+  for (const v of vehicles.filter(v => v.loan && v.loan.back <= day)) {
+    const npc = v.loan.npc; impls = impls.filter(i => !(i.loaner && i.attached === v)); setAttached(v, null);
+    v.ai = null; v.speed = 0; delete v.npc; if (!kidMode) v.damage = Math.min(60, v.damage + 3 * (v.loan.days || 1)); v.loan = null;
+    const p = freeSpot(LOT_SPOTS); v.x = p.x; v.y = p.y; v.angle = 0;
+    toast(`🤝 ${firstName(npc)} brought your ${v.name} back — it's on your lot. "Thanks, neighbour!"`, null, 'good');
+  }
+}
 function initNPCFarms() {
   for (const farm of NPC_FARMS) {
     const hex = col => col.replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(n => (+n).toString(16).padStart(2, '0')).join(''));
@@ -2798,6 +2866,7 @@ function interact() {
   if (driving) {
     if (z && z.id === 'ramp') { const tr = driving.hitch; if (tr && tr.type === 'boatTrailer' && tr.hasBoat) { launchBoat(driving, tr); return; } }
     if (z && z.id === 'bins') { openBins(); return; }
+    if (z && z.id === 'pit' && haulPickup(z.npc)) return;
     if (z && z.id === 'pit' && sellable()) { deliverAtPit(z.npc); return; }
     if (z && z.id === 'sell' && sellable()) { openSell(z.buyer); return; }
     exitVehicle(); return;
@@ -2839,7 +2908,27 @@ function doZone(z) {
   else if (z.id === 'bins') openBins();
   else if (z.id === 'pit') toast('Bring grain here in a trailer, semi or combine', 'pit');
 }
+function haulPickup(npc) {   // 🚚 load a neighbour's grain for a haul job
+  const c = contracts.active.find(x => x.type === 'haul' && x.npc === npc); if (!c) return false;
+  const carried = impls.reduce((a, i) => a + (i.haulFor === c.id ? i.fill : 0), 0), left = c.amount - c.hauled - carried;
+  const src = driving && grainSource(driving), who = firstName(npc);
+  if (!src || src === driving) { if (left > .5) { toast(`Bring an empty grain trailer or semi to load ${who}'s grain`, 'pit', 'bad'); return true; } return false; }
+  if (src.fill > 0 && src.haulFor !== c.id) return false;
+  const amt = Math.min(src.cap - src.fill, left);
+  if (amt <= .5) { toast(src.fill > 0 ? 'Full! Take it to the Elevator or Mill' : `That's all of ${who}'s grain`, 'pit'); return true; }
+  src.fill += amt; src.crop = c.crop; src.haulFor = c.id;
+  emit(driving.x, driving.y, CROPS[c.crop].ripe, 20, 30, 1, 40);
+  toast(`🚚 Loaded ${fmtL(amt)} of ${who}'s ${CROPS[c.crop].name.toLowerCase()} — drive it to the Elevator or Mill and sell it`, null, 'good'); saveGame(); return true;
+}
+function dropHaul(src) {
+  const c = contracts.active.find(x => x.id === src.haulFor); src.haulFor = null;
+  if (!c) { toast("That hauling job is over — the neighbour says keep the grain!", null, 'good'); return false; }
+  const amt = src.fill; c.hauled += amt; src.fill = 0; src.crop = -1;
+  if (c.hauled >= c.amount - .5) completeContract(c); else { toast(`🚚 Dropped off ${fmtL(amt)} for ${firstName(c.npc)} — ${fmtL(c.amount - c.hauled)} to go`, null, 'good'); saveGame(); }
+  return true;
+}
 function deliverAtPit(id) {
+  if (sellable().haulFor) { toast(`That's ${firstName(contracts.active.find(x => x.id === sellable().haulFor)?.npc || 'hank')}'s grain — sell it at the Elevator or Mill`, 'pit', 'bad'); return; }
   const src = sellable(), c = contracts.active.find(x => x.type === 'deliver' && x.npc === id && x.crop === src.crop);
   if (!c) { toast(`${npcName(id)} isn't expecting any ${CROPS[src.crop].name} right now — check the contract board`, 'pit', 'bad'); return; }
   const amt = Math.min(src.fill, c.amount - c.delivered);
@@ -2851,6 +2940,7 @@ const buyerPrice = (b, c) => prices[c] * BUYERS[b].mult[c];
 function priceRows(b) { return CROPS.map((c, i) => { const d = prices[i] - prevPrices[i]; return `<tr><td>${c.name}</td><td class="r">${fmt(buyerPrice(b, i))} / 1000 L <span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}</span></td></tr>`; }).join(''); }
 function openSell(buyer) {
   const src = sellable(), B = BUYERS[buyer];
+  if (src && src.haulFor && dropHaul(src)) return;
   if (!src) { openModal(`<h1>${B.name}</h1><p>Bring grain in a combine, trailer or semi, then press <kbd>E</kbd>.${B.semiOnly ? ' <b>This terminal only takes semi loads.</b>' : ''}</p><h2>Today's prices here</h2><table>${priceRows(buyer)}</table><div class="row-btns"><button data-act="close">Close</button></div>`, { close: closeModal }); return; }
   if (B.semiOnly && !src.def.semi) { openModal(`<h1>${B.name}</h1><p>"Sorry friend, we load rail cars — semi hopper loads only." Bring a <b>semi with a hopper trailer</b> (Gus's Trucks in town).</p><h2>Today's prices here</h2><table>${priceRows(buyer)}</table><div class="row-btns"><button data-act="close">Close</button></div>`, { close: closeModal }); return; }
   const c = CROPS[src.crop], pr = buyerPrice(buyer, src.crop), val = src.fill / 1000 * pr;
@@ -2907,7 +2997,14 @@ function openShop(mode) {
   const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
   const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); const a = isAnimal(v); return row(v.name, v.wrecked ? `<span class="down">${a ? 'Hurt — needs the vet' : 'Wrecked — needs a tow'}</span>` : `${Math.round(v.damage)}% ${a ? 'sore' : 'damaged'}`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, a ? '🩺 Call the vet' : v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
-  const fl = FIELDS.map((f, i) => f.owner ? '' : row(`${f.name} <span class="muted">${f.tiles} tiles</span>`, '', f.owned ? '<span class="up">Owned</span>' : fmt(f.price), f.owned ? '' : buyBtn('field', i, f.price))).join('');
+  const fl = FIELDS.map((f, i) => { if (f.owner) return ''; const L = lease.in[i], O = lease.out[i], nm = `${f.name} <span class="muted">${f.tiles} tiles</span>`;
+    if (O) return row(nm, `🤝 Rented to ${firstName(O.npc)} · back in ${Math.max(1, O.end - today())} day${O.end - today() > 1 ? 's' : ''}`, '', '');
+    if (f.owned && !L) return row(nm, cropsOn(i) ? 'Yours · crops growing' : `Yours · nothing growing — rent it to a neighbour for a season (${SEASON_DAYS} days)?`, '<span class="up">Owned</span>', cropsOn(i) || i === 0 ? '' : `<button class="sec" data-act="rentout" data-arg="${i}">Rent out · +${fmt(rentPay(f))}</button>`);
+    return row(nm, L ? `📝 Leased · ${Math.max(1, L - today())} days left` : `Or lease it for a year (${LEASE_DAYS} days)`, fmt(f.price), buyBtn('field', i, f.price) + ` <button class="sec" data-act="lease" data-arg="${i}" ${money < leaseCost(f) ? 'disabled' : ''}>${L ? 'Renew' : 'Lease'} · ${fmt(leaseCost(f))}</button>`); }).join('');
+  const bw = borrower(), lendable = vehicles.filter(v => !v.npc && !v.ai && v !== driving && !v.wrecked && (v.cat === 'tractor' || v.cat === 'combine'));
+  const lend = `<h2>🤝 Lend machines to neighbours</h2><p class="muted">${firstName(bw)} is looking to borrow a machine. They pay up front, use it on their farm, and park it back on your lot when the days are up.${kidMode ? '' : ' It comes back with a little wear.'}</p>
+    <table>${lendable.map(v => row(v.name, `${fmt(lendRate(v))} a day`, '', [1, 3, 7].map(d => `<button class="sec" data-act="lend" data-arg="${vehicles.indexOf(v)}:${d}">${d} day${d > 1 ? 's' : ''} · ${fmt(lendRate(v) * d)}</button>`).join(' '))).join('') || row('Nothing free to lend', 'Park a tractor or combine first', '', '')}
+    ${vehicles.filter(v => v.loan).map(v => row(v.name, `🤝 With ${firstName(v.loan.npc)} · back in ${Math.max(1, v.loan.back - today())} day${v.loan.back - today() > 1 ? 's' : ''}`, '', '')).join('')}</table>`;
   const catalogue = `<h2>${era === 'e1880' ? 'Horse teams & threshers' : era === 'dino' ? 'Dinosaurs' : 'Tractors & combines'}</h2><table>${fm}</table>
     ${air ? `<h2>${era === 'e1950' ? 'Crop dusters' : 'Drones & crop dusters'}</h2><p class="muted">Fly over your fields and press <kbd>F</kbd> to spray fertilizer (+50% harvest, $3 a tile).</p><table>${air}</table>` : ''}
     ${PHONE_ERA() ? `<h2>🛰️ Upgrades for your machines</h2><p class="muted">${UPGRADES.map(u => `${u.e} <b>${u.n}</b> — ${u.d}`).join('<br>')}</p>${upgradeRows()}` : ''}
@@ -2918,7 +3015,7 @@ function openShop(mode) {
     <table>${row(`Full-time crew member`, `${crew} on staff · ${fmt(CREW_SALARY)}/day each, paid every morning`, `${fmt(CREW_HIRE)} signing`, buyBtn('hire', 0, CREW_HIRE, 'Hire') + (crew > 0 ? ' <button class="sec" data-act="fire">Let one go</button>' : ''))}</table>
     <h2>🌾 Hire the ${crewWord()}</h2><p class="muted">${era === 'e1880' ? 'Neighbors with a steam thresher go farm to farm at harvest.' : 'A crew with their own combines harvests for you.'} They take ${Math.round(CREW_SHARE * 100)}% of the grain as pay; the rest goes into your bins (or is sold if the bins are full).</p>
     <table>${FIELDS.map((f, i) => { if (!f.owned) return ''; const n = ripeTiles(i).length; return row(f.name, n ? `${n} ripe tiles ready` : 'Nothing ripe yet', '', n ? `<button data-act="crew" data-arg="${i}">Hire them</button>` : ''); }).join('')}</table>
-    <h2>Farmland</h2><table>${fl}</table>`;
+    ${lend}<h2>Farmland</h2><p class="muted">Buy a field to keep it, or lease it for a year for much less.</p><table>${fl}</table>`;
   openModal(dealer
     ? `<h1>🚜 Valley Farm Equipment</h1><p>Cash: <b>${fmt(money)}</b>. The farm machinery dealer in town. New machines wait ${where} — come pick them up! Cars, vans, ATVs and semis are next door at ${eraLabel("Gus's Cars & Trucks")}.</p>
     <div class="row-btns"><button class="sec" data-act="paint">🎨 Paint shop — colours, flames, lights &amp; names for your machines</button></div>
@@ -2942,7 +3039,10 @@ function openShop(mode) {
     park: () => { const n = parkNeatly(); closeModal(); toast(n ? `🅿️ ${n} machine${n > 1 ? 's' : ''} parked neatly in your shed` : 'Nothing to park — or the shed is full', null, n ? 'good' : ''); saveGame(); },
     hire: () => { if (money < CREW_HIRE) return; money -= CREW_HIRE; crew++; toast(`Welcome aboard! ${crew} full-time crew`, null, 'good'); saveGame(); openShop(); },
     fire: () => { if (crew > 0) { crew--; for (const v of vehicles) if (v.ai && v.ai.crew && !v.ai.npc && crewBusy() > crewTotal()) v.ai.crew = false; toast('Crew member let go', null); saveGame(); openShop(); } },
-    field: i => { const f = FIELDS[+i]; if (money < f.price) return; money -= f.price; f.owned = true; toast(`You bought ${f.name}!`, null, 'good'); saveGame(); openShop(); },
+    lease: i => { const f = FIELDS[+i], c = leaseCost(f); if (money < c) return; money -= c; lease.in[+i] = Math.max(lease.in[+i] || today(), today()) + LEASE_DAYS; f.owned = true; toast(`📝 ${f.name} is yours to farm for ${LEASE_DAYS} days`, null, 'good'); saveGame(); openShop(); },
+    rentout: i => { const f = FIELDS[+i]; if (!f.owned || cropsOn(+i)) return; const npc = pickOne(['hank', 'rosa']), pay = rentPay(f); lease.out[+i] = { npc, end: today() + SEASON_DAYS }; applyLeases(); money += pay; stats.earned += pay; friend(npc, 1); toast(`🤝 ${firstName(npc)} rented ${f.name} for a season — paid you ${fmt(pay)}`, null, 'good'); saveGame(); openShop(); },
+    lend: a => { const [k, d] = a.split(':').map(Number), v = vehicles[k]; if (!v || v.npc || v.ai || v === driving) return; lendOut(v, d); openShop(); },
+    field: i => { const f = FIELDS[+i]; if (money < f.price) return; money -= f.price; delete lease.in[+i]; f.owned = true; toast(`You bought ${f.name}!`, null, 'good'); saveGame(); openShop(); },
     close: closeModal,
   });
 }
@@ -2966,14 +3066,15 @@ function openTrucks() {
 // 📋 My Jobs — every contract and favour in one place, openable from anywhere (J, Menu, HUD, touch button)
 function jobWhere(c) {
   if (c.type === 'work') return `Drive your ${c.op === 'cultivate' ? 'cultivator' : c.op === 'seed' ? 'seed drill' : 'sprayer'} across <b>${FIELDS[c.f].name}</b> (${npcName(c.npc).split(' ')[0]}'s field).`;
+  if (c.type === 'haul') return `Bring an <b>empty grain trailer or semi</b> to the delivery pit at ${firstName(c.npc)}'s farm and press ${isTouch ? 'the big button' : 'E'} to load. Then sell it at the Elevator or Mill like normal — the grain money goes to ${firstName(c.npc)}, and you get paid for the hauling.`;
   return `Fill a trailer with ${CROPS[c.crop].name.toLowerCase()} and drive it into the <b>delivery pit</b> at ${npcName(c.npc).split(' ')[0]}'s farm, then press ${isTouch ? 'the big button' : 'E'}.`;
 }
 function openJobs() {
   const day = today();
   const bar = (a, b) => `<div class="jbar"><i style="width:${Math.round(clamp(b ? a / b : 0, 0, 1) * 100)}%"></i></div>`;
   const cards = contracts.active.map((c, k) => {
-    const left = c.due - day, done = c.type === 'work' ? Math.max(0, c.total - countNeeds(c.f, c.op)) : c.delivered, tot = c.type === 'work' ? c.total : c.amount;
-    return `<div class="job"><div class="jt">★ ${c.type === 'work' ? `${OP_VERB[c.op]} ${FIELDS[c.f].name}` : `Deliver ${fmtL(c.amount)} ${CROPS[c.crop].name}`} <span class="up">${fmt(c.pay)}</span></div>
+    const left = c.due - day, done = c.type === 'work' ? Math.max(0, c.total - countNeeds(c.f, c.op)) : c.type === 'haul' ? c.hauled : c.delivered, tot = c.type === 'work' ? c.total : c.amount;
+    return `<div class="job"><div class="jt">★ ${c.type === 'haul' ? `Haul ${fmtL(c.amount)} for ${firstName(c.npc)}` : c.type === 'work' ? `${OP_VERB[c.op]} ${FIELDS[c.f].name}` : `Deliver ${fmtL(c.amount)} ${CROPS[c.crop].name}`} <span class="up">${fmt(c.pay)}</span></div>
       <div class="muted">For ${npcName(c.npc)} · ${left <= 0 ? '<span class="down">due today!</span>' : `${left + 1} day${left ? 's' : ''} left`}</div>
       ${bar(done, tot)}<div class="muted">${contractProgress(c)}</div><div>${jobWhere(c)}</div>
       <div class="row-btns"><button class="sec" data-act="map">🗺️ Show on map</button><button class="sec" data-act="cancel" data-arg="${k}">Give up</button></div></div>`;
@@ -3148,6 +3249,7 @@ function openSettings(back) {
     ${tog('kid', '🧸', 'Kid mode', kidMode ? 'ON — bumps and crashes never break anything' : 'Turn on so crashes never break anything', kidMode)}
     ${tog('snd', soundOff ? '🔇' : '🔊', 'Sounds', soundOff ? 'Sounds are off' : 'Engines, beeps and music', !soundOff)}
     ${tog('mm', '🗺️', 'Little map in the corner', 'Shows where you are', !mmHidden)}
+    ${pick('diff', '🌱', 'Farming level', [['easy', '🧸 Easy'], ['normal', '🚜 Normal'], ['hard', '💪 Hard']], diff)}
     ${pick('spd', '⏩', 'How fast the day goes', [[.5, '🐢 Slow'], [1, '🚶 Normal'], [4, '🐇 Fast']], timeScale)}
     ${pick('haul', '🚚', 'When your combine is full of grain', [['sell', 'A truck sells it'], ['bins', 'A truck puts it in my bins'], ['off', 'I’ll do it myself']], haulMode)}
     ${pick('units', '🚗', 'Show speed in', [['mph', 'mph'], ['kmh', 'km/h']], useMph ? 'mph' : 'kmh')}
@@ -3160,6 +3262,7 @@ function openSettings(back) {
     kid: () => { setKidMode(!kidMode); toast(kidMode ? '🧸 Kid mode ON — bumps never break anything' : 'Kid mode off', 'kid', 'good'); re(); },
     snd: () => { setSound(soundOff); if (!soundOff) blip(880, .08, .05); re(); },
     mm: () => { toggleMinimap(); re(); },
+    diff: v => { diff = v; toast(DIFF_MSG[v], 'diff', 'good'); saveGame(); re(); },
     spd: v => { timeScale = +v; toast(`Time: ${{ .5: '🐢 Slow', 1: '🚶 Normal', 4: '🐇 Fast' }[v]}`, 'time'); re(); },
     haul: v => { haulMode = v; saveGame(); re(); },
     units: v => { setUnits(v === 'mph'); re(); },
@@ -4508,7 +4611,7 @@ function onNewDay(day) {
   genOffers();
   if (favour && favour.state === 'offer') { favour = null; favourAt = 0; }
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
-  familyNewDay(day);
+  familyNewDay(day); wiltDay(); leaseDay(day); returnLoans(day);
   { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
   weather.today = day > 0 && Math.random() < (season === 3 ? .35 : .28);
   if (weather.today) toast(season === 3 ? '❄ Snowy day — bundle up!' : '🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
@@ -4534,7 +4637,7 @@ function newGame() {
     const i = idx(x, y);
     if (y <= (f.y0 + f.y1) / 2) { fState[i] = 2; fCrop[i] = 0; fPlant[i] = gameTime - 1500; } else fState[i] = 4;
   }
-  FIELDS.forEach((f, i) => f.owned = i === 0);
+  FIELDS.forEach((f, i) => f.owned = i === 0); lease = { in: {}, out: {} }; applyLeases(); wiltFrom = 0;
   vehicles = [makeVehicle('tractor', ...HP(15, 22.4), -Math.PI / 2), makeVehicle('combine', ...HP(12.3, 22.8), -Math.PI / 2), makeVehicle('atv', ...HP(17.7, 22), -Math.PI / 2)];
   impls = [makeImpl('cultivator', ...HP(12.3, 25.9), -Math.PI / 2), makeImpl('seeder', ...HP(15, 25.9), -Math.PI / 2), makeImpl('trailer', ...HP(17.7, 25.6), -Math.PI / 2), makeImpl('header', 0, 0, 0)];
   const hdr = impls[3]; hdr.attached = vehicles[1]; vehicles[1].front = hdr; placeAttached(hdr);
@@ -4552,11 +4655,11 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
-      owned: FIELDS.map(f => f.owned), nf: fIdx.length,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      owned: FIELDS.map((f, i) => lease.in[i] ? false : lease.out[i] ? true : f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined, up: v.up || undefined })),
-      imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, att: i.attached ? own.indexOf(i.attached) : -1 })),
+      imp: ownI.map(i => ({ type: i.type, x: i.x, y: i.y, a: i.angle, folded: i.folded, fill: i.fill, crop: i.crop, seed: i.seed, hb: i.hasBoat, bt: i.boatType, bd: i.boatDamage, hf: i.haulFor || undefined, att: i.attached ? own.indexOf(i.attached) : -1 })),
       drv: driving ? own.indexOf(driving) : -1, px: player.x, py: player.y,
     };
     localStorage.setItem(saveKey(), JSON.stringify(data));
@@ -4582,6 +4685,7 @@ function loadGame() {
   money = d.money; gameTime = d.gameTime; prices = d.prices; prevPrices = d.prevPrices;
   stats = Object.assign({ earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 }, d.stats); crew = d.crew || 0;
   FIELDS.forEach((f, i) => f.owned = !f.owner && !!(d.owned[i] || i === 0));
+  diff = d.df || (d.kid ? 'easy' : 'normal'); wiltFrom = d.wf ?? d.gameTime; lease = Object.assign({ in: {}, out: {} }, d.le || {});   // older farms: the wilt clock starts now
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0);
   if (d.fv === FIELD_VER && d.nf === fIdx.length) {
     fIdx.forEach((i, k) => { fState[i] = +d.st[k]; fCrop[i] = +d.cr[k]; fFert[i] = +d.fe[k]; fPlant[i] = d.pl[k]; });
@@ -4607,7 +4711,7 @@ function loadGame() {
   vehicles = d.veh.filter(v => VEH_DEFS[v.kind]).map(v => { const o = makeVehicle(v.kind, v.x, v.y, v.a); o.fill = v.fill || 0; o.crop = v.crop ?? -1; o.damage = v.dmg || 0; o.wrecked = !!v.wr; if (v.col) { o.color = o.paint = v.col; } o.deco = v.deco || null; o.lights = !!v.lt; if (v.nm) { o.nick = v.nm; o.name = v.nm; } o.heir = !!v.hl; if (v.up) { o.up = v.up; applyUpgrades(o); } return o; });
   impls = d.imp.filter(s => IMPL_DEFS[s.type]).map(s => {
     const im = makeImpl(s.type, s.x, s.y, s.a); im.folded = s.folded; im.foldT = s.folded || !im.def.fold ? 0 : 1;
-    im.fill = s.fill || 0; im.crop = s.crop ?? -1; im.seed = s.seed || 0; im.hasBoat = !!s.hb; im.boatType = s.bt || null; im.boatDamage = s.bd || 0;
+    im.fill = s.fill || 0; im.crop = s.crop ?? -1; im.seed = s.seed || 0; im.hasBoat = !!s.hb; im.haulFor = s.hf || null; im.boatType = s.bt || null; im.boatDamage = s.bd || 0;
     if (s.att >= 0 && vehicles[s.att]) { im.attached = vehicles[s.att]; setAttached(vehicles[s.att], im); }
     return im;
   });
@@ -4618,7 +4722,7 @@ function loadGame() {
   fam = Object.assign(newFamily(), d.fam || {}); dog = null; if (fam.spouse && !(d.fam && d.fam.trees)) fam.trees = [{ day: Math.max(0, fam.wedDay), gen: 0 }];
   initNPCs(); syncFamily(); syncHerd();
   if (d.fv !== FIELD_VER) seedNPCFields();
-  initNPCFarms(); initTraffic();
+  initNPCFarms(); applyLeases(); for (const l of d.ln || []) if (VEH_DEFS[l.kind]) { const o = makeVehicle(l.kind, 0, 0, 0); o.damage = l.dmg || 0; if (l.col) { o.color = o.paint = l.col; } o.deco = l.deco || null; if (l.nm) { o.nick = l.nm; o.name = l.nm; } if (l.up) { o.up = l.up; applyUpgrades(o); } lendSetup(o, l.npc, l.back, l.days); } initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
   kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
@@ -4697,7 +4801,7 @@ function update(dt) {
     if (c.fill <= 0.01) { c.fill = 0; c.crop = -1; c.unloading = false; toast('Unloading done', 'unl', 'good'); }
   }
   updateXfer(dt);
-  checkContracts(dt);
+  checkContracts(dt); if (started) autoTeam(dt);
   updateParticles(dt);
   shake = Math.max(0, shake - dt);
   saveTimer += dt; if (saveTimer > 30) { saveTimer = 0; saveGame(); }
@@ -5089,7 +5193,8 @@ function render(now) {
     const [side, a, b] = f.gate, gx = (a + b + 1) / 2 * TS, gy = (side === 'top' ? f.y0 - 1.9 : f.y1 + 2.9) * TS;
     if (!onScreen(gx, gy, 100)) continue;
     const con = activeWork(FIELDS.indexOf(f));
-    drawLabel(g, f.owner ? `${f.name} · ${npcName(f.owner).split(' ').pop()}${con ? ' · ★ your contract' : ''}` : f.owned ? `${fam.farmName} · ${f.name}` : `${f.name} — FOR SALE ${fmt(f.price)}`, gx, gy, f.owner ? (con ? '#ffd34d' : '#d8cfae') : f.owned ? '#c9f7c9' : '#ffb4a8');
+    const lo = lease.out[FIELDS.indexOf(f)];
+    drawLabel(g, lo ? `${f.name} · rented to ${firstName(lo.npc)}` : f.owner ? `${f.name} · ${npcName(f.owner).split(' ').pop()}${con ? ' · ★ your contract' : ''}` : f.owned ? `${fam.farmName} · ${f.name}` : `${f.name} — FOR SALE ${fmt(f.price)}`, gx, gy, f.owner ? (con ? '#ffd34d' : '#d8cfae') : f.owned ? '#c9f7c9' : '#ffb4a8');
   }
   for (const v of vehicles) if (v.cat === 'boat' && onScreen(v.x, v.y, 80)) drawVehicle(g, v);
   for (const im of impls) if (!im.def.rigid && !im.def.semi && onScreen(im.x, im.y, 200)) drawImpl(g, im);
@@ -5893,7 +5998,7 @@ function nextStep() {
   if (favour && favour.state === 'active') { const f = favour; return { t: favourGoal(f), steps: [f.kind === 'lost' && !f.got ? `Follow the pink arrow at the edge of the screen — the ${f.name} is sparkling in the grass.` : f.kind === 'calf' && !f.follow ? `Follow the pink arrow to find ${f.name}, then walk right up to her.` : f.kind === 'calf' ? `Walk slowly back to ${favWho(f.npc)} — ${f.name} follows you.` : f.kind === 'fish' && !cooler.length ? `Go to the Fishing Dock on the lake and press ${k('F', 'Fish')} (in winter you ice fish).` : `Follow the pink arrow to ${favWho(f.kind === 'deliver' ? f.to : f.npc)}.`, `When you get there, press ${k('E', 'the big button')} to talk.`, `Changed your mind? Talk to ${favWho(f.npc)} and say you can't do it.`] }; }
   const ripe = most('ripe');
   if (ripe && !vehicles.some(v => !v.npc && v.cat === 'combine')) return { t: `${FIELDS[ripe[0]].name} is ripe — hire the ${crewWord()}!`, steps: ['You don’t own a ' + (era === 'e1880' ? 'thresher' : 'combine') + ' yet.', `Go to the 📋 Farm Office and tap <b>Hire the ${crewWord()}</b> — they harvest the field and take a share of the grain as pay.`, 'Save up and buy your own at the dealer to keep all of your grain.'] };
-  if (ripe) return { need: [{ cat: 'combine' }, { work: 'harvest' }], t: `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
+  if (ripe) return { need: [{ cat: 'combine' }, { work: 'harvest' }], t: fieldWilting(ripe[0]) ? `🥀 ${FIELDS[ripe[0]].name} is wilting — harvest it now!` : `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
   if (season === 3) return { t: 'Winter: crops rest — go have some fun!', steps: ['Sledding Hill and the Snowmobile Trail are in the mountains to the south (' + map + ').', `The lake is frozen: walk onto the Fishing Dock and press ${k('E', 'the big button')} to ice fish.`, 'Get your fields cultivated now, so you can plant the moment spring arrives.'] };
   const wild = most('wild');
   if (wild) return { need: [{ cat: 'tractor' }, { work: 'cultivate' }], t: `Cultivate ${FIELDS[wild[0]].name}`, steps: [`Get in a tractor (${k('E', 'big button')}).`, `Back up to the Cultivator and press ${k('Q', 'Hitch')} to hook it on.`, `Press ${k('F', 'Fold')} to unfold it for work.`, `Drive across ${FIELDS[wild[0]].name} until it's all brown soil (${map}).`] };
@@ -5951,8 +6056,8 @@ function needHTML(n) {
 function openNext() {
   nextTip = nextStep(); const n = nextTip;
   openModal(`<h1>💡 What to do next</h1>${nextHTML()}${needHTML(n)}<p class="muted">This tip updates as you play — tap the 💡 line under your money any time.</p>
-    <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, {
-    close: closeModal, menu: () => { closeModal(); openHelp(false); },
+    <div class="row-btns"><button data-act="close">Got it</button>${n.need && n.need.some(x => x.work) ? '<button class="sec" data-act="help">👷 Have someone do it</button>' : ''}<button class="sec" data-act="menu">More help</button></div>`, {
+    close: closeModal, menu: () => { closeModal(); openHelp(false); }, help: () => { closeModal(); openHelpers(); },
     take: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); takeMeTo(o); },
     find: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); locate = { ref: o, e: o.kind === 'impl' ? '🔧' : o.cat === 'combine' ? '🌾' : '🚜', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to your ${o.kind === 'impl' ? o.def.name : o.name}!`, 'loc', 'good'); },
   });
@@ -6701,6 +6806,15 @@ function updateChores() {
     }
   }
 }
+let teamT = 0;
+const teamOn = () => fam && (fam.team ?? diff === 'easy');
+function autoTeam(dt) {   // 🤖 free family & crew pick up jobs by themselves: harvest first, then cultivate, then plant
+  teamT += dt; if (teamT < 4) return; teamT = 0;
+  if (!teamOn() || season === 3 || crewBusy() >= crewTotal()) return;
+  const h = helperList().find(h => h.crew && !h.many && !h.child && !helperJob(h.id)); if (!h) return;
+  const order = ['harvest', 'cultivate', 'seed'], best = CROPS.map((c, i) => i).sort((a, b) => prices[b] / CROPS[b].base - prices[a] / CROPS[a].base)[0];
+  for (const j of jobList().filter(j => order.includes(j.op) && !j.con).sort((a, b) => order.indexOf(a.op) - order.indexOf(b.op))) if (machineFor(j.op)) { assignJob(h, j, j.op === 'seed' ? best : -1); return; }
+}
 function openHelpers() {
   const H = helperList();
   const rows = H.map((h, k) => {
@@ -6715,8 +6829,10 @@ function openHelpers() {
     return `<div class="prow"><span class="pe">${h.icon}</span><div><b>${h.name}</b><div class="muted">${st}${lab ? ` · ${lab} working now` : ''}</div></div>${v ? `<button class="sec" data-act="stop" data-arg="${k}">Call back</button>` : `<button data-act="job" data-arg="${k}">Give a job</button>`}</div>`;
   }).join('');
   const none = !fam.spouse && !crew && !fam.kids.length;
-  openModal(`<h1>👷 Helpers</h1><p class="muted">Pick someone and give them a job — they take a free machine to the field and do it while you do something else.${none ? ' <b>Hire crew at your Farm Office</b>, or use a day laborer.' : ''}</p>${rows}
+  openModal(`<h1>👷 Helpers</h1><p class="muted">Pick someone and give them a job — they take a free machine to the field and do it while you do something else.${none ? ' <b>Hire crew at your Farm Office</b>, or use a day laborer.' : ''}</p>
+    <button class="set-row" data-act="team"><span class="set-e">🤖</span><span class="set-t"><b>Team works on its own</b><small>${teamOn() ? 'ON — free helpers harvest, cultivate and plant your fields without being asked' : 'OFF — helpers wait for you to give them a job'}${none ? ' (you need a spouse, teen or crew first)' : ''}</small></span><span class="sw ${teamOn() ? 'on' : ''}"><i></i></span></button>${rows}
     <div class="row-btns"><button class="sec" data-act="close">Close</button></div>`, {
+    team: () => { fam.team = !teamOn(); toast(fam.team ? '🤖 Your team will keep the fields going on its own' : '🤖 Team waits for your orders', 'team', 'good'); saveGame(); openHelpers(); },
     job: k => openJobPicker(H[+k]),
     chore: k => openChorePicker(H[+k]),
     stop: k => { const v = helperJob(H[+k].id); if (v) { const im = attachedOf(v); v.ai = null; v.speed = 0; if (im && im.def.fold) im.folded = true; toast(`${H[+k].name} stopped and parked the ${v.name}`); } openHelpers(); },
@@ -6937,6 +7053,13 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 55, items: [
+    ['🌱', 'Farming level', 'Pick 🧸 Easy, 🚜 Normal or 💪 Hard in Settings. On Normal and Hard, ripe crops left too long wilt (less grain) and then die. Easy: crops never go bad.'],
+    ['🤖', 'Your team works on its own', 'In Helpers (K), switch on "Team works on its own" — your family and crew harvest, cultivate and plant without being asked. The 💡 tip has a new "Have someone do it" button.'],
+    ['📝', 'Lease & rent out land', 'At the Farm Office, lease a field for a year for much less than buying it — or rent an empty field to a neighbour and watch them farm it.'],
+    ['🤝', 'Lend your machines', 'Neighbours pay by the day to borrow a tractor or combine. It comes back to your lot when the days are up.'],
+    ['🚚', 'Haul for neighbours', 'New jobs on the contract board: load a neighbour\'s grain at their pit, sell it at the Elevator or Mill, and get paid for the trucking.'],
+  ] },
   { v: 54, items: [
     ['🚗', 'Get a ride', 'Take me there and map travel now ask how you want to go: a free ride from your family, a ride from a neighbour (they want a little gas money — less if they like you), or drive or ride one of your own machines or horses.'],
   ] },
