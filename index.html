@@ -36,6 +36,7 @@
   .need-p { flex: 0 0 96px; height: 60px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; font-size: 30px; overflow: hidden; } .need-p img { width: 96px; height: 60px; object-fit: contain; }
   .need-c button { padding: 5px 10px; font-size: 13px; } .need-b { display: flex; flex-wrap: wrap; gap: 6px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; margin-left: 4px; border-radius: 9px; background: rgba(255,214,102,.16); color: #ffd666; vertical-align: 1px; }
+  .rev3d { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); background: rgba(20,24,18,.78); color: #ffd666; font: 700 15px system-ui; padding: 6px 14px; border-radius: 16px; pointer-events: none; z-index: 5; }
   .prow .pe.tv-p { font-size: 26px; width: 70px; height: 44px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; overflow: hidden; flex: 0 0 70px; font-size: 24px; } .tv-p img { width: 70px; height: 44px; object-fit: contain; }
   #in3d { position: fixed; inset: 0; z-index: 15; background: #1a1512; touch-action: none; } #in3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #in3d .i3top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 12px; align-items: center; color: #ffe27a; font: 15px system-ui; text-shadow: 0 1px 3px #000; }
@@ -7178,6 +7179,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 63, items: [
+    ['🔙', 'Reverse view in the 3D shed', 'Back up in the 3D shed and the camera turns around so you can see where you\'re going — great for backing a trailer or tool into a bay. The 3D view also starts further out in front of the door.'],
+  ] },
   { v: 62, items: [
     ['🚜', '3D shed starts at the door', 'Drive (or walk) toward your machine shed and the 3D view now starts on the apron in front of the door — so you can line up and drive straight in.'],
   ] },
@@ -10089,7 +10093,7 @@ function exploreCamTick() {   // walking, driving or opening anything brings the
 //  It runs the normal 2D driving & hitching on the real machines and just draws them in 3D; drive out and you're back in 2D.
 // =====================================================================
 let shedSkip = null, shed3dBusy = false, shedLastY = null;
-const SHED_APRON = 3;   // tiles in front of the open door where the 3D view already starts
+const SHED_APRON = 7;   // tiles in front of the open door where the 3D view already starts
 const onApron = (s, px, py) => px > (s.x + 1) * TS && px < (s.x + s.w - 1) * TS && py >= (s.y + s.h) * TS && py < (s.y + s.h + SHED_APRON) * TS;
 const atShed = (s, px, py) => inShed(s, px, py, 0) || onApron(s, px, py);
 function shedEnterTick() {
@@ -10337,7 +10341,7 @@ function buildShed3D(s) {
   const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
   // yard, concrete, bay lines
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), M(season === 3 ? '#e9eef2' : '#6f9a45')); grass.rotation.x = -Math.PI / 2; grass.position.y = -.02; scene.add(grass);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, 8), M(OLD_ROADS ? '#94744b' : '#b9b6ad')); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -.01, D / 2 + 4); scene.add(apron);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, SHED_APRON * 2 + 4), M(OLD_ROADS ? '#94744b' : '#b9b6ad')); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -.01, D / 2 + SHED_APRON + 2); scene.add(apron);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), M(OLD_TOWN ? '#8a6a45' : era === 'dino' ? '#7a6a4a' : FUTURE ? '#d6dee8' : '#a3a39b')); /* a dirt floor before concrete */ floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const nb = Math.max(1, Math.floor((s.w - 2) / 2.6)), bw = (W - 4) / nb;
   if (!OLD_ROADS) for (let i = 1; i < nb; i++) { const x = -W / 2 + 2 + i * bw; for (let z = -D / 2 + 2.4; z < D / 2 - .5; z += 1.2) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.12, .6), M(FUTURE ? '#36e2ff' : '#f1c40f')); m.rotation.x = -Math.PI / 2; m.position.set(x, .01, z); scene.add(m); } }
@@ -10446,6 +10450,7 @@ function buildShed3D(s) {
     if (pulse && pulse !== cand) { const g = models.get(pulse); if (g && g.userData.ring) g.userData.ring.scale.setScalar(1); }
     pulse = cand || null; if (pulse) { const g = models.get(pulse); if (g && g.userData.ring) g.userData.ring.scale.setScalar(1.6 + Math.sin(I.t * 8) * .6); }
     hitchBtn.style.display = driving && driving.cat !== 'boat' && !hc.on && !hc.ask ? '' : 'none';
+    if (!I.revEl) { I.revEl = document.createElement('div'); I.revEl.className = 'rev3d'; I.revEl.textContent = '🔙 Reverse view'; root.appendChild(I.revEl); } I.revEl.style.display = I.rev && driving && !hc.on ? '' : 'none';
     hitchBtn.textContent = driving && attachedOf(driving) ? `⛓️ Unhitch ${attachedOf(driving).def.name}` : cand ? `🔗 Hitch the ${cand.def.name}` : '🔗 Hitch (back up to a tool)';
     hitchBtn.classList.toggle('hot', !!cand);
     const nv = !driving && nearestVehicle(); const label = driving ? `🚶 ${rideOn(driving) ? 'Get off' : 'Get out'} <kbd>E</kbd>` : nv && !nv.npc ? `${getInWords(nv)} <kbd>E</kbd>` : '';
@@ -10485,7 +10490,10 @@ function buildShed3D(s) {
     // camera: behind the machine you drive, or looking into the shed on foot
     const [mx, mz] = P(m.x, m.y); let tgt, look;
     if (hc.on) { const H = hitchPoint(driving), a = driving.angle, [hx, hz] = P(H.x, H.y); tgt = new THREE.Vector3(hx + Math.cos(a) * .15, 3.3, hz + Math.sin(a) * .15); look = new THREE.Vector3(hx - Math.cos(a) * 1.3, 0, hz - Math.sin(a) * 1.3); }
-    else if (driving) { const a = driving.angle, back = 6 + driving.def.L * k * .8; tgt = new THREE.Vector3(mx - Math.cos(a) * back, 4.2 + driving.def.L * k * .25, mz - Math.sin(a) * back); look = new THREE.Vector3(mx + Math.cos(a) * 3, .8, mz + Math.sin(a) * 3); }
+    else if (driving && (driving.speed < -1.5 || (I.rev && driving.speed < 1.5))) {   // 🔙 reversing: look back over the machine (and whatever it's pulling)
+      I.rev = true; const a = driving.angle, im = attachedOf(driving), tail = im && !im.def.rigid ? (im.def.len + im.def.depth) * k : 0, fwd = 3.5 + driving.def.L * k * .6;
+      tgt = new THREE.Vector3(mx + Math.cos(a) * fwd, 4.6 + driving.def.L * k * .25, mz + Math.sin(a) * fwd); look = new THREE.Vector3(mx - Math.cos(a) * (4 + tail), .4, mz - Math.sin(a) * (4 + tail)); }
+    else if (driving) { I.rev = false; const a = driving.angle, back = 6 + driving.def.L * k * .8; tgt = new THREE.Vector3(mx - Math.cos(a) * back, 4.2 + driving.def.L * k * .25, mz - Math.sin(a) * back); look = new THREE.Vector3(mx + Math.cos(a) * 3, .8, mz + Math.sin(a) * 3); }
     else { tgt = new THREE.Vector3(mx, 5.2, mz + 6.2); look = new THREE.Vector3(mx, .9, mz - 1.5); }
     if (!I.camP) I.camP = tgt.clone(); I.camP.lerp(tgt, Math.min(1, dt * 4)); if (!I.lookP) I.lookP = look.clone(); I.lookP.lerp(look, Math.min(1, dt * 5)); cam.position.copy(I.camP); I.shake = Math.max(0, (I.shake || 0) - dt); if (I.shake) cam.position.y += (Math.random() - .5) * .15; cam.lookAt(I.lookP);
     for (const w of walls) { const hit = segHit(cam.position.x, cam.position.z, mx, mz, ...w.s); w.m.material.opacity += ((hit || cam.position.y > HW + 1 && false ? .18 : 1) - w.m.material.opacity) * Math.min(1, dt * 8); }
