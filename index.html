@@ -30,6 +30,11 @@
   .pbig button { flex: 1; } .pkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .pk { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; font-size: 13px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid rgba(255,255,255,.12); } .pk kbd { flex: none; } @media (max-width: 560px) { .pkeys { grid-template-columns: repeat(2, 1fr); } }
   .jbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.35); margin: 6px 0 2px; overflow: hidden; } .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fcf6f, #ffe27a); }
   body.bigmap #hud, body.bigmap #prices, body.bigmap #hints, body.bigmap #mmwrap, body.bigmap #mmshow, body.bigmap #stick, body.bigmap #btns { display: none !important; }
+  .need-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+  .need-c { display: flex; gap: 12px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 10px; text-align: left; }
+  .need-c.miss { opacity: .85; } .need-c b { display: block; } .need-c small { display: block; opacity: .85; margin: 2px 0 6px; line-height: 1.3; }
+  .need-p { flex: 0 0 96px; height: 60px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; font-size: 30px; overflow: hidden; } .need-p img { width: 96px; height: 60px; object-fit: contain; }
+  .need-c button { padding: 5px 10px; font-size: 13px; }
   #in3d { position: fixed; inset: 0; z-index: 15; background: #1a1512; touch-action: none; } #in3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #in3d .i3top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 12px; align-items: center; color: #ffe27a; font: 15px system-ui; text-shadow: 0 1px 3px #000; }
   #in3d button { font: 600 15px system-ui; padding: 9px 14px; border-radius: 12px; border: 0; background: rgba(30,24,18,.85); color: #f4ecd0; box-shadow: 0 2px 8px rgba(0,0,0,.4); cursor: pointer; }
@@ -5096,7 +5101,7 @@ function render(now) {
   for (const n of npcs) if (onScreen(n.x, n.y, 60)) drawPerson(g, n.x, n.y, n.face, n);
   drawDog(g);
   if (!driving) drawPlayer(g);
-  drawShedRoofs(g, onScreen);
+  drawShedRoofs(g, onScreen); drawLocate(g, now, onScreen);
   drawTutMarker(g, now);
   // drifting cloud shadows
   for (let k = 0; k < 9; k++) {
@@ -5881,18 +5886,18 @@ function nextStep() {
   const most = key => own.map(i => [i, per[i][key] / Math.max(1, per[i].n)]).filter(([, r]) => r > .12).sort((a, b) => b[1] - a[1])[0];
   const v = driving, src = v && grainSource(v), map = k('M opens the map', 'Map button opens the map');
   if (v && v.cat === 'combine' && v.fill > v.cap * .85)
-    return { t: 'Combine tank is full — unload it', steps: [`Easiest: press ${k('C', '🚚 Haul')} — a truck pulls up beside you, takes the grain and sells it. Keep harvesting!`, `Park beside a tractor pulling a grain trailer and press ${k('U', 'Unload')} to swing out the pipe.`, 'Or drive straight to the Elevator or the Mill and sell from the yellow Sell Grain area.'] };
+    return { need: [{ type: 'trailer' }], t: 'Combine tank is full — unload it', steps: [`Easiest: press ${k('C', '🚚 Haul')} — a truck pulls up beside you, takes the grain and sells it. Keep harvesting!`, `Park beside a tractor pulling a grain trailer and press ${k('U', 'Unload')} to swing out the pipe.`, 'Or drive straight to the Elevator or the Mill and sell from the yellow Sell Grain area.'] };
   if (src && src.fill > 0 && v.cat !== 'combine')
     return { t: 'Sell your grain at the Elevator or Mill', steps: ['Drive into the yellow Sell Grain area at the Elevator (next to your farm) or the Mill.', `Press ${k('E', 'the big button')} to see today's price and sell.`, 'Prices change every day — the Grain prices box shows which way they are moving.'] };
   if (favour && favour.state === 'active') { const f = favour; return { t: favourGoal(f), steps: [f.kind === 'lost' && !f.got ? `Follow the pink arrow at the edge of the screen — the ${f.name} is sparkling in the grass.` : f.kind === 'calf' && !f.follow ? `Follow the pink arrow to find ${f.name}, then walk right up to her.` : f.kind === 'calf' ? `Walk slowly back to ${favWho(f.npc)} — ${f.name} follows you.` : f.kind === 'fish' && !cooler.length ? `Go to the Fishing Dock on the lake and press ${k('F', 'Fish')} (in winter you ice fish).` : `Follow the pink arrow to ${favWho(f.kind === 'deliver' ? f.to : f.npc)}.`, `When you get there, press ${k('E', 'the big button')} to talk.`, `Changed your mind? Talk to ${favWho(f.npc)} and say you can't do it.`] }; }
   const ripe = most('ripe');
   if (ripe && !vehicles.some(v => !v.npc && v.cat === 'combine')) return { t: `${FIELDS[ripe[0]].name} is ripe — hire the ${crewWord()}!`, steps: ['You don’t own a ' + (era === 'e1880' ? 'thresher' : 'combine') + ' yet.', `Go to the 📋 Farm Office and tap <b>Hire the ${crewWord()}</b> — they harvest the field and take a share of the grain as pay.`, 'Save up and buy your own at the dealer to keep all of your grain.'] };
-  if (ripe) return { t: `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
+  if (ripe) return { need: [{ cat: 'combine' }, { work: 'harvest' }], t: `${FIELDS[ripe[0]].name} is ripe — harvest it!`, steps: [`Walk up to your Combine and press ${k('E', 'the big button')} to climb in.`, `Check the header is on the front — if not, drive up to it and press ${k('Q', 'Hitch')}.`, `Drive to ${FIELDS[ripe[0]].name} (${map}) and drive over the golden crop.`, `When the tank is full, unload into a trailer (${k('U', 'Unload')}) or sell at the Elevator.`] };
   if (season === 3) return { t: 'Winter: crops rest — go have some fun!', steps: ['Sledding Hill and the Snowmobile Trail are in the mountains to the south (' + map + ').', `The lake is frozen: walk onto the Fishing Dock and press ${k('E', 'the big button')} to ice fish.`, 'Get your fields cultivated now, so you can plant the moment spring arrives.'] };
   const wild = most('wild');
-  if (wild) return { t: `Cultivate ${FIELDS[wild[0]].name}`, steps: [`Get in a tractor (${k('E', 'big button')}).`, `Back up to the Cultivator and press ${k('Q', 'Hitch')} to hook it on.`, `Press ${k('F', 'Fold')} to unfold it for work.`, `Drive across ${FIELDS[wild[0]].name} until it's all brown soil (${map}).`] };
+  if (wild) return { need: [{ cat: 'tractor' }, { work: 'cultivate' }], t: `Cultivate ${FIELDS[wild[0]].name}`, steps: [`Get in a tractor (${k('E', 'big button')}).`, `Back up to the Cultivator and press ${k('Q', 'Hitch')} to hook it on.`, `Press ${k('F', 'Fold')} to unfold it for work.`, `Drive across ${FIELDS[wild[0]].name} until it's all brown soil (${map}).`] };
   const plow = most('plow');
-  if (plow) return { t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — canola earns the most.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
+  if (plow) return { need: [{ cat: 'tractor' }, { work: 'seed' }], t: `Plant ${FIELDS[plow[0]].name}`, steps: [`In your tractor, unhitch the cultivator (${k('Q', 'Hitch')}) and hitch the Seeder instead.`, `Press ${k('R', 'Seed')} to choose wheat, corn or canola — canola earns the most.`, `Unfold it (${k('F', 'Fold')}) and drive across every row of ${FIELDS[plow[0]].name}.`] };
   const fun = season === 1 ? 'the County Fair and the Rodeo are open' : season === 2 ? 'the Corn Maze is open' : 'go meet the neighbours in town';
   if (favour && favour.state === 'offer') return { t: `${cap1(favWho(favour.npc))} needs a favour`, steps: [`Look for the pink ❗ over ${favWho(favour.npc)}'s head (it's on the map too — ${map}).`, `Walk up and press ${k('E', 'the big button')} to talk.`, 'Favours are quick jobs — neighbours pay you and like you more.'] };
   if (own.some(i => per[i].grow > 0))
@@ -5900,10 +5905,68 @@ function nextStep() {
   return { t: 'Buy more land or take a contract', steps: ['Fields with a FOR SALE sign can be bought at your Farm Office.', 'The contract board in the Town Hall always has work.', `It's ${SEASONS[season].name}: ${fun}.`] };
 }
 function nextHTML() { const n = nextTip || nextStep(); return `<div class="next-box"><b>💡 Next: ${n.t}</b><ol>${n.steps.map(x => `<li>${x}</li>`).join('')}</ol></div>`; }
+// ---- 📍 "What you'll need": find your machines, see what they look like, and follow an arrow to them ----
+let locate = null;   // { ref, e, until }
+function findMine(sp) {   // your nearest machine that fits the job
+  const me = driving || player, list = sp.cat ? vehicles.filter(v => !v.npc && v.cat === sp.cat) : impls.filter(i => !i.npc && (sp.work ? i.def.work === sp.work : i.type === sp.type));
+  return list.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
+}
+const picCache = new Map();
+function machinePic(o) {   // draw the machine the way it looks on the farm, pointing right, cropped to fit a little card
+  const key = o.kind === 'impl' ? 'i' + o.type + era + o.folded : 'v' + (o.type || o.name) + era + (o.color || '');
+  if (picCache.has(key)) return picCache.get(key);
+  const c = document.createElement('canvas'); c.width = c.height = 360; const g = c.getContext('2d'), P = Object.create(o);
+  Object.assign(P, { x: 180, y: 180, angle: 0, draw: 0, flip: 0, wrecked: false, damage: 0 });
+  try { if (o.kind === 'impl') drawImpl(g, P); else drawVehicle(g, P); } catch (e) { return ''; }
+  const d = g.getImageData(0, 0, 360, 360).data; let x0 = 360, y0 = 360, x1 = 0, y1 = 0;
+  for (let y = 0; y < 360; y++) for (let x = 0; x < 360; x++) if (d[(y * 360 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return '';
+  const out = document.createElement('canvas'); out.width = 160; out.height = 100; const o2 = out.getContext('2d'), w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(144 / w, 84 / h, 3.2);
+  o2.imageSmoothingEnabled = true; o2.drawImage(c, x0, y0, w, h, 80 - w * k / 2, 50 - h * k / 2, w * k, h * k);
+  const url = out.toDataURL(); picCache.set(key, url); return url;
+}
+const NEED_WORD = { combine: () => era === 'e1880' ? 'thresher' : 'combine', tractor: () => era === 'e1880' ? 'horse team' : 'tractor', harvest: () => 'header', cultivate: () => 'cultivator', seed: () => 'seeder', trailer: () => 'grain trailer' };
+const machineShed = o => o.kind === 'impl' && o.attached ? machineShed(o.attached) : shedRects().find(s => inShed(s, o.x, o.y, 1)) || null;
+function machineWhere(o) {
+  const sh = machineShed(o), me0 = driving || player; if (sh && !inShed(sh, me0.x, me0.y)) return `parked inside the <b>${sh.name}</b> — walk in through the open front`;
+  const me = driving || player, dx = o.x - me.x, dy = o.y - me.y, d = Math.hypot(dx, dy) / TS;
+  if (d < 3) return 'right here next to you';
+  const place = whereIs(o), at = place ? `${/^(at|near|out) /.test(place) ? place : 'in ' + place}`.replace(/ Your /, ' your ') + ', ' : '';
+  const dir = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+  return `${at}${d < 15 ? 'close by' : d < 60 ? 'a short trip' : 'far away'} to the <b>${dir}</b>`;
+}
+function needHTML(n) {
+  if (!n.need) return '';
+  const cards = n.need.map((sp, k) => {
+    const o = findMine(sp), word = (NEED_WORD[sp.cat || sp.work || sp.type] || (() => 'machine'))();
+    if (!o) return `<div class="need-c miss"><div class="need-p">❔</div><div><b>You need a ${word}</b><small>You don't have one yet — buy one at Valley Farm Equipment in town.</small></div></div>`;
+    const name = o.kind === 'impl' ? o.def.name : o.name, inIt = driving === o, on = o.kind === 'impl' && o.attached && o.attached === driving;
+    const st = inIt ? '✅ You\'re in it!' : on ? `✅ Hooked on to your ${o.attached.name}` : o.kind === 'impl' && o.attached ? `🔗 On your ${o.attached.name}, ${machineWhere(o)}` : `📍 ${cap1(machineWhere(o))}`;
+    const pic = machinePic(o);
+    return `<div class="need-c"><div class="need-p">${pic ? `<img src="${pic}" alt="">` : '🚜'}</div><div><b>${name}</b><small>${st}</small>${inIt || on ? '' : `<button class="sec" data-act="find" data-arg="${k}">📍 Show me</button>`}</div></div>`;
+  }).join('');
+  return `<h2>🧰 What you'll need</h2><div class="need-g">${cards}</div>`;
+}
 function openNext() {
-  nextTip = nextStep();
-  openModal(`<h1>💡 What to do next</h1>${nextHTML()}<p class="muted">This tip updates as you play — tap the 💡 line under your money any time.</p>
-    <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, { close: closeModal, menu: () => { closeModal(); openHelp(false); } });
+  nextTip = nextStep(); const n = nextTip;
+  openModal(`<h1>💡 What to do next</h1>${nextHTML()}${needHTML(n)}<p class="muted">This tip updates as you play — tap the 💡 line under your money any time.</p>
+    <div class="row-btns"><button data-act="close">Got it</button><button class="sec" data-act="menu">More help</button></div>`, {
+    close: closeModal, menu: () => { closeModal(); openHelp(false); },
+    find: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); locate = { ref: o, e: o.kind === 'impl' ? '🔧' : o.cat === 'combine' ? '🌾' : '🚜', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to your ${o.kind === 'impl' ? o.def.name : o.name}!`, 'loc', 'good'); },
+  });
+}
+function locTarget() {
+  if (!locate) return null; const r = locate.ref, me = driving || player;
+  if ((!vehicles.includes(r) && !impls.includes(r)) || performance.now() > locate.until || driving === r || (r.attached && r.attached === driving) || Math.hypot(r.x - me.x, r.y - me.y) < 52) { locate = null; return null; }
+  return { x: r.x, y: r.y, e: locate.e };
+}
+function drawLocate(g, now, onScreen) {   // a bright ring around the machine you're looking for
+  let tg = locTarget(); if (!tg) return;
+  const sh = machineShed(locate.ref), me = driving || player; if (sh && !inShed(sh, me.x, me.y)) tg = { x: (sh.x + sh.w / 2) * TS, y: (sh.y + sh.h) * TS - 14 };   // parked inside: point at the shed door
+  if (!onScreen(tg.x, tg.y, 80)) return;
+  const t = now / 1000, r = 38 + Math.sin(t * 5) * 5;
+  g.strokeStyle = 'rgba(255,182,193,.95)'; g.lineWidth = 4; g.setLineDash([10, 7]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(tg.x, tg.y, r, 0, 7); g.stroke(); g.setLineDash([]);
+  g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText('👇', tg.x, tg.y - r - 6 + Math.sin(t * 6) * 3);
 }
 document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
 
@@ -6112,7 +6175,7 @@ function drawFavour(g, now, onScreen) {
   if (carry && !driving) { g.font = '15px system-ui'; g.textAlign = 'center'; g.fillText(f.e, player.x + 10, player.y - 14); }
 }
 function drawFavourArrow(g, left, top) {   // screen-space pointer toward the current favour goal
-  const tg = tripTarget() || favourTarget(favour) || courtTarget(); if (!tg) return;
+  const tg = locTarget() || tripTarget() || favourTarget(favour) || courtTarget(); if (!tg) return;
   const sx = (tg.x - left) * zoom, sy = (tg.y - top) * zoom, m = 46;
   if (sx > m && sx < VW - m && sy > m + 30 && sy < VH - m) return;   // on screen already
   const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx);
@@ -6833,6 +6896,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 52, items: [
+    ['📍', 'Find your machines', 'Tap the 💡 tip under your money: it now shows a picture of each machine you need, where it is (even inside the shed), and a Show me button that points an arrow right to it.'],
+  ] },
   { v: 51, items: [
     ['🏞️', 'Visit Bushel Bluff', 'The cliff the valley is named for is on the map now! Follow the dirt trail north from the farm road, just west of the river, up to the lookout. Read how it got its name and earn a sticker.'],
     ['🔭', 'Look off the edge in 3D', 'At the lookout, step into 3D: gaze over the river, use the telescope and peek straight down the cliff.'],
