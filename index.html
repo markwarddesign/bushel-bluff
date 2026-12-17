@@ -2477,6 +2477,8 @@ function tryAttach() {
   }
   const cand = findAttachable(v);
   if (!cand) {
+    const jam = impls.find(im => !im.attached && !im.npc && dist(im, v) < 8 * TS && wallStuck(im));
+    if (jam) { unstick(jam); saveGame(); toast(`🧲 The ${jam.def.name} was jammed against the wall — we turned it around. Back up to it and press ${isTouch ? 'Hitch' : 'Q'}!`, 'att', 'good'); locate = { ref: jam, e: '🔧', until: performance.now() + 30000 }; return; }
     const near = impls.find(im => !im.attached && !im.def.rigid && dist(implHitch(im), hitchPoint(v)) < 30);
     const nearH = v.def.front && impls.find(im => !im.attached && im.def.rigid && dist(implHitch(im), frontPoint(v)) < 30);
     if (nearH && !strongEnough(v, nearH)) { toast(`The ${nearH.def.name} is too big for this combine — get a Combine X8 or X12`, 'att', 'bad'); return; }
@@ -6050,7 +6052,7 @@ function needHTML(n) {
     const name = o.kind === 'impl' ? o.def.name : o.name, inIt = driving === o, on = o.kind === 'impl' && o.attached && o.attached === driving;
     const st = inIt ? '✅ You\'re in it!' : on ? `✅ Hooked on to your ${o.attached.name}` : o.kind === 'impl' && o.attached ? `🔗 On your ${o.attached.name}, ${machineWhere(o)}` : `📍 ${cap1(machineWhere(o))}`;
     const pic = machinePic(o);
-    return `<div class="need-c"><div class="need-p">${pic ? `<img src="${pic}" alt="">` : '🚜'}</div><div><b>${name}</b><small>${st}</small>${inIt || on ? '' : `<span class="need-b"><button class="sec" data-act="find" data-arg="${k}">📍 Show me</button>${!o.attached && wallStuck(o) ? `<button class="sec" data-act="free" data-arg="${k}">🧲 Pull it out of the wall</button>` : ''}${hopCost(o) ? `<button data-act="take" data-arg="${k}">🚚 Take me there</button>` : ''}</span>`}</div></div>`;
+    return `<div class="need-c"><div class="need-p">${pic ? `<img src="${pic}" alt="">` : '🚜'}</div><div><b>${name}</b><small>${st}</small>${inIt || on ? '' : `<span class="need-b"><button class="sec" data-act="find" data-arg="${k}">📍 Show me</button>${!o.attached && wallStuck(o) ? `<button class="sec" data-act="free" data-arg="${k}">🧲 Free it up</button>` : ''}${hopCost(o) ? `<button data-act="take" data-arg="${k}">🚚 Take me there</button>` : ''}</span>`}</div></div>`;
   }).join('');
   return `<h2>🧰 What you'll need</h2><div class="need-g">${cards}</div>`;
 }
@@ -7055,6 +7057,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 57, items: [
+    ['🧲', 'Jammed tools turn around', 'If a tool\'s drawbar is pointing into a wall so no tractor can reach it, press Q in a tractor nearby (or just reload) and it turns around so you can hitch it.'],
+  ] },
   { v: 56, items: [
     ['🧲', 'Stuck machines get free', 'A tool or tractor caught in a wall now slides out by itself — when your farm loads, when you unhitch, or when you try to hitch it. The 💡 tip card also has a "Pull it out of the wall" button.'],
   ] },
@@ -9640,12 +9645,18 @@ function shedClear() {   // older farms: anything built where the bigger home sh
 }
 // 🧲 a machine poking into a wall can't be hitched or driven out — slide it to the nearest clear spot
 const bodyOf = o => o.kind === 'impl' ? implBody(o) : vehBody(o);
-const wallStuck = o => contacts(bodyOf(o), [o, o.attached, o.hitch, o.front].filter(Boolean), false).wall > 0;
+function hitchBlocked(o) {   // the tongue — or the spot a tractor needs to back into — runs into a wall
+  if (o.kind !== 'impl' || o.attached || o.def.rigid) return false;
+  const h = implHitch(o), c = Math.cos(o.angle), s = Math.sin(o.angle), L = 64;
+  for (let t = o.def.depth / 2; t <= o.def.len; t += 8) if (solidAt(o.x + c * t, o.y + s * t)) return true;   // the drawbar
+  return contacts({ x: h.x + c * (L / 2 + 4), y: h.y + s * (L / 2 + 4), a: o.angle, l: L, w: 30 }, [], false).wall > 0;   // room for a tractor
+}
+const wallStuck = o => contacts(bodyOf(o), [o, o.attached, o.hitch, o.front].filter(Boolean), false).wall > 0 || hitchBlocked(o);
 function unstick(o) {
   const x0 = o.x, y0 = o.y, a0 = o.angle, ign = [o, o.hitch, o.front].filter(Boolean);
-  for (let r = 6; r <= 10 * TS; r += 6) for (let k = 0, n = Math.max(8, Math.ceil(r / 5)); k < n; k++) for (const a of [a0, a0 + Math.PI]) {
+  for (let r = 0; r <= 10 * TS; r += 6) for (let k = 0, n = r ? Math.max(8, Math.ceil(r / 5)) : 1; k < n; k++) for (const a of [a0, a0 + Math.PI, a0 + Math.PI / 2, a0 - Math.PI / 2]) {
     o.angle = a; o.x = x0 + Math.cos(k / n * 2 * Math.PI) * r; o.y = y0 + Math.sin(k / n * 2 * Math.PI) * r;
-    if (!bodyHit(bodyOf(o), ign)) { if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front); return true; }
+    if (!bodyHit(bodyOf(o), ign) && !hitchBlocked(o)) { if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front); return true; }
   }
   const p = freeSpot(shedRects().flatMap(shedBays).concat(LOT_SPOTS)); o.x = p.x; o.y = p.y; o.angle = -Math.PI / 2; if (o.hitch) placeAttached(o.hitch); if (o.front) placeAttached(o.front); return true;
 }
