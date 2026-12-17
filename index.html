@@ -35,6 +35,7 @@
   .need-c.miss { opacity: .85; } .need-c b { display: block; } .need-c small { display: block; opacity: .85; margin: 2px 0 6px; line-height: 1.3; }
   .need-p { flex: 0 0 96px; height: 60px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; font-size: 30px; overflow: hidden; } .need-p img { width: 96px; height: 60px; object-fit: contain; }
   .need-c button { padding: 5px 10px; font-size: 13px; } .need-b { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; margin-left: 4px; border-radius: 9px; background: rgba(255,214,102,.16); color: #ffd666; vertical-align: 1px; }
   .prow .pe.tv-p { font-size: 26px; width: 70px; height: 44px; display: grid; place-items: center; background: #6f9a45; border-radius: 8px; overflow: hidden; flex: 0 0 70px; font-size: 24px; } .tv-p img { width: 70px; height: 44px; object-fit: contain; }
   #in3d { position: fixed; inset: 0; z-index: 15; background: #1a1512; touch-action: none; } #in3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   #in3d .i3top { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 12px; align-items: center; color: #ffe27a; font: 15px system-ui; text-shadow: 0 1px 3px #000; }
@@ -3020,10 +3021,10 @@ const CROPS_SHARE = () => CREW_SHARE;
 function openShop(mode) {
   if (mode) shopMode = mode; const dealer = shopMode === 'dealer', fee = dealer ? 1 : PHONE_FEE, pr = n => Math.round(n * fee / 100) * 100;
   const where = dealer ? 'on the lot out front' : 'in your machine shed';
-  const fm = SHOP_FARM.concat(PHONE_ERA() ? ['tractorAuto'] : []).map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const fm = SHOP_FARM.concat(PHONE_ERA() ? ['tractorAuto'] : []).map(t => { const d = VEH_DEFS[t]; return row(vName(t) + kindTag(vName(t), d.cat === 'combine' ? 'Combine' : d.cat === 'tractor' ? 'Tractor' : ''), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const air = shopAir().map(t => { const d = VEH_DEFS[t]; return row(vName(t), `${eraDesc(t, d.desc)} Top speed ${spd(d.road)}.`, fmt(pr(d.price)), buyBtn('veh', t, pr(d.price)) + learnBtn(t)); }).join('');
   const bt = SHOP_BOATS.map(t => { const d = VEH_DEFS[t]; return row(vName(t) + (era === 'e1880' ? ' + wagon' : ' + trailer'), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('boat', t, pr(d.price)) + learnBtn(t)); }).join('');
-  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name, eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
+  const eq = SHOP_ITEMS.map(t => { const d = IMPL_DEFS[t]; return row(d.name + kindTag(d.name, implKind(d)), eraDesc(t, d.desc), fmt(pr(d.price)), buyBtn('buy', t, pr(d.price)) + learnBtn(t)); }).join('');
   const dmg = vehicles.filter(v => !v.npc && (v.damage > 0 || v.wrecked));
   const rep = dmg.length ? dmg.map(v => { const c = repairCost(v); const a = isAnimal(v); return row(v.name, v.wrecked ? `<span class="down">${a ? 'Hurt — needs the vet' : 'Wrecked — needs a tow'}</span>` : `${Math.round(v.damage)}% ${a ? 'sore' : 'damaged'}`, fmt(c), buyBtn('rep', vehicles.indexOf(v), c, a ? '🩺 Call the vet' : v.wrecked ? 'Tow & repair' : 'Repair')); }).join('') : row('Everything is running fine', '', '', '');
   const fl = FIELDS.map((f, i) => { if (f.owner) return ''; const L = lease.in[i], O = lease.out[i], nm = `${f.name} <span class="muted">${f.tiles} tiles</span>`;
@@ -6080,7 +6081,8 @@ function needHTML(n) {
   if (!n.need) return '';
   const cards = n.need.map((sp, k) => {
     const o = findMine(sp), word = (NEED_WORD[sp.cat || sp.work || sp.type] || (() => 'machine'))();
-    if (!o) return `<div class="need-c miss"><div class="need-p">❔</div><div><b>You need a ${word}</b><small>You don't have one yet — buy one at Valley Farm Equipment in town.</small></div></div>`;
+    if (!o) { const b = buyFor(sp.cat === 'combine' || sp.work === 'harvest' ? 'harvest' : sp.work || 'cultivate'), ok = b && !b.busy && (sp.work ? b.kind === 'impl' : b.kind === 'veh');
+      return `<div class="need-c miss"><div class="need-p">❔</div><div><b>You need a ${word}</b><small>You don't have one yet.${ok ? ` We can deliver a <b>${b.name}</b> to your shed.` : ' Buy one at the Farm Office or Valley Farm Equipment in town.'}</small>${ok ? `<span class="need-b">${buyBtnFor(b, 'buyneed', k)}</span>` : ''}</div></div>`; }
     const name = o.kind === 'impl' ? o.def.name : o.name, inIt = driving === o, on = o.kind === 'impl' && o.attached && o.attached === driving;
     const st = inIt ? '✅ You\'re in it!' : on ? `✅ Hooked on to your ${o.attached.name}` : o.kind === 'impl' && o.attached ? `🔗 On your ${o.attached.name}, ${machineWhere(o)}` : `📍 ${cap1(machineWhere(o))}`;
     const pic = machinePic(o);
@@ -6094,6 +6096,7 @@ function openNext() {
     <div class="row-btns"><button data-act="close">Got it</button>${n.need && n.need.some(x => x.work) ? '<button class="sec" data-act="help">👷 Have someone do it</button>' : ''}<button class="sec" data-act="menu">More help</button></div>`, {
     close: closeModal, menu: () => { closeModal(); openHelp(false); }, help: () => { closeModal(); openHelpers(); },
     take: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); takeMeTo(o); },
+    buyneed: k => { const sp = n.need[+k]; if (orderFor(buyFor(sp.cat === 'combine' || sp.work === 'harvest' ? 'harvest' : sp.work || 'cultivate'))) openNext(); },
     free: k => { const o = findMine(n.need[+k]); if (!o) return; freeMachine(o); saveGame(); toast(`🧲 Your ${o.kind === 'impl' ? o.def.name : o.name} is free!`, 'free', 'good'); openNext(); },
     find: k => { const o = findMine(n.need[+k]); if (!o) return; closeModal(); locate = { ref: o, e: o.kind === 'impl' ? '🔧' : o.cat === 'combine' ? '🌾' : '🚜', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to your ${o.kind === 'impl' ? o.def.name : o.name}!`, 'loc', 'good'); },
   });
@@ -6807,6 +6810,29 @@ function machineFor(op) {
   for (const i of tools) { const v = vehicles.find(v => v.cat === 'tractor' && free(v) && canTow(v, i)); if (v) return { v, im: i, hook: true }; }
   return null;
 }
+// 🛒 Missing a machine for a job? Find the cheapest thing that fills the gap and order it straight to your shed
+const KIND_WORD = { cultivate: 'Cultivator', seed: 'Seed drill', fertilize: 'Sprayer', harvest: 'Combine header' };
+function implKind(d) { return d.work ? KIND_WORD[d.work] : d.grain ? (d.semi ? 'Semi grain trailer' : d.len > 60 ? 'Grain trailer' : 'Grain cart') : ''; }
+function kindTag(name, word) { return word && !word.toLowerCase().split(' ').some(w => w.length > 3 && name.toLowerCase().includes(w)) ? ` <span class="tag">${word}</span>` : ''; }
+const orderPrice = p => Math.round(p * PHONE_FEE / 100) * 100;
+function buyFor(op) {
+  const mine = v => !v.npc && !v.wrecked && !v.loan, cat = op === 'harvest' ? 'combine' : 'tractor';
+  const vs = vehicles.filter(v => mine(v) && v.cat === cat);
+  if (!vs.length) { const t = SHOP_FARM.find(t => VEH_DEFS[t].cat === cat); return { kind: 'veh', t, word: cat === 'combine' ? (era === 'e1880' ? 'Thresher' : 'Combine') : 'Tractor', name: vName(t), price: orderPrice(VEH_DEFS[t].price) }; }
+  const tools = impls.filter(i => !i.npc && i.def.work === op);
+  if (tools.length) return { busy: true, word: `${cat}${vs.length > 1 ? 's' : ''}` };
+  const pw = Math.max(...vs.map(v => v.def.power || 1));
+  const ts = Object.keys(IMPL_DEFS).filter(t => IMPL_DEFS[t].work === op && IMPL_DEFS[t].price && (IMPL_DEFS[t].need || 1) <= pw).sort((a, b) => IMPL_DEFS[a].price - IMPL_DEFS[b].price);
+  const t = ts[0]; if (!t) return null;
+  return { kind: 'impl', t, word: KIND_WORD[op], name: IMPL_DEFS[t].name, price: orderPrice(IMPL_DEFS[t].price) };
+}
+function orderFor(b) {
+  if (!b || b.busy || money < b.price) { if (b && money < b.price) toast(`You need ${fmt(b.price)} for that`, 'buy', 'bad'); return false; }
+  money -= b.price; const old = shopMode; shopMode = 'office'; const p = shopDrop(); shopMode = old;
+  if (b.kind === 'veh') vehicles.push(makeVehicle(b.t, p.x, p.y, -Math.PI / 2)); else impls.push(makeImpl(b.t, p.x, p.y, -Math.PI / 2));
+  toast(`🛒 Your new ${b.word.toLowerCase()} (${b.name}) is waiting in your machine shed!`, null, 'good'); saveGame(); return true;
+}
+const buyBtnFor = (b, act, arg) => !b ? '' : b.busy ? `<span class="muted">all your ${b.word} are busy</span>` : `<button data-act="${act}" data-arg="${arg}" ${money < b.price ? 'disabled' : ''}>🛒 Buy a ${b.word.toLowerCase()} · ${fmt(b.price)}</button>`;
 const needTool = op => ({ harvest: 'a free combine + header', cultivate: 'a free tractor + cultivator', seed: 'a free tractor + seed drill', fertilize: 'a free tractor + sprayer (Valley Farm Equipment)' }[op]);
 function assignJob(h, job, crop) {
   if (h.crew && crewBusy() >= crewTotal()) { toast('All your helpers are busy', 'help', 'bad'); return false; }
@@ -6880,12 +6906,13 @@ function openJobPicker(h) {
   const J = jobList().sort((a, b) => ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(a.op) - ['harvest', 'cultivate', 'seed', 'fertilize'].indexOf(b.op));
   const rows = J.map((j, k) => {
     const m = machineFor(j.op), F = FIELDS[j.f];
-    const btns = !m ? `<span class="muted">needs ${needTool(j.op)}</span>` : j.op === 'seed' ? CROPS.map((c, ci) => `<button data-act="go" data-arg="${k}:${ci}" class="${diff === 'easy' || plantable(ci) ? '' : 'sec'}" title="${plantWord(ci)}">${diff === 'easy' || plantable(ci) ? '' : '⚠️ '}${c.name}</button>`).join(' ') : `<button data-act="go" data-arg="${k}:-1">Do it</button>`;
+    const btns = !m ? buyBtnFor(buyFor(j.op), 'buy', k) || `<span class="muted">needs ${needTool(j.op)}</span>` : j.op === 'seed' ? CROPS.map((c, ci) => `<button data-act="go" data-arg="${k}:${ci}" class="${diff === 'easy' || plantable(ci) ? '' : 'sec'}" title="${plantWord(ci)}">${diff === 'easy' || plantable(ci) ? '' : '⚠️ '}${c.name}</button>`).join(' ') : `<button data-act="go" data-arg="${k}:-1">Do it</button>`;
     return `<div class="prow"><span class="pe">${OP_ICON[j.op]}</span><div><b>${{ harvest: 'Harvest', cultivate: 'Cultivate', seed: 'Plant', fertilize: 'Fertilize' }[j.op]} ${F.name}</b>${j.con ? ' <span class="up">★ contract</span>' : ''}<div class="muted">${j.n.toLocaleString()} tiles${m ? ` · uses the ${m.v.name}${m.hook ? ` + ${m.im.def.name}` : ''}` : ''}</div></div><div class="pbtns">${btns}</div></div>`;
   }).join('');
   openModal(`<h1>${h.icon} Job for ${h.name}</h1>${rows || '<p class="muted">Nothing needs doing on your fields right now. 🎉</p>'}
     <div class="row-btns"><button class="sec" data-act="back">Back</button></div>`, {
     go: a => { const [k, ci] = a.split(':').map(Number); if (assignJob(h, J[k], ci)) closeModal(); },
+    buy: k => { if (orderFor(buyFor(J[+k].op))) openJobPicker(h); },
     back: openHelpers,
   });
 }
@@ -7151,6 +7178,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 61, items: [
+    ['🛒', 'Buy what the job needs', 'When a helper job needs a machine you don\'t have — like a sprayer — tap “Buy a sprayer” right there and it\'s delivered to your shed. The 💡 tip can do it too, and the shop now says what each machine is (Sprayer, Seed drill…).'],
+  ] },
   { v: 60, items: [
     ['🛡️', 'Crop insurance', 'At the Farm Office, insure your crops for the season. If hail, a flood, fire or another disaster ruins them, insurance pays back 75% of what they were worth. Switch on “Renew every season” and forget about it.'],
   ] },
