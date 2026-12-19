@@ -1510,13 +1510,13 @@ function refreshFieldTiles(x0, y0, x1, y1) {
 
 // ---------- vehicles & equipment ----------
 const VEH_DEFS = {
-  tractor:   { name: 'Tractor',        cat: 'tractor', L: 46, W: 26, wb: 30, road: 40, work: 15, acc: 62,  hitch: true, tow: 'all',   color: '#3a8f4f', armor: 1.1, repair: 30, power: 1, price: 22000, desc: 'Trusty 120 hp tractor. Pulls the normal and XL tools.' },
-  tractorBig:{ name: 'Big Tractor 300', cat: 'tractor', L: 58, W: 32, wb: 38, road: 42, work: 17, acc: 70, hitch: true, tow: 'all', color: '#1e6b35', armor: 1.4, repair: 40, power: 2, price: 48000, desc: '300 hp with dual rear wheels. Pulls the giant XXL tools.' },
-  tractor4wd:{ name: '4WD Titan 620',  cat: 'tractor', L: 74, W: 42, wb: 46, road: 38, work: 18, acc: 66, hitch: true, tow: 'all', color: '#c0392b', armor: 1.8, repair: 60, power: 3, price: 125000, articulated: true, desc: 'Massive articulated monster with 8 wheels. Pulls anything.' },
+  tractor:   { name: 'Tractor',        cat: 'tractor', L: 46, W: 26, wb: 30, road: 40, work: 15, acc: 62,  hitch: true, tow: 'all',   color: '#367c2b', armor: 1.1, repair: 30, power: 1, price: 22000, desc: 'Trusty 120 hp tractor. Pulls the normal and XL tools.' },
+  tractorBig:{ name: 'Big Tractor 300', cat: 'tractor', L: 58, W: 32, wb: 38, road: 42, work: 17, acc: 70, hitch: true, tow: 'all', color: '#b8202b', armor: 1.4, repair: 40, power: 2, price: 48000, desc: '300 hp with dual rear wheels. Pulls the giant XXL tools.' },
+  tractor4wd:{ name: '4WD Titan 620',  cat: 'tractor', L: 74, W: 42, wb: 46, road: 38, work: 18, acc: 66, hitch: true, tow: 'all', color: '#b8202b', armor: 1.8, repair: 60, power: 3, price: 125000, articulated: true, desc: 'Massive articulated monster with 8 wheels. Pulls anything.' },
   tractorAuto:{ name: 'Autonomous Tractor', cat: 'tractor', L: 64, W: 34, wb: 40, road: 40, work: 19, acc: 70, hitch: true, tow: 'all', color: '#3a7d2c', armor: 1.6, repair: 45, power: 2, price: 350000, auto: true, desc: 'Drives itself! Hitch a tool, drive it into your field and press J — it works the whole field with no driver and no wages.' },
-  combine:   { name: 'Combine',        cat: 'combine', L: 66, W: 38, wb: 40, road: 25, work: 12, acc: 42,  front: true, cap: 6000,    color: '#d39a22', armor: 1.2, repair: 45, power: 1, price: 60000, hdr: 'header', desc: '6,000 L tank. Comes with a 6-tile header.' },
-  combineBig:{ name: 'Combine X8',     cat: 'combine', L: 82, W: 46, wb: 50, road: 27, work: 14, acc: 46, front: true, cap: 14000, color: '#2f8a3f', armor: 1.5, repair: 60, power: 2, price: 110000, hdr: 'headerXL', desc: '14,000 L tank. Comes with a 9-tile header. Runs XXL headers.' },
-  combineMega:{ name: 'Combine X12 Tracks', cat: 'combine', L: 96, W: 52, wb: 56, road: 25, work: 15, acc: 44, front: true, cap: 24000, color: '#c0392b', armor: 1.9, repair: 80, power: 3, price: 190000, hdr: 'headerXXL', tracks: true, desc: 'The biggest combine around: rubber tracks, 24,000 L tank, 13-tile header included.' },
+  combine:   { name: 'Combine',        cat: 'combine', L: 66, W: 38, wb: 40, road: 25, work: 12, acc: 42,  front: true, cap: 6000,    color: '#b8202b', armor: 1.2, repair: 45, power: 1, price: 60000, hdr: 'header', desc: '6,000 L tank. Comes with a 6-tile header.' },
+  combineBig:{ name: 'Combine X8',     cat: 'combine', L: 82, W: 46, wb: 50, road: 27, work: 14, acc: 46, front: true, cap: 14000, color: '#367c2b', armor: 1.5, repair: 60, power: 2, price: 110000, hdr: 'headerXL', desc: '14,000 L tank. Comes with a 9-tile header. Runs XXL headers.' },
+  combineMega:{ name: 'Combine X12 Tracks', cat: 'combine', L: 96, W: 52, wb: 56, road: 25, work: 15, acc: 44, front: true, cap: 24000, color: '#9bbb1e', armor: 1.9, repair: 80, power: 3, price: 190000, hdr: 'headerXXL', tracks: true, desc: 'The biggest combine around: rubber tracks, 24,000 L tank, 13-tile header included.' },
   atv:       { name: 'Trail ATV 450',  cat: 'atv', L: 26, W: 17, wb: 17, road: 55, acc: 120, hitch: true, tow: 'light', color: '#c0392b', rider: true, armor: .7, repair: 10, price: 4500,  desc: 'Nimble 4-wheeler. Can tow a boat trailer.' },
   atvSport:  { name: 'Sport ATV 850',  cat: 'atv', L: 28, W: 18, wb: 18, road: 80, acc: 170, hitch: true, tow: 'light', color: '#1f6fd1', rider: true, armor: .6, repair: 14, price: 9000,  desc: 'Fast and twitchy. Hold on tight.' },
   utv:       { name: 'Farm UTV',       cat: 'utv', L: 36, W: 22, wb: 24, road: 55, acc: 95,  hitch: true, tow: 'light', color: '#2e7d32', armor: .9, repair: 16, price: 11000, desc: 'Side-by-side with roll cage and cargo bed. Tows boats.' },
@@ -1542,17 +1542,17 @@ const shopAir = () => ({ today: ['drone', 'duster'], e1950: ['duster'], e2080: [
 const TRUCK_ITEMS = ['semi', 'semiHeavy'];
 
 const IMPL_DEFS = {
-  cultivator:   { name: 'Cultivator',          work: 'cultivate', len: 36, depth: 26, wU: 6 * TS, wF: 2.2 * TS, fold: true, color: '#e0a526' },
-  seeder:       { name: 'Seed Drill',          work: 'seed',      len: 42, depth: 34, wU: 6 * TS, wF: 2.2 * TS, fold: true, color: '#2f78c4' },
+  cultivator:   { name: 'Cultivator',          work: 'cultivate', len: 36, depth: 26, wU: 6 * TS, wF: 2.2 * TS, fold: true, color: '#b8202b' },
+  seeder:       { name: 'Seed Drill',          work: 'seed',      len: 42, depth: 34, wU: 6 * TS, wF: 2.2 * TS, fold: true, color: '#367c2b' },
   sprayer:      { name: 'Fertilizer Sprayer',  work: 'fertilize', len: 40, depth: 30, wU: 9 * TS, wF: 2.2 * TS, fold: true, color: '#e8e8e8', price: 3500, desc: 'Fertilized tiles yield +50%. 9-tile booms. $3 per tile.' },
   trailer:      { name: 'Grain Trailer',       len: 72, depth: 70, wU: 56, wF: 56, fold: false, cap: 16000, grain: true, color: '#b23a32', price: 4500, desc: 'Hauls 16,000 L of grain behind a tractor.' },
-  header:       { name: 'Grain Header',        work: 'harvest', rigid: true, depth: 24, wU: 6 * TS, wF: 2.4 * TS, fold: true, color: '#d8a12a' },
-  cultivatorXL: { name: 'Cultivator XL',       work: 'cultivate', len: 40, depth: 28, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#e0a526', price: 6500, desc: '9-tile working width. Same fold-up wings.' },
-  seederXL:     { name: 'Seed Drill XL',       work: 'seed',      len: 46, depth: 36, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#2f78c4', price: 8000, desc: '9-tile working width seed drill.' },
-  headerXL:     { name: 'Grain Header XL',     work: 'harvest', rigid: true, depth: 26, wU: 9 * TS, wF: 2.6 * TS, fold: true, color: '#d8a12a', price: 9500, desc: '9-tile header for the combine.' },
-  cultivatorXXL:{ name: 'Cultivator XXL',     work: 'cultivate', len: 46, depth: 32, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#e0a526', price: 14000, desc: '13-tile monster cultivator. Needs a Big Tractor or Titan.' },
-  seederXXL:    { name: 'Seed Drill XXL',      work: 'seed',      len: 52, depth: 40, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#2f78c4', price: 17000, desc: '13-tile planter. Needs a Big Tractor or Titan.' },
-  headerXXL:    { name: 'Grain Header XXL',    work: 'harvest', rigid: true, depth: 30, wU: 13 * TS, wF: 2.9 * TS, fold: true, need: 2, color: '#d8a12a', price: 21000, desc: '13-tile header. Needs a Combine X8 or X12.' },
+  header:       { name: 'Grain Header',        work: 'harvest', rigid: true, depth: 24, wU: 6 * TS, wF: 2.4 * TS, fold: true, color: '#c9a85f' },
+  cultivatorXL: { name: 'Cultivator XL',       work: 'cultivate', len: 40, depth: 28, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#b8202b', price: 6500, desc: '9-tile working width. Same fold-up wings.' },
+  seederXL:     { name: 'Seed Drill XL',       work: 'seed',      len: 46, depth: 36, wU: 9 * TS, wF: 2.5 * TS, fold: true, color: '#367c2b', price: 8000, desc: '9-tile working width seed drill.' },
+  headerXL:     { name: 'Grain Header XL',     work: 'harvest', rigid: true, depth: 26, wU: 9 * TS, wF: 2.6 * TS, fold: true, color: '#c9a85f', price: 9500, desc: '9-tile header for the combine.' },
+  cultivatorXXL:{ name: 'Cultivator XXL',     work: 'cultivate', len: 46, depth: 32, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#b8202b', price: 14000, desc: '13-tile monster cultivator. Needs a Big Tractor or Titan.' },
+  seederXXL:    { name: 'Seed Drill XXL',      work: 'seed',      len: 52, depth: 40, wU: 13 * TS, wF: 2.8 * TS, fold: true, need: 2, color: '#367c2b', price: 17000, desc: '13-tile planter. Needs a Big Tractor or Titan.' },
+  headerXXL:    { name: 'Grain Header XXL',    work: 'harvest', rigid: true, depth: 30, wU: 13 * TS, wF: 2.9 * TS, fold: true, need: 2, color: '#c9a85f', price: 21000, desc: '13-tile header. Needs a Combine X8 or X12.' },
   cart:         { name: 'Big Grain Cart',      len: 80, depth: 84, wU: 66, wF: 66, fold: false, cap: 32000, grain: true, need: 2, color: '#1f6fd1', price: 11000, desc: '32,000 L grain cart. Needs a Big Tractor or Titan.' },
   boatTrailer:  { name: 'Boat Trailer',        len: 46, depth: 50, wU: 28, wF: 28, fold: false, light: true, color: '#8b8f96' },
   hopper:       { name: 'Hopper Trailer',      len: 56, depth: 128, wU: 30, wF: 30, fold: false, semi: true, grain: true, cap: 40000, color: '#c9ced3', price: 16000, desc: '40,000 L grain hopper for semis. Combines can unload straight into it.' },
@@ -4929,6 +4929,35 @@ function rider(g, x, y) {
   g.fillStyle = '#222'; g.beginPath(); g.arc(x + 1, y, 4.2, 0, 7); g.fill();
   g.fillStyle = 'rgba(150,200,255,.85)'; g.fillRect(x + 3, y - 2.5, 1.6, 5);
 }
+// 🚜 real-machine detail: each make's colours (no logos), tyres whose tread rolls, rubber tracks, a smoking stack
+const BRAND = {
+  jd:    { rim: '#f5cf1b', stripe: '#f5cf1b', roof: '#4c9a3c', light: '#fff6c0' },
+  case:  { rim: '#b9bec4', stripe: '#1b1b1b', roof: '#d0333c', light: '#fff6c0' },
+  claas: { rim: '#b9bec4', stripe: '#f2f2f2', roof: '#f2f2f2', light: '#fff6c0' },
+};
+const BRAND_OF = { tractor: 'jd', tractorAuto: 'jd', combineBig: 'jd', seeder: 'jd', seederXL: 'jd', seederXXL: 'jd', tractorBig: 'case', tractor4wd: 'case', combine: 'case', cultivator: 'case', cultivatorXL: 'case', cultivatorXXL: 'case', combineMega: 'claas' };
+const sh = (c, p) => (c && c[0] === '#' ? shade(c, p) : c);
+function brandOf(v) { const b = era === 'today' && !v.npc && BRAND[BRAND_OF[v.kind || v.type]]; return b || { rim: '#8d9296', stripe: 'rgba(0,0,0,.28)', roof: sh(v.color || '#888', 28), light: '#fff6c0' }; }
+const phaseOf = o => ((o.x || 0) * Math.cos(o.angle || 0) + (o.y || 0) * Math.sin(o.angle || 0)) || 0;   // distance along its heading — makes tread roll
+function tyre(g, x, y, l, w, ph, rim, side) {   // a tyre seen from above: x,y top-left, l along travel, w across
+  g.save(); g.fillStyle = '#161616'; g.beginPath(); g.roundRect(x, y, l, w, Math.min(l, w) * .32); g.fill(); g.clip();
+  const st = Math.max(3, l / 5), o = ((ph % st) + st) % st; g.strokeStyle = '#363636'; g.lineWidth = Math.max(1, st * .34);
+  g.beginPath(); for (let a = x + o - st; a < x + l + st; a += st) { g.moveTo(a, y); g.lineTo(a + st * .5, y + w / 2); g.lineTo(a, y + w); } g.stroke();
+  g.restore();
+  if (rim && side) { g.fillStyle = rim; g.fillRect(x + l * .2, side > 0 ? y + w - 1.6 : y, l * .6, 1.6); }
+}
+function track(g, x, y, l, w, ph) {   // a rubber track: idlers at each end, lugs that roll
+  g.save(); g.fillStyle = '#161616'; g.beginPath(); g.roundRect(x, y, l, w, w * .45); g.fill(); g.clip();
+  const st = 4, o = ((ph % st) + st) % st; g.fillStyle = '#353535'; for (let a = x + o - st; a < x + l; a += st) g.fillRect(a, y, 1.6, w);
+  g.restore(); g.fillStyle = '#4b4b4b'; for (const cx of [x + w * .5, x + l - w * .5]) { g.beginPath(); g.arc(cx, y + w / 2, w * .28, 0, 7); g.fill(); }
+}
+function stack(g, v, lx, ly, r) {   // exhaust stack (chrome ring) + a puff of smoke when working hard
+  g.fillStyle = '#c9cdd1'; g.beginPath(); g.arc(lx, ly, r + 1, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(lx, ly, r, 0, 7); g.fill();
+  if ((v === driving || v.ai) && Math.abs(v.speed) > 2 && Math.random() < .2 && parts.length < 700) {
+    const c = Math.cos(v.angle), s = Math.sin(v.angle); emit(v.x + c * lx - s * ly, v.y + s * lx + c * ly, 'rgba(60,60,60,.28)', 1, 2, 1.4, 6, 4, -10);
+  }
+}
+function mirrors(g, x, hw, len) { g.strokeStyle = '#1b1b1b'; g.lineWidth = 1; g.fillStyle = '#1b1b1b'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x, s * hw); g.lineTo(x + 2, s * (hw + len)); g.stroke(); g.fillRect(x + .5, s * (hw + len) - 1.5, 3, 3); } }
 const beacon = () => `rgba(255,170,0,${Math.sin(performance.now() / 120) > 0 ? .95 : .3})`;
 const BODY = {
   car(g, v) {   // pickup, family car or van, seen from above
@@ -4976,51 +5005,91 @@ const BODY = {
     const L = v.L, W = v.W, d = v.def || {}, k = L / 46, m = W / 26, beaconOn = v === driving || v.ai;
     drawShadow(g, L, W + 6 * m);
     if (d.articulated) {   // 4WD: two frames, eight duals
-      g.fillStyle = '#1b1b1b';
-      for (const x of [-L / 2 + 2, L / 2 - 20 * k]) for (const s of [-1, 1]) { g.fillRect(x, s > 0 ? W / 2 - 6 : -W / 2 - 6, 18 * k, 12); g.fillRect(x, s > 0 ? W / 2 + 7 : -W / 2 - 19, 18 * k, 10); }
+      const b = brandOf(v), ph = phaseOf(v), qt = era === 'today';   // today's is a Steiger Quadtrac: four rubber tracks
+      for (const x of [-L / 2 + 2, L / 2 - 20 * k]) for (const s of [-1, 1]) { if (qt) track(g, x - 2 * k, s > 0 ? W / 2 - 4 : -W / 2 - 12, 22 * k, 16, ph); else { tyre(g, x, s > 0 ? W / 2 - 6 : -W / 2 - 6, 18 * k, 12, ph, b.rim, s); tyre(g, x, s > 0 ? W / 2 + 7 : -W / 2 - 19, 18 * k, 10, ph, b.rim, s); } }
       g.fillStyle = shade(v.color, -25); roundRect(g, -L / 2 + 4, -W / 2 + 4, L / 2 - 2, W - 8, 5);
       g.fillStyle = v.color; roundRect(g, 0, -W / 2 + 6, L / 2 - 2, W - 12, 6);
       g.fillStyle = '#333'; g.fillRect(-4, -5, 8, 10);
       g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 8; x < L / 2 - 8; x += 5) g.fillRect(x, -W / 2 + 9, 2, W - 18);
-      g.fillStyle = shade(v.color, -35); roundRect(g, -L / 2 + 8, -W / 2 + 5, 26, W - 10, 4);
-      g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 10, -W / 2 + 7, 22, W - 14, 3);
-      g.fillStyle = '#eee'; roundRect(g, -L / 2 + 13, -W / 2 + 10, 16, W - 20, 2);
+      g.fillStyle = b.stripe; g.fillRect(4, -W / 2 + 6.5, L / 2 - 10, 1.6); g.fillRect(4, W / 2 - 8.1, L / 2 - 10, 1.6);
+      g.fillStyle = '#1b1b1b'; g.fillRect(L / 2 - 5, -W / 2 + 9, 3, W - 18); g.fillStyle = '#4a4d50'; g.fillRect(L / 2 - 2, -W / 2 + 10, 4, W - 20);   // grille + front weights
+      g.fillStyle = '#1b1b1b'; roundRect(g, -L / 2 + 8, -W / 2 + 5, 26, W - 10, 4);
+      g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 9, -W / 2 + 6, 24, W - 12, 3);
+      g.fillStyle = b.roof; roundRect(g, -L / 2 + 12, -W / 2 + 9, 18, W - 18, 3);
+      g.fillStyle = b.light; for (const y of [-.25, -.08, .08, .25]) g.fillRect(-L / 2 + 28, y * W - 1, 2, 2);
+      mirrors(g, -L / 2 + 31, W / 2 - 5, 4); stack(g, v, -L / 2 + 38, 6, 2.2);
       g.fillStyle = '#ffe9a8'; g.fillRect(L / 2 - 3, -W / 2 + 8, 3, 5); g.fillRect(L / 2 - 3, W / 2 - 13, 3, 5);
       g.fillStyle = '#333'; g.fillRect(-L / 2 - 6, -3, 8, 6);
       if (beaconOn) { g.fillStyle = beacon(); g.beginPath(); g.arc(-L / 2 + 21, -W / 2 + 6, 3, 0, 7); g.fill(); }
       return;
     }
-    g.fillStyle = '#1b1b1b';
-    g.fillRect(-L / 2 + 1, -W / 2 - 5 * m, 19 * k, 9 * m); g.fillRect(-L / 2 + 1, W / 2 - 4 * m, 19 * k, 9 * m);
-    if (d.power >= 2) { g.fillRect(-L / 2 + 1, -W / 2 - 15 * m, 19 * k, 9 * m); g.fillRect(-L / 2 + 1, W / 2 + 6 * m, 19 * k, 9 * m); }   // duals
-    for (const s of [-1, 1]) { g.save(); g.translate(L / 2 - 10 * k, s * (W / 2 - 2 * m)); g.rotate(v.steer * .55); g.fillRect(-6 * k, -3 * m, 12 * k, 6 * m); g.restore(); }
-    g.fillStyle = shade(v.color, -10); roundRect(g, -L / 2 + 6 * k, -8 * m, L - 8 * k, 16 * m, 4);
-    g.fillStyle = v.color; roundRect(g, -2, -7 * m, L / 2 + 1, 14 * m, 4);
-    g.fillStyle = '#d9d9d9'; g.fillRect(L / 2 - 3, -6 * m, 2, 12 * m);
-    g.fillStyle = '#222'; g.beginPath(); g.arc(8 * k, -4 * m, 2 * k, 0, 7); g.fill();
-    g.fillStyle = shade(v.color, -30); roundRect(g, -L / 2 + 3 * k, -W / 2 + 1, 21 * k, W - 2, 3);
-    g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 5 * k, -W / 2 + 3 * m, 17 * k, W - 6 * m, 2);
-    g.fillStyle = '#eee'; roundRect(g, -L / 2 + 7 * k, -W / 2 + 5 * m, 13 * k, W - 10 * m, 2);
+    const b = brandOf(v), ph = phaseOf(v), col = v.color;
+    // rear tyres (duals on big tractors), front tyres steer
+    tyre(g, -L / 2 + 1, -W / 2 - 5 * m, 19 * k, 9 * m, ph, b.rim, -1); tyre(g, -L / 2 + 1, W / 2 - 4 * m, 19 * k, 9 * m, ph, b.rim, 1);
+    if (d.power >= 2) { tyre(g, -L / 2 + 1, -W / 2 - 15 * m, 19 * k, 9 * m, ph, b.rim, -1); tyre(g, -L / 2 + 1, W / 2 + 6 * m, 19 * k, 9 * m, ph, b.rim, 1); }
+    for (const s of [-1, 1]) { g.save(); g.translate(L / 2 - 10 * k, s * (W / 2 - 2 * m)); g.rotate(v.steer * .55); tyre(g, -6 * k, -3 * m, 12 * k, 6 * m, ph * 1.4, b.rim, s); g.restore(); }
+    // 3-point hitch arms + drawbar
+    g.strokeStyle = '#2b2b2b'; g.lineWidth = 2; g.beginPath(); g.moveTo(-L / 2 + 4, -5 * m); g.lineTo(-L / 2 - 4, -3 * m); g.moveTo(-L / 2 + 4, 5 * m); g.lineTo(-L / 2 - 4, 3 * m); g.stroke();
     g.fillStyle = '#333'; g.fillRect(-L / 2 - 5, -2, 7, 4);
+    // frame, then the hood tapering to the nose
+    g.fillStyle = sh(col, -45); roundRect(g, -L / 2 + 6 * k, -7 * m, L - 8 * k, 14 * m, 4);
+    g.fillStyle = col; g.beginPath(); g.moveTo(-2, -7 * m); g.lineTo(L / 2 - 4 * k, -5.6 * m); g.quadraticCurveTo(L / 2 + 1, -5 * m, L / 2 + 1, 0); g.quadraticCurveTo(L / 2 + 1, 5 * m, L / 2 - 4 * k, 5.6 * m); g.lineTo(-2, 7 * m); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-1, -2.2 * m, L / 2 - 6 * k, 1.4 * m);   // shine down the middle
+    g.fillStyle = b.stripe; g.fillRect(0, -6.2 * m, L / 2 - 8 * k, 1.1 * m); g.fillRect(0, 5.1 * m, L / 2 - 8 * k, 1.1 * m);   // decal stripes
+    g.fillStyle = 'rgba(0,0,0,.45)'; for (let x = L / 2 - 13 * k; x < L / 2 - 5 * k; x += 2.2 * k) g.fillRect(x, -4 * m, 1 * k, 8 * m);   // hood vents
+    g.fillStyle = '#1b1b1b'; g.fillRect(L / 2 - 2 * k, -4.4 * m, 2 * k, 8.8 * m);   // grille
+    g.fillStyle = b.light; g.fillRect(L / 2 - 1.5 * k, -4 * m, 1.6 * k, 1.8 * m); g.fillRect(L / 2 - 1.5 * k, 2.2 * m, 1.6 * k, 1.8 * m);
+    g.fillStyle = '#4a4d50'; g.fillRect(L / 2 + 1, -5 * m, 3.5 * k, 10 * m); g.fillStyle = '#2e3133'; for (let y = -4 * m; y < 5 * m; y += 2 * m) g.fillRect(L / 2 + 1, y, 3.5 * k, .6);   // front weights
+    // rear fenders over the big tyres
+    g.fillStyle = sh(col, -12); for (const s of [-1, 1]) { g.beginPath(); g.roundRect(-L / 2 + 2 * k, s > 0 ? W / 2 - 4 * m : -W / 2 - 1 * m, 17 * k, 5 * m, 3); g.fill(); }
+    // cab: posts, glass, roof with work lights, mirrors, steps, stack and pre-cleaner
+    g.fillStyle = '#1b1b1b'; roundRect(g, -L / 2 + 3 * k, -W / 2 + 1, 21 * k, W - 2, 3);
+    g.fillStyle = 'rgba(170,215,250,.9)'; roundRect(g, -L / 2 + 4 * k, -W / 2 + 2 * m, 19 * k, W - 4 * m, 2);
+    g.fillStyle = 'rgba(0,0,0,.35)'; roundRect(g, -L / 2 + 6 * k, -W / 2 + 4 * m, 14.5 * k, W - 8 * m, 3); g.fillStyle = b.roof; roundRect(g, -L / 2 + 6.5 * k, -W / 2 + 4.5 * m, 13.5 * k, W - 9 * m, 3);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-L / 2 + 7 * k, -W / 2 + 4.5 * m, 13 * k, 1.2 * m);
+    g.fillStyle = b.light; for (const y of [-.28, -.1, .1, .28]) g.fillRect(-L / 2 + 19.5 * k, y * W - 1, 1.4 * k, 2); for (const y of [-.25, .25]) g.fillRect(-L / 2 + 6 * k, y * W - 1, 1.2 * k, 2);
+    mirrors(g, -L / 2 + 21 * k, W / 2 - 1, 3 * m);
+    g.fillStyle = '#8a8f94'; for (let x = -L / 2 + 18 * k; x < -L / 2 + 23 * k; x += 2 * k) g.fillRect(x, -W / 2 - 1, 1.2 * k, 2);   // steps
+    stack(g, v, -L / 2 + 26 * k, 3.6 * m, 1.6 * k); g.fillStyle = '#111'; g.beginPath(); g.arc(-L / 2 + 26 * k, -3.6 * m, 1.3 * k, 0, 7); g.fill();
     if (beaconOn) { g.fillStyle = beacon(); g.beginPath(); g.arc(-L / 2 + 13 * k, -W / 2 + 4 * m, 2.5, 0, 7); g.fill(); }
   },
   combine(g, v) {
     const L = v.L, W = v.W, d = v.def || {}, k = L / 66, m = W / 38;
     drawShadow(g, L, W + 8 * m);
-    g.fillStyle = '#1b1b1b';
-    if (d.tracks) { for (const s of [-1, 1]) { g.fillRect(-4, s > 0 ? W / 2 - 6 : -W / 2 - 8, L / 2 - 2, 14); g.fillStyle = '#3a3a3a'; for (let x = 0; x < L / 2 - 6; x += 6) g.fillRect(x - 2, s > 0 ? W / 2 - 6 : -W / 2 - 8, 2, 14); g.fillStyle = '#1b1b1b'; } }
-    else { g.fillRect(L / 2 - 26 * k, -W / 2 - 6 * m, 22 * k, 10 * m); g.fillRect(L / 2 - 26 * k, W / 2 - 4 * m, 22 * k, 10 * m); }
-    for (const s of [-1, 1]) { g.save(); g.translate(-L / 2 + 10 * k, s * (W / 2 - 3 * m)); g.rotate(-v.steer * .55); g.fillRect(-7 * k, -3.5 * m, 14 * k, 7 * m); g.restore(); }
-    g.fillStyle = v.color; roundRect(g, -L / 2, -W / 2 + 2, L - 4, W - 4, 5);
-    g.fillStyle = shade(v.color.startsWith('#') ? v.color : '#d39a22', -35); g.fillRect(-L / 2 + 2, -W / 2 + 4, 10 * k, W - 8);
-    g.fillStyle = 'rgba(255,255,255,.18)'; roundRect(g, -L / 2 + 14 * k, -W / 2 + 5 * m, 30 * k, W - 10 * m, 3);
-    g.fillStyle = '#3a3a2a'; g.fillRect(-L / 2 + 17 * k, -W / 2 + 8 * m, 24 * k, W - 16 * m);
-    if (v.fill > 0 && v.crop >= 0) { const f = v.fill / v.cap; g.fillStyle = CROPS[v.crop].ripe; g.globalAlpha = .4 + .6 * f; g.fillRect(-L / 2 + 17 * k, -W / 2 + 8 * m, 24 * k, W - 16 * m); g.globalAlpha = 1; }
-    g.fillStyle = 'rgba(170,215,250,.95)'; roundRect(g, L / 2 - 22 * k, -11 * m, 16 * k, 22 * m, 3);
-    g.fillStyle = '#eee'; roundRect(g, L / 2 - 20 * k, -9 * m, 11 * k, 18 * m, 2);
+    const b = brandOf(v), ph = phaseOf(v), col = v.color || '#b8202b', t = performance.now() / 1000, run = Math.abs(v.speed) > 1;
+    if (d.tracks) for (const s of [-1, 1]) track(g, -4, s > 0 ? W / 2 - 6 : -W / 2 - 8, L / 2 - 2, 14, ph);
+    else for (const s of [-1, 1]) { tyre(g, L / 2 - 26 * k, s > 0 ? W / 2 - 4 * m : -W / 2 - 6 * m, 22 * k, 10 * m, ph, b.rim, s); }
+    for (const s of [-1, 1]) { g.save(); g.translate(-L / 2 + 10 * k, s * (W / 2 - 3 * m)); g.rotate(-v.steer * .55); tyre(g, -7 * k, -3.5 * m, 14 * k, 7 * m, ph * 1.3, b.rim, s); g.restore(); }
+    g.fillStyle = '#2a2a2a'; g.fillRect(L / 2 - 7, -7 * m, 7, 14 * m);   // feeder house
+    g.fillStyle = col; roundRect(g, -L / 2, -W / 2 + 2, L - 4, W - 4, 5);
+    g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(-L / 2 + 2, -W / 2 + 3, L - 8, 2);
+    g.fillStyle = b.stripe; g.fillRect(-L / 2 + 3, -W / 2 + 2, L - 10, 1.6 * m); g.fillRect(-L / 2 + 3, W / 2 - 2 - 1.6 * m, L - 10, 1.6 * m);   // side decals
+    // engine deck at the back: grille slats, spinning rotary screen, stack
+    g.fillStyle = sh(col, -40); g.fillRect(-L / 2 + 2, -W / 2 + 4, 12 * k, W - 8);
+    g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = -W / 2 + 6; y < W / 2 - 6; y += 3) g.fillRect(-L / 2 + 3, y, 10 * k, 1);
+    const rx = -L / 2 + 8 * k, ry = W / 2 - 9 * m; g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(rx, ry, 4.5 * m, 0, 7); g.fill();
+    g.strokeStyle = '#8a8f94'; g.lineWidth = 1; g.beginPath(); for (let q = 0; q < 4; q++) { const a = t * (run ? 6 : 1) + q * Math.PI / 4; g.moveTo(rx - Math.cos(a) * 4 * m, ry - Math.sin(a) * 4 * m); g.lineTo(rx + Math.cos(a) * 4 * m, ry + Math.sin(a) * 4 * m); } g.stroke();
+    stack(g, v, -L / 2 + 13 * k, -W / 2 + 8 * m, 1.8 * m);
+    // straw chopper / spreader discs at the tail
+    g.fillStyle = '#333'; g.fillRect(-L / 2 - 3, -8 * m, 4, 16 * m);
+    for (const s of [-1, 1]) { g.save(); g.translate(-L / 2 - 1, s * 4.5 * m); g.rotate(s * t * (run ? 14 : 0)); g.fillStyle = '#555'; g.beginPath(); g.arc(0, 0, 3.4 * m, 0, 7); g.fill(); g.fillStyle = '#999'; g.fillRect(-3.4 * m, -.6, 6.8 * m, 1.2); g.restore(); }
+    // grain tank with fold-out extensions + what's inside
+    g.fillStyle = '#5d6166'; roundRect(g, -L / 2 + 14 * k, -W / 2 + 4 * m, 30 * k, W - 8 * m, 3);
+    g.fillStyle = '#2f2f26'; g.fillRect(-L / 2 + 16 * k, -W / 2 + 6.5 * m, 26 * k, W - 13 * m);
+    if (v.fill > 0 && v.crop >= 0) { const f = v.fill / v.cap; g.fillStyle = CROPS[v.crop].ripe; g.globalAlpha = .4 + .6 * f; g.fillRect(-L / 2 + 16 * k, -W / 2 + 6.5 * m, 26 * k, W - 13 * m); g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.12)'; for (let x = -L / 2 + 19 * k; x < -L / 2 + 41 * k; x += 5 * k) g.fillRect(x, -W / 2 + 7 * m, 1.5, W - 14 * m); }
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1; g.strokeRect(-L / 2 + 16 * k, -W / 2 + 6.5 * m, 26 * k, W - 13 * m);
+    // walkway handrail + ladder up to the cab
+    g.strokeStyle = '#d0d4d8'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L / 2 + 15 * k, -W / 2 + 2.5); g.lineTo(L / 2 - 23 * k, -W / 2 + 2.5); g.stroke();
+    g.fillStyle = '#8a8f94'; for (let x = L / 2 - 30 * k; x < L / 2 - 23 * k; x += 2.2 * k) g.fillRect(x, -W / 2 - 1, 1.3 * k, 3);
+    // cab: glass all round the front, roof with a row of work lights, mirrors
+    g.fillStyle = '#1b1b1b'; roundRect(g, L / 2 - 23 * k, -12 * m, 18 * k, 24 * m, 3);
+    g.fillStyle = 'rgba(170,215,250,.95)'; roundRect(g, L / 2 - 22 * k, -11 * m, 17 * k, 22 * m, 3);
+    g.fillStyle = 'rgba(0,0,0,.35)'; roundRect(g, L / 2 - 21 * k, -9 * m, 12 * k, 18 * m, 2); g.fillStyle = b.roof; roundRect(g, L / 2 - 20.5 * k, -8.5 * m, 11 * k, 17 * m, 2);
+    g.fillStyle = b.light; for (const y of [-.36, -.18, 0, .18, .36]) g.fillRect(L / 2 - 10 * k, y * 18 * m - 1, 1.4 * k, 2);
+    mirrors(g, L / 2 - 8 * k, 11 * m, 3 * m);
     g.save(); g.translate(-6, -W / 2 + 3); g.rotate(Math.PI + (Math.PI / 2) * v.pipe);
     const pl = v.def ? pipeLen(v) : 50;
-    g.fillStyle = '#5b5b5b'; g.fillRect(0, -3 * m, pl, 6 * m); g.fillStyle = '#333'; g.fillRect(pl - 4, -4 * m, 6, 8 * m);
+    g.fillStyle = '#5b5b5b'; g.fillRect(0, -3 * m, pl, 6 * m); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, -2 * m, pl, 1.2 * m); g.fillStyle = '#333'; g.fillRect(pl - 4, -4 * m, 6, 8 * m);
     g.restore();
     if (v === driving || v.ai) { g.fillStyle = beacon(); g.beginPath(); g.arc(L / 2 - 14 * k, 0, 2.5, 0, 7); g.fill(); }
   },
@@ -5121,37 +5190,54 @@ function drawImpl(g, im) {
     g.fillStyle = '#555'; g.beginPath(); g.arc(d.len, 0, 3.5, 0, 7); g.fill();
   }
   drawShadow(g, dp, w);
-  const col = d.color;
+  const col = d.color, b = brandOf(im), ph = phaseOf(im), host = im.attached, sp = host ? Math.abs(host.speed) : 0, open = im.foldT === undefined || im.foldT > .95, t = performance.now() / 1000;
   switch (im.type) {
-    case 'cultivator': case 'cultivatorXL': case 'cultivatorXXL': {
-      g.fillStyle = shade(col, -30); g.fillRect(-dp / 2, -w / 2, 5, w); g.fillRect(dp / 2 - 6, -w / 2, 5, w);
+    case 'cultivator': case 'cultivatorXL': case 'cultivatorXXL': {   // Tiger-Mate: S-tine shanks in staggered rows, rolling baskets behind
+      for (const s of [-1, 1]) tyre(g, dp / 2 - 9, s * (Math.min(w, d.wF) / 2 - 6) - 3, 8, 6, ph, '#9aa0a6', s);   // centre gauge wheels
+      if (open) for (const s of [-1, 1]) tyre(g, dp / 2 - 8, s * (w / 2 - 4) - 2.5, 7, 5, ph, '#9aa0a6', s);   // wing gauge wheels
+      g.fillStyle = sh(col, -30); g.fillRect(-dp / 2, -w / 2, 5, w); g.fillRect(dp / 2 - 6, -w / 2, 5, w);
       g.fillStyle = col; g.fillRect(-dp / 2 + 2, -w / 2, dp - 4, 4); g.fillRect(-dp / 2 + 2, w / 2 - 4, dp - 4, 4); g.fillRect(-4, -w / 2, 8, w);
-      g.fillStyle = '#333';
-      for (let r = 0; r < 3; r++) for (let y = -w / 2 + 6 + r * 3; y < w / 2 - 4; y += 9) g.fillRect(-dp / 2 + 2 + r * (dp - 6) / 2, y, 3, 3);
-      if (im.foldT < .95) { g.fillStyle = shade(col, -15); const ww = (d.wU - w) / 2 * .25 + 4; g.fillRect(-dp / 2 + 3, -w / 2, dp - 6, ww); g.fillRect(-dp / 2 + 3, w / 2 - ww, dp - 6, ww); }
+      for (const s of [-1, 1]) g.fillRect(-dp / 2 + 2, s * w / 2 - (s > 0 ? 4 : 0), dp - 4, 4);
+      g.fillStyle = col; for (let r = 0; r < 3; r++) g.fillRect(-dp / 2 + 3 + r * (dp - 8) / 2, -w / 2, 2, w);   // toolbars
+      g.strokeStyle = '#2a2a2a'; g.lineWidth = 1.4; g.beginPath();
+      for (let r = 0; r < 3; r++) for (let y = -w / 2 + 5 + r * 3; y < w / 2 - 3; y += 9) { const x = -dp / 2 + 4 + r * (dp - 8) / 2; g.moveTo(x, y); g.quadraticCurveTo(x - 3, y + 1, x - 4, y + 3); } g.stroke();   // S-tines
+      g.fillStyle = '#3b3b3b'; g.fillRect(-dp / 2 - 6, -w / 2 + 2, 5, w - 4);   // rolling basket
+      g.fillStyle = '#7d8287'; const bo = ((ph % 3) + 3) % 3; for (let x = -dp / 2 - 6 + bo * .4; x < -dp / 2 - 1; x += 1.3) g.fillRect(x, -w / 2 + 2, .6, w - 4);
+      if (!open) { g.fillStyle = sh(col, -15); const ww = (d.wU - w) / 2 * .25 + 4; g.fillRect(-dp / 2 + 3, -w / 2, dp - 6, ww); g.fillRect(-dp / 2 + 3, w / 2 - ww, dp - 6, ww); }
       break;
     }
-    case 'seeder': case 'seederXL': case 'seederXXL': {
-      g.fillStyle = '#333'; g.fillRect(-dp / 2, -w / 2, 6, w);
-      for (let y = -w / 2 + 4; y < w / 2 - 2; y += 7) { g.fillStyle = '#777'; g.fillRect(-dp / 2 - 1, y, 8, 3); }
-      g.fillStyle = col; roundRect(g, -dp / 2 + 7, -d.wF / 2 + 4, dp - 9, d.wF - 8, 4);
-      g.fillStyle = CROPS[im.seed].hopper; g.fillRect(-dp / 2 + 11, -d.wF / 2 + 9, dp - 17, d.wF - 18);
-      g.fillStyle = shade(col, 30); g.fillRect(-dp / 2 + 7, -1, dp - 9, 2);
-      if (im.foldT < .95) { g.fillStyle = shade(col, -25); g.fillRect(-dp / 2, -w / 2, 10, 6); g.fillRect(-dp / 2, w / 2 - 6, 10, 6); }
+    case 'seeder': case 'seederXL': case 'seederXXL': {   // JD drill: row units of disc openers + press wheels, seed boxes, fold markers
+      g.fillStyle = '#2b2b2b'; g.fillRect(-dp / 2 + 2, -w / 2, 5, w);
+      for (let y = -w / 2 + 4; y < w / 2 - 2; y += 7) { g.fillStyle = '#5a5e62'; g.beginPath(); g.ellipse(-dp / 2 + 4, y + 1.5, 2.6, 1.2, .5, 0, 7); g.fill(); g.fillStyle = '#1b1b1b'; g.fillRect(-dp / 2 - 2, y + .5, 3, 2); }
+      g.fillStyle = sh(col, -30); g.fillRect(-dp / 2 + 7, -w / 2, 3, w);
+      if (open) { g.strokeStyle = '#d8d8d8'; g.lineWidth = 1; g.beginPath(); for (const s of [-1, 1]) { g.moveTo(-dp / 2 + 8, s * w / 2); g.lineTo(-dp / 2 + 12, s * (w / 2 + 8)); } g.stroke(); g.fillStyle = '#555'; for (const s of [-1, 1]) { g.beginPath(); g.arc(-dp / 2 + 12, s * (w / 2 + 8), 2, 0, 7); g.fill(); } }   // row markers
+      for (const s of [-1, 1]) tyre(g, -4, s * (d.wF / 2 - 2) - 3, 9, 6, ph, b.rim, s);
+      g.fillStyle = col; roundRect(g, -dp / 2 + 9, -d.wF / 2 + 4, dp - 11, d.wF - 8, 4);
+      g.fillStyle = CROPS[im.seed].hopper; g.fillRect(-dp / 2 + 12, -d.wF / 2 + 8, dp - 17, d.wF - 16);
+      g.fillStyle = b.rim; g.fillRect(-dp / 2 + 9, -d.wF / 2 + 4, dp - 11, 1.5); g.fillRect(-dp / 2 + 9, d.wF / 2 - 5.5, dp - 11, 1.5);   // JD yellow trim
+      g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = -d.wF / 2 + 14; y < d.wF / 2 - 10; y += 12) g.fillRect(-dp / 2 + 12, y, dp - 17, 1);   // lid seams
+      if (!open) { g.fillStyle = sh(col, -25); g.fillRect(-dp / 2, -w / 2, 10, 6); g.fillRect(-dp / 2, w / 2 - 6, 10, 6); }
       break;
     }
-    case 'sprayer': {
-      g.strokeStyle = '#444'; g.lineWidth = 3; g.beginPath(); g.moveTo(-dp / 2 + 3, -w / 2); g.lineTo(-dp / 2 + 3, w / 2); g.stroke();
-      g.fillStyle = '#9fd3ff'; for (let y = -w / 2 + 4; y < w / 2; y += 10) g.fillRect(-dp / 2 + 1, y, 3, 2);
-      g.fillStyle = '#222'; g.fillRect(-6, -d.wF / 2 - 2, 14, 6); g.fillRect(-6, d.wF / 2 - 4, 14, 6);
+    case 'sprayer': {   // Hardi: white tank on a frame, truss booms with nozzles
+      g.strokeStyle = '#555'; g.lineWidth = 2; g.beginPath(); g.moveTo(-dp / 2 + 2, -w / 2); g.lineTo(-dp / 2 + 2, w / 2); g.moveTo(-dp / 2 + 6, -w / 2 + 4); g.lineTo(-dp / 2 + 6, w / 2 - 4); g.stroke();
+      g.lineWidth = .8; g.beginPath(); for (let y = -w / 2 + 4, z = 0; y < w / 2 - 4; y += 6, z ^= 1) { g.moveTo(-dp / 2 + 2, y); g.lineTo(-dp / 2 + 6, y + 6); } g.stroke();   // truss
+      g.fillStyle = '#9fd3ff'; for (let y = -w / 2 + 3; y < w / 2; y += 6) g.fillRect(-dp / 2, y, 2, 1.6);   // nozzles
+      for (const s of [-1, 1]) tyre(g, -7, s * (d.wF / 2) - (s > 0 ? 5 : 1), 14, 6, ph, '#9aa0a6', s);
+      g.fillStyle = '#c0392b'; g.fillRect(-dp / 2 + 5, -6, dp - 6, 12);   // red chassis
       g.fillStyle = col; g.beginPath(); g.ellipse(2, 0, dp / 2 - 2, d.wF / 2 - 8, 0, 0, 7); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(4, 3, dp / 2 - 6, d.wF / 2 - 14, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(4, 3, dp / 2 - 6, d.wF / 2 - 14, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(-1, -4, dp / 2 - 8, 2.5, 0, 0, 7); g.fill();
+      g.fillStyle = '#c0392b'; g.beginPath(); g.arc(4, 0, 3.2, 0, 7); g.fill(); g.fillStyle = '#7a1f17'; g.beginPath(); g.arc(4, 0, 1.6, 0, 7); g.fill();   // fill lid
       break;
     }
     case 'trailer': case 'cart': {
-      g.fillStyle = '#1d1d1d'; g.fillRect(-14, -w / 2 - 4, 28, 6); g.fillRect(-14, w / 2 - 2, 28, 6);
+      const cart = im.type === 'cart';
+      for (const s of [-1, 1]) { if (cart) tyre(g, -18, s > 0 ? w / 2 - 3 : -w / 2 - 7, 36, 10, ph, '#c9ced3', s); else { tyre(g, -15, s > 0 ? w / 2 - 2 : -w / 2 - 4, 13, 6, ph, '#c9ced3', s); tyre(g, 2, s > 0 ? w / 2 - 2 : -w / 2 - 4, 13, 6, ph, '#c9ced3', s); } }
       g.fillStyle = col; roundRect(g, -dp / 2, -w / 2, dp, w, 3);
+      g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = -dp / 2 + 6; x < dp / 2 - 4; x += 8) { g.fillRect(x, -w / 2, 1.5, 3); g.fillRect(x, w / 2 - 3, 1.5, 3); }   // side ribs
       g.fillStyle = shade(col, -40); g.fillRect(-dp / 2 + 4, -w / 2 + 4, dp - 8, w - 8);
+      if (cart) { g.save(); g.translate(dp / 2 - 6, -w / 2 + 4); g.rotate(-.75); g.fillStyle = '#7d8287'; g.fillRect(0, -3, 34, 6); g.fillStyle = '#5d6166'; g.fillRect(30, -4, 6, 8); g.restore(); }   // folded unload auger
       if (im.fill > 0) { g.fillStyle = CROPS[im.crop].ripe; const f = im.fill / im.cap; g.globalAlpha = .35 + .65 * Math.min(1, f * 1.5); g.fillRect(-dp / 2 + 4, -w / 2 + 4, dp - 8, w - 8); g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 0; k < 6; k++) g.fillRect(-dp / 2 + 8 + k * 10, -w / 2 + 8, 3, w - 16); }
       break;
     }
@@ -5170,11 +5256,20 @@ function drawImpl(g, im) {
       if (im.hasBoat) { const bd = VEH_DEFS[im.boatType]; BODY.boat(g, { kind: im.boatType, L: bd.L, W: bd.W, color: bd.color }, true); }
       break;
     }
-    case 'header': case 'headerXL': case 'headerXXL': {
+    case 'header': case 'headerXL': case 'headerXXL': {   // MacDon draper: knife, side drapers that run to the middle, a reel of bats
+      const run = sp > 1 && open, belt = run ? t * 40 : 0, rt = run ? t * 3 : 0;
       g.fillStyle = '#444'; g.fillRect(-dp / 2, -w / 2, dp, w);
       g.fillStyle = col; g.fillRect(-dp / 2 + 2, -w / 2 + 2, dp - 8, w - 4);
-      g.fillStyle = shade(col, -40); for (let y = -w / 2 + 6; y < w / 2 - 4; y += 10) g.fillRect(-dp / 2 + 4, y, dp - 12, 3);
+      const dx = -dp / 2 + 6, dw = dp - 14;   // drapers (belts) — slats move toward the centre feed
+      g.fillStyle = '#2b2b2b'; g.fillRect(dx, -w / 2 + 6, dw, w - 12); g.fillStyle = '#5a5a5a';
+      for (const s of [-1, 1]) for (let y0 = 6 + ((belt % 6) + 6) % 6; y0 < w / 2 - 6; y0 += 6) { const y = s * (w / 2 - y0); if (Math.abs(y) > 7) g.fillRect(dx, y - .6, dw, 1.2); }
+      g.fillStyle = '#3a3a3a'; g.fillRect(dx, -7, dw, 14); g.fillStyle = '#666'; for (let x = dx + ((belt % 5) + 5) % 5; x < dx + dw; x += 5) g.fillRect(x, -7, 1.2, 14);   // centre feed belt
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(dx + dw * .3, -w / 2 + 3, dw * .1, w - 6);   // reel shadow
+      g.strokeStyle = '#e9e9e9'; g.lineWidth = 1.2; g.beginPath();
+      for (let q = 0; q < 6; q++) { const a = rt + q * Math.PI / 3, x = dx + dw / 2 + Math.cos(a) * dw * .45; if (Math.sin(a) > -.2) { g.moveTo(x, -w / 2 + 4); g.lineTo(x, w / 2 - 4); } } g.stroke();   // reel bats
+      g.fillStyle = col; g.fillRect(dx + dw * .2, -w / 2 + 2, dw * .6, 3); g.fillRect(dx + dw * .2, w / 2 - 5, dw * .6, 3);   // reel arms
       g.fillStyle = '#aaa'; g.fillRect(dp / 2 - 5, -w / 2, 4, w);
+      g.fillStyle = '#ddd'; for (let y = -w / 2 + 2; y < w / 2 - 2; y += 3) { g.beginPath(); g.moveTo(dp / 2 - 1, y); g.lineTo(dp / 2 + 1.6, y + 1.5); g.lineTo(dp / 2 - 1, y + 3); g.fill(); }   // knife guards
       g.fillStyle = '#ddd'; g.beginPath(); g.moveTo(dp / 2, -w / 2); g.lineTo(dp / 2 + 8, -w / 2 + 3); g.lineTo(dp / 2, -w / 2 + 7); g.fill(); g.beginPath(); g.moveTo(dp / 2, w / 2); g.lineTo(dp / 2 + 8, w / 2 - 3); g.lineTo(dp / 2, w / 2 - 7); g.fill();
       break;
     }
@@ -7522,6 +7617,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 71, sum: ['🚜', 'Real-looking tractors, combines and tools'], items: [
+    ['🚜', 'Machines that look the part', 'Tractors, combines and tools now wear their real makers’ colours — John Deere green and yellow, Case IH red, Claas green and white — with treaded tyres that roll, Quadtrac rubber tracks, cab lights, mirrors, steps and a smoking stack.'],
+    ['🌾', 'Working parts', 'Combine reels turn, drapers run to the middle, the straw spreader spins, cultivators show their S-tines and rolling baskets, drills show their row units and the grain cart carries its unload auger.'],
+  ] },
   { v: 70, sum: ['✨', 'Looks & sounds: dust, coins, birds and engines'], items: [
     ['✨', 'Feel the field work', 'Dust rolls up behind the cultivator, seed scatters from the drill, spray drifts off the booms and chaff flies out of the combine.'],
     ['💰', 'Cha-ching!', 'Selling grain bursts with gold coins, your money counts up, and every payday pops up a green +$ next to your cash.'],
