@@ -5207,7 +5207,7 @@ function drawCar(g, c) {
   g.restore();
 }
 function drawImpl(g, im) {
-  const d = im.def, w = curW(im), dp = d.depth;
+  const d = im.def, dp = d.depth, fa = (1 - (im.foldT === undefined ? 1 : im.foldT)) * (Math.PI / 2 + .2), w = d.fold && d.wU > d.wF ? d.wF + (d.wU - d.wF) * Math.max(0, Math.cos(fa)) : curW(im);
   g.save(); g.translate(im.x, im.y); g.rotate(im.angle);
   if (!d.rigid) {
     g.strokeStyle = '#2b2b2b'; g.lineWidth = 4; g.beginPath(); g.moveTo(dp / 2, 0); g.lineTo(d.len, 0); g.stroke();
@@ -5313,7 +5313,11 @@ function drawPerson(g, x, y, a, o) {
   const s = o.kid ? .75 : o.big ? 1.2 : 1; g.scale(s, s);
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(3, 4, 8, 6, 0, 0, 7); g.fill();
   g.rotate(a);
-  g.fillStyle = o.shirt; roundRect(g, -5, -8, 10, 16, 4);
+  const sw = o.walk ? Math.sin(o.walk) * 2.5 : 0;
+  g.fillStyle = o.boots || '#4a3220'; g.beginPath(); g.ellipse(2 + sw, -3.4, 2.6, 1.8, 0, 0, 7); g.ellipse(2 - sw, 3.4, 2.6, 1.8, 0, 0, 7); g.fill();   // boot toes
+  for (const sy of [-1, 1]) { g.fillStyle = o.shirt; g.beginPath(); g.ellipse(-.5 - sy * sw * .6, sy * 7.6, 4.2, 2.3, 0, 0, 7); g.fill(); g.fillStyle = o.skin; g.beginPath(); g.arc(3 - sy * sw * .6, sy * 7.8, 1.9, 0, 7); g.fill(); }   // arms + hands
+  g.fillStyle = o.shirt; g.beginPath(); g.ellipse(-.5, 0, 5.2, 8.2, 0, 0, 7); g.fill();   // shoulders
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = .8; g.stroke();
   if (o.pattern === 'plaid') { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(-4, -7, 1.4, 14); g.fillRect(2, -7, 1.4, 14); g.fillRect(-5, -4, 10, 1.4); g.fillRect(-5, 3, 10, 1.4); }
   else if (o.pattern === 'stripes') { g.fillStyle = 'rgba(255,255,255,.4)'; for (let k = -6; k < 8; k += 4) g.fillRect(-5, k, 10, 1.6); }
   else if (o.pattern === 'overalls') { g.fillStyle = o.pants; g.fillRect(-5, -5.5, 10, 2.2); g.fillRect(-5, 3.3, 10, 2.2); }
@@ -5321,7 +5325,8 @@ function drawPerson(g, x, y, a, o) {
   if (o.hairStyle === 'long') { g.fillStyle = o.hair; g.beginPath(); g.ellipse(-4.5, 0, 5, 6.5, 0, 0, 7); g.fill(); }
   else if (o.hairStyle === 'pigtails') { g.fillStyle = o.hair; g.beginPath(); g.arc(-3, -7, 2.6, 0, 7); g.arc(-3, 7, 2.6, 0, 7); g.fill(); }
   else if (o.hairStyle === 'bun') { g.fillStyle = o.hair; g.beginPath(); g.arc(-6.5, 0, 3, 0, 7); g.fill(); }
-  g.fillStyle = o.skin; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill();
+  g.fillStyle = o.skin; g.beginPath(); g.arc(0, 0, 6.5, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = .7; g.stroke();
+  g.beginPath(); g.arc(6.4, 0, 1.4, 0, 7); g.fill();   // nose
   if (o.hat === 'cap') { g.fillStyle = o.hatColor; g.beginPath(); g.arc(-.5, 0, 5.5, 0, 7); g.fill(); g.fillRect(3, -3.5, 5, 7); }
   else if (o.hat === 'straw') { g.fillStyle = '#e3c16f'; g.beginPath(); g.arc(0, 0, 8.5, 0, 7); g.fill(); g.fillStyle = '#c9a24e'; g.beginPath(); g.arc(0, 0, 4.5, 0, 7); g.fill(); }
   else if (o.hat === 'cowboy') { g.fillStyle = o.hatColor; g.beginPath(); g.ellipse(0, 0, 9.5, 7.5, 0, 0, 7); g.fill(); g.fillStyle = shade(o.hatColor, -30); g.beginPath(); g.ellipse(0, 0, 4.5, 3.5, 0, 0, 7); g.fill(); }
@@ -7649,6 +7654,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 74, sum: ['🧑‍🌾', 'Better-looking people, smoother 3D and real folding'], items: [
+    ['🧑‍🌾', 'Better-looking people', 'Everyone in 3D now has a real face — eyes, brows, nose, ears and a smile — plus shoulders, hands, boots, belts, plaid and striped shirts, overall bibs, and better hats and hair. Top-down people have arms, hands and boots too.'],
+    ['🔧', 'Tools fold like the real thing', 'Wide tools now fold their wings up on hinges for the road, and sprayer booms swing forward along the tank, instead of just getting shorter.'],
+    ['✨', 'Smoother 3D', 'Machines and animals in 3D have rounded edges instead of sharp blocks.'],
+  ] },
   { v: 73, sum: ['🕰️', 'Every era’s machines look the part, in 2D and 3D'], items: [
     ['📻', '1950s machines', 'Farmall red with red wheels, a Massey-Harris in red with yellow wheels, an orange Allis-Chalmers, a green John Deere 55 and the lime-green Steiger. Old combines have an open platform and umbrella instead of a cab, and Farmalls have their tricycle front, pan seat and steering wheel in 3D.'],
     ['🐴', 'Pioneer and dinosaur wheels', 'In the 1880s, wagons and tools roll on wooden spoked wheels with iron tyres, and the spreader is a real box spreader with a beater. In dinosaur times the wheels are stone.'],
@@ -9585,27 +9595,66 @@ function exitHouse() {
   saveGame();
 }
 // ---------- little 3D models ----------
-function mkPerson(look, s) {
+const PATTERN_TEX = {};
+function patternMat(col, pat) {   // plaid or striped shirt fabric, painted once per colour
+  const key = col + pat; if (!PATTERN_TEX[key]) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 64, 64);
+    if (pat === 'plaid') { g.fillStyle = 'rgba(0,0,0,.25)'; for (let k = 0; k < 64; k += 16) { g.fillRect(k, 0, 5, 64); g.fillRect(0, k, 64, 5); } g.fillStyle = 'rgba(255,255,255,.18)'; for (let k = 8; k < 64; k += 16) { g.fillRect(k, 0, 1.5, 64); g.fillRect(0, k, 64, 1.5); } }
+    else { g.fillStyle = 'rgba(255,255,255,.45)'; for (let k = 0; k < 64; k += 10) g.fillRect(0, k, 64, 4); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); PATTERN_TEX[key] = t;
+  }
+  return new THREE.MeshLambertMaterial({ map: PATTERN_TEX[key] });
+}
+function mkPerson(look, s) {   // a friendly farm person: boots, belt, shoulders, hands, a real face, hair and hats
   const g = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c || '#888' });
-  const legs = []; for (const sx of [-.09, .09]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.13, .5, .14), M(look.pants || '#2c3e66')); l.geometry.translate(0, -.25, 0); l.position.set(sx, .5, 0); g.add(l); legs.push(l); }
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .55, 12), M(look.shirt)); body.position.y = .78; g.add(body);
-  if (look.apron) { const a = new THREE.Mesh(new THREE.BoxGeometry(.3, .5, .05), M('#f4f4f4')); a.position.set(0, .7, .2); g.add(a); }
-  const arms = []; for (const sx of [-.27, .27]) { const a = new THREE.Mesh(new THREE.BoxGeometry(.1, .45, .1), M(look.shirt)); a.geometry.translate(0, -.2, 0); a.position.set(sx, 1.02, 0); g.add(a); arms.push(a); }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.19, 16, 12), M(look.skin || '#e8c27a')); head.position.y = 1.25; g.add(head);
-  const eyes = new THREE.MeshBasicMaterial({ color: '#222' }); for (const sx of [-.07, .07]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 6), eyes); e.position.set(sx, 1.28, .17); g.add(e); }
-  if (look.hat === 'straw' || look.hat === 'cowboy') { const hc = look.hat === 'straw' ? '#e3c16f' : (look.hatColor || '#5d4037'); const b = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .03, 20), M(hc)); b.position.y = 1.37; g.add(b); const c = new THREE.Mesh(new THREE.CylinderGeometry(.17, .2, .16, 16), M(hc)); c.position.y = 1.45; g.add(c); }
-  else if (look.hat === 'cap' || look.hat === 'beanie') { const c = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 8, 0, 7, 0, 1.6), M(look.hatColor || '#c0392b')); c.position.y = 1.27; g.add(c); if (look.hat === 'cap') { const v = new THREE.Mesh(new THREE.BoxGeometry(.24, .02, .16), M(look.hatColor || '#c0392b')); v.position.set(0, 1.3, .2); g.add(v); } }
-  else { const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 8, 0, 7, 0, 1.5), M(look.hair || '#5a3a1a')); h.position.y = 1.27; h.rotation.x = -.25; g.add(h);
-    if (look.hairStyle === 'long' || look.hairStyle === 'pigtails') { const b = new THREE.Mesh(new THREE.BoxGeometry(.34, .36, .12), M(look.hair || '#5a3a1a')); b.position.set(0, 1.12, -.14); g.add(b); }
-    if (look.hairStyle === 'bun') { const b = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), M(look.hair)); b.position.set(0, 1.42, -.12); g.add(b); } }
+  const skin = look.skin || '#e8c27a', shirt = look.shirt || '#2f5d9a', pants = look.pants || '#2c3e66', hair = look.hair || '#5a3a1a', hatC = look.hatColor || '#c0392b';
+  const shirtM = look.pattern === 'plaid' || look.pattern === 'stripes' ? patternMat(shirt, look.pattern) : M(shirt), skinM = M(skin), hairM = M(hair);
+  const mesh = (geo, mat, x, y, z, par) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (par || g).add(m); return m; };
+  const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 4, 10), sph = (r, a, b) => new THREE.SphereGeometry(r, a || 14, b || 10);
+  // legs swing from the hip: trousers + boots
+  const legs = []; for (const sx of [-.085, .085]) { const p = new THREE.Group(); p.position.set(sx, .52, 0); g.add(p); mesh(capsule(.068, .34), M(pants), 0, -.23, 0, p); mesh(RBOX(.13, .09, .22, true), M(look.boots || '#4a3220'), 0, -.47, .035, p); legs.push(p); }
+  mesh(RBOX(.3, .14, .19, true), M(pants), 0, .56, 0);   // hips
+  // torso: tapered shirt, rounded shoulders, belt, collar
+  mesh(new THREE.CylinderGeometry(.185, .155, .44, 16), shirtM, 0, .8, 0);
+  const shd = mesh(new THREE.SphereGeometry(.185, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), shirtM, 0, 1.02, 0); shd.scale.set(1.15, .45, .85);
+  mesh(new THREE.CylinderGeometry(.158, .158, .045, 16), M('#3b2a1a'), 0, .6, 0); mesh(RBOX(.05, .04, .02, true), M('#d8c27a'), 0, .6, .158);   // belt + buckle
+  const col = mesh(new THREE.TorusGeometry(.075, .022, 6, 14), M(shade(shirt[0] === '#' ? shirt : '#2f5d9a', 25)), 0, 1.06, 0); col.rotation.x = Math.PI / 2;
+  if (look.pattern === 'overalls') { mesh(RBOX(.2, .2, .035, true), M(pants), 0, .82, .16); for (const sx of [-.07, .07]) { mesh(new THREE.BoxGeometry(.035, .22, .02), M(pants), sx, .97, .14); mesh(new THREE.BoxGeometry(.035, .3, .02), M(pants), sx, .92, -.16); mesh(sph(.015), M('#d8c27a'), sx, .9, .18); } }
+  if (look.apron) mesh(RBOX(.3, .45, .03, true), M('#f4f4f4'), 0, .72, .17);
+  // arms swing from the shoulder: sleeve + hand
+  const arms = []; for (const sx of [-.235, .235]) { const p = new THREE.Group(); p.position.set(sx, 1.0, 0); p.rotation.z = sx > 0 ? .08 : -.08; g.add(p); mesh(capsule(.052, .28), shirtM, 0, -.19, 0, p); mesh(sph(.055), skinM, 0, -.41, .01, p); arms.push(p); }
+  // neck + head with a face
+  mesh(new THREE.CylinderGeometry(.06, .065, .09, 10), skinM, 0, 1.1, 0);
+  const head = mesh(sph(.19, 18, 14), skinM, 0, 1.26, 0); head.scale.set(1, 1.06, .98);
+  for (const sx of [-1, 1]) { const ear = mesh(sph(.045), skinM, sx * .185, 1.25, -.01); ear.scale.set(.45, 1, .75); }
+  mesh(sph(.034), M(shade(skin[0] === '#' ? skin : '#e8c27a', -18)), 0, 1.235, .185);   // nose
+  for (const sx of [-1, 1]) { mesh(sph(.03, 10, 8), M('#ffffff'), sx * .066, 1.29, .16); mesh(sph(.017, 8, 6), new THREE.MeshBasicMaterial({ color: '#2a1d14' }), sx * .066, 1.29, .185);
+    const br = mesh(new THREE.BoxGeometry(.065, .016, .02), hairM, sx * .066, 1.34, .172); br.rotation.z = -sx * .12; }
+  const mouth = mesh(new THREE.TorusGeometry(.04, .009, 4, 10, Math.PI), M('#9b3b3b'), 0, 1.19, .172); mouth.rotation.z = Math.PI;   // a smile
+  for (const sx of [-1, 1]) { const ch = mesh(sph(.03), new THREE.MeshLambertMaterial({ color: '#f29a8a', transparent: true, opacity: .35 }), sx * .11, 1.22, .15); ch.scale.z = .4; }
+  // hair (always a little shows under a hat) and hats
+  const hairCap = (open) => { const h = mesh(new THREE.SphereGeometry(.2, 18, 10, 0, Math.PI * 2, 0, open), hairM, 0, 1.275, -.01); h.rotation.x = -.3; return h; };
+  if (look.hat) mesh(RBOX(.3, .14, .1, true), hairM, 0, 1.24, -.13); else {
+    const st = look.hairStyle; if (st === 'buzz') { const h = hairCap(1.3); h.scale.setScalar(.99); } else if (st === 'curly') { hairCap(1.45); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; mesh(sph(.065, 8, 6), hairM, Math.cos(a) * .16, 1.35 + Math.sin(k * 1.7) * .03, Math.sin(a) * .14 - .03); } } else hairCap(1.5);
+    if (st === 'long') { mesh(RBOX(.36, .4, .12, true), hairM, 0, 1.1, -.13); for (const sx of [-1, 1]) mesh(RBOX(.07, .3, .12, true), hairM, sx * .17, 1.15, -.02); }
+    if (st === 'pigtails') for (const sx of [-1, 1]) { mesh(sph(.07), hairM, sx * .2, 1.22, -.06); mesh(capsule(.045, .12), hairM, sx * .22, 1.1, -.06); }
+    if (st === 'bun') mesh(sph(.085), hairM, 0, 1.43, -.12);
+  }
+  if (look.hat === 'straw' || look.hat === 'cowboy') {
+    const hc = look.hat === 'straw' ? '#e3c16f' : hatC, b = mesh(new THREE.CylinderGeometry(.36, .36, .025, 24), M(hc), 0, 1.37, 0);
+    if (look.hat === 'cowboy') { b.scale.z = .82; for (const sx of [-1, 1]) { const curl = mesh(new THREE.CylinderGeometry(.08, .08, .3, 8, 1, true, 0, Math.PI), M(hc), sx * .33, 1.42, 0); curl.rotation.x = Math.PI / 2; curl.rotation.y = sx > 0 ? Math.PI : 0; } }
+    mesh(new THREE.CylinderGeometry(.17, .2, .17, 18), M(hc), 0, 1.46, 0); mesh(new THREE.CylinderGeometry(.202, .202, .04, 18), M(look.hat === 'straw' ? '#a0522d' : shade(hc[0] === '#' ? hc : '#5d4037', -30)), 0, 1.4, 0);
+    if (look.hat === 'cowboy') mesh(new THREE.BoxGeometry(.03, .03, .2), M(shade(hc[0] === '#' ? hc : '#5d4037', -25)), 0, 1.545, 0);   // crease
+  } else if (look.hat === 'cap') { const c = mesh(new THREE.SphereGeometry(.205, 18, 10, 0, Math.PI * 2, 0, 1.55), M(hatC), 0, 1.27, 0); c.rotation.x = -.1; const v = mesh(RBOX(.24, .025, .17, true), M(hatC), 0, 1.31, .22); v.rotation.x = .12; mesh(sph(.025), M(hatC), 0, 1.475, 0); }
+  else if (look.hat === 'beanie') { mesh(new THREE.SphereGeometry(.205, 18, 10, 0, Math.PI * 2, 0, 1.6), M(hatC), 0, 1.28, 0); const cuff = mesh(new THREE.TorusGeometry(.195, .035, 6, 20), M(shade(hatC[0] === '#' ? hatC : '#c0392b', -20)), 0, 1.3, 0); cuff.rotation.x = Math.PI / 2; mesh(sph(.06), M('#f4f4f4'), 0, 1.5, 0); }
   g.scale.setScalar(s || 1); g.userData = { legs, arms }; return g;
 }
 function mkCow(seed) {
   const g = new THREE.Group(), W = new THREE.MeshLambertMaterial({ color: '#f4f1ea' }), B = new THREE.MeshLambertMaterial({ color: '#2b2b2b' }), P = new THREE.MeshLambertMaterial({ color: '#f2a7a7' });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(.7, .6, 1.4), W); body.position.y = .85; g.add(body);
+  const body = new THREE.Mesh(RBOX(.7, .6, 1.4), W); body.position.y = .85; g.add(body);
   for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.72, .3 + ((seed + k) % 3) * .08, .3), B); s.position.set(0, .8 + ((seed * 7 + k) % 3) * .08, -.5 + k * .33 + ((seed + k) % 2) * .05); s.scale.x = 1.01; if ((seed + k) % 2) g.add(s); }
   const head = new THREE.Group(); head.position.set(0, 1.1, .8); g.add(head);
-  const hd = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .45), W); head.add(hd); const nose = new THREE.Mesh(new THREE.BoxGeometry(.38, .2, .12), P); nose.position.set(0, -.12, .26); head.add(nose);
+  const hd = new THREE.Mesh(RBOX(.42, .42, .45), W); head.add(hd); const nose = new THREE.Mesh(new THREE.BoxGeometry(.38, .2, .12), P); nose.position.set(0, -.12, .26); head.add(nose);
   for (const sx of [-.12, .12]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 6), B); e.position.set(sx, .06, .23); head.add(e); const h = new THREE.Mesh(new THREE.ConeGeometry(.04, .16, 6), new THREE.MeshLambertMaterial({ color: '#efe3c0' })); h.position.set(sx * 1.6, .26, -.05); head.add(h); const ear = new THREE.Mesh(new THREE.BoxGeometry(.16, .07, .1), W); ear.position.set(sx * 2.4, .12, -.05); head.add(ear); }
   for (const [lx, lz] of [[-.24, -.5], [.24, -.5], [-.24, .5], [.24, .5]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.14, .56, .14), W); l.position.set(lx, .28, lz); g.add(l); }
   const tail = new THREE.Mesh(new THREE.BoxGeometry(.05, .5, .05), W); tail.geometry.translate(0, -.25, 0); tail.position.set(0, 1.1, -.72); g.add(tail);
@@ -10693,6 +10742,19 @@ function animEra3D(g, o, t) {   // horses walk when the team moves and swish the
     else a.o.rotation.x = Math.sin(t * (run ? 6 : 1.6) + a.ph) * (run ? .25 : .4);
   }
 }
+const RBOX_CACHE = {};
+function RBOX(w, h, d, fresh) {   // a box with rounded edges and smooth shading (thin parts stay crisp boxes)
+  const mn = Math.min(w, h, d); if (mn < .07) return new THREE.BoxGeometry(w, h, d);
+  const key = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`; if (!fresh && RBOX_CACHE[key]) return RBOX_CACHE[key];
+  const r = Math.min(mn * .22, .14), n = 3, geo = new THREE.BoxGeometry(w, h, d, n, n, n), P = geo.attributes.position, N = geo.attributes.normal;
+  const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); c.set(clamp(v.x, -hx, hx), clamp(v.y, -hy, hy), clamp(v.z, -hz, hz));
+    const dv = v.sub(c), L = dv.length(); if (L < 1e-6) continue; dv.multiplyScalar(1 / L);
+    P.setXYZ(i, c.x + dv.x * r, c.y + dv.y * r, c.z + dv.z * r); N.setXYZ(i, dv.x, dv.y, dv.z);
+  }
+  P.needsUpdate = true; N.needsUpdate = true; if (!fresh) RBOX_CACHE[key] = geo; return geo;
+}
 function tyre3D(g, M, r, w, x, z, rim, A, k, opt) {   // a real tyre: lugged tread, coloured rim, hub — and it rolls with the ground
   opt = opt || {}; const piv = new THREE.Group(); piv.position.set(x, r, z); (opt.parent || g).add(piv);
   const cy = (rr, ww, c, seg) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, ww, seg || 18), M(c)); m.rotation.x = Math.PI / 2; piv.add(m); return m; };
@@ -10823,7 +10885,7 @@ function getInWords(v) {
   return rideOn(v) ? `${e} Get on the ${v.name}` : era === 'e1880' && v.cat !== 'combine' ? `${e} Drive the ${v.name}` : `${e} Get in the ${v.name}`;
 }
 function vehModel3D(v, k, M) {
-  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = eraCol(v), cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
+  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = eraCol(v), cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(RBOX(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
   const A3 = g.userData.anim || (g.userData.anim = []), b0 = brandOf(v), fut = era === 'e2080', S = sh, b = Object.assign({}, b0, { stripe: b0.stripe[0] === '#' ? b0.stripe : sh(col, -45) });
   const tyre = (r, w, x, z, rim, o) => fut ? null : tyre3D(g, M, r, w, x, z, rim || b.rim, A3, k, o);
   const cyl = (r, h, c, x, y, z, rx, rz, seg) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 12), M(c)); if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz; m.position.set(x, y, z); g.add(m); return m; };
@@ -10959,7 +11021,7 @@ function vehModel3D(v, k, M) {
 }
 function implModel3D(im, k, M) {
   const g = new THREE.Group(), d = im.def, dp = d.depth * k, col = toolCol(im) || '#c0392b', inner = new THREE.Group(); g.add(inner); g.userData.k = k;
-  const bx = (w, h, dd, c, x, y, z, p) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), M(c)); m.position.set(x, y, z); (p || g).add(m); return m; };
+  const bx = (w, h, dd, c, x, y, z, p) => { const m = new THREE.Mesh(RBOX(w, h, dd), M(c)); m.position.set(x, y, z); (p || g).add(m); return m; };
   if (!d.rigid) { const len = d.len * k; bx(len - dp / 2, .1, .1, '#2b2b2b', (len + dp / 2) / 2, .45, 0); const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .03, 6, 12), M('#555')); ring.rotation.x = Math.PI / 2; ring.position.set(len, .45, 0); g.add(ring); g.userData.ring = ring; }
   const t = im.type || '';
   // the working part is built 1 unit wide and stretched to the current (folded/unfolded) width each frame
@@ -10968,8 +11030,8 @@ function implModel3D(im, k, M) {
   if (/header/.test(t)) {   // MacDon draper: back sheet, floor, belts, knife + guards, dividers, a reel of bats that turns
     bx(.12, .9, 1, col, -dp * .45, .9, 0, inner); bx(dp, .08, 1, col, 0, .42, 0, inner); bx(dp * .8, .03, .96, '#2b2b2b', -dp * .02, .47, 0, inner);
     bx(.06, .06, 1, '#c9ced3', dp * .48, .42, 0, inner); for (let i = 0; i < 40; i++) bx(.12, .03, .006, '#ddd', dp * .52, .42, -.5 + (i + .5) / 40, inner);
-    for (const sz of [-.5, .5]) { bx(dp, .7, .01, col, 0, .75, sz, inner); const cone = new THREE.Mesh(new THREE.ConeGeometry(.12, .5, 4), M('#ddd')); cone.rotation.z = -Math.PI / 2; cone.position.set(dp * .62, .5, sz); inner.add(cone); }
-    bx(dp * .5, .05, .01, col, dp * .1, 1.3, -.48, inner); bx(dp * .5, .05, .01, col, dp * .1, 1.3, .48, inner);   // reel arms
+    for (const sz of [-.5, .5]) { bx(dp, .7, .01, col, 0, .75, sz, inner).userData.edge = sz; const cone = new THREE.Mesh(new THREE.ConeGeometry(.12, .5, 4), M('#ddd')); cone.rotation.z = -Math.PI / 2; cone.position.set(dp * .62, .5, sz); cone.userData.edge = sz; inner.add(cone); }
+    bx(dp * .5, .05, .01, col, dp * .1, 1.3, -.48, inner).userData.edge = -1; bx(dp * .5, .05, .01, col, dp * .1, 1.3, .48, inner).userData.edge = 1;   // reel arms
     const reel = new THREE.Group(); reel.position.set(dp * .25, 1.2, 0); inner.add(reel);
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1, 8), M('#e9e9e9')); tube.rotation.x = Math.PI / 2; reel.add(tube);
     for (let q = 0; q < 6; q++) { const a = q / 6 * Math.PI * 2; const bat = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 1), M('#e9e9e9')); bat.position.set(Math.cos(a) * .38, Math.sin(a) * .38, 0); reel.add(bat); for (let f = 0; f < 10; f++) { const fg = new THREE.Mesh(new THREE.BoxGeometry(.015, .18, .004), M('#f3c623')); fg.position.set(Math.cos(a) * .38, Math.sin(a) * .38 - .09, -.45 + f * .1); fg.rotation.z = a; reel.add(fg); } }
@@ -10977,7 +11039,7 @@ function implModel3D(im, k, M) {
   }
   else if (/cultivator/.test(t)) {   // Tiger-Mate: three toolbars of curved S-tines, sweeps, rolling basket, gauge wheels
     for (let r = 0; r < 3; r++) bx(.1, .1, 1, col, (r - 1) * dp * .3, .7, 0, inner);
-    bx(dp * .9, .08, .02, col, 0, .7, -.49, inner); bx(dp * .9, .08, .02, col, 0, .7, .49, inner); bx(dp * .9, .1, .03, col, 0, .72, 0, inner);
+    bx(dp * .9, .08, .02, col, 0, .7, -.49, inner).userData.edge = -1; bx(dp * .9, .08, .02, col, 0, .7, .49, inner).userData.edge = 1; bx(dp * .9, .1, .03, col, 0, .72, 0, inner);
     const n = 18; for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const z = -.5 + (i + .5 + (r % 2) * .5) / n; if (z > .5) continue; const x = (r - 1) * dp * .3;
       const s1 = bx(.04, .35, .25 / n, '#2a2a2a', x - .05, .5, z, inner); s1.rotation.z = .35; const s2 = bx(.04, .2, .25 / n, '#2a2a2a', x - .14, .25, z, inner); s2.rotation.z = -.4; bx(.14, .02, .6 / n, '#9aa0a6', x - .1, .12, z, inner); }
     const bk = new THREE.Group(); bk.position.set(-dp * .62, .22, 0); inner.add(bk); const core = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1, 6), M('#555')); core.rotation.x = Math.PI / 2; bk.add(core);
@@ -11031,6 +11093,18 @@ function implModel3D(im, k, M) {
   if (era === 'e2080') {   // 2080s tools and trailers float too: hide the tires, add a glow cushion on the floor
     g.traverse(m => { if (m.isMesh && m.geometry.type === 'CylinderGeometry' && m.material.color && m.material.color.getHexString() === '1d1d1d') m.visible = false; });
     const ring = new THREE.Mesh(new THREE.BoxGeometry(dp * .9, .03, .9), new THREE.MeshBasicMaterial({ color: '#00e5ff', transparent: true, opacity: .4 })); ring.position.y = -.45; inner.add(ring); }
+  if (d.fold && d.wU > d.wF && inner.children.length) {   // real folding: the wings swing up on hinges (sprayer booms swing forward along the tank)
+    const wF = d.wF * k, wing = (d.wU - d.wF) / 2 * k, side = /sprayer/.test(t), hx = side ? -dp * .45 : 0, hy = side ? 0 : .7;
+    inner.scale.z = wF; inner.traverse(m => { if (m.userData.edge) m.visible = false; });
+    const wings = [-1, 1].map(sz => {
+      const pv = new THREE.Group(); pv.position.set(hx, hy, sz * wF / 2); g.add(pv);
+      const w = inner.clone(); w.scale.z = wing; w.position.set(-hx, -hy, sz * wing / 2); pv.add(w);
+      w.traverse(m => { if (m.userData.edge) m.visible = Math.sign(m.userData.edge) === sz; if (m.userData.rate !== undefined && m !== w) (A3.work || (A3.work = [])).push(m); });
+      return { pv, sz };
+    });
+    g.userData.fold = f => { const a = (1 - f) * (side ? Math.PI / 2 : Math.PI / 2 + .2); for (const { pv, sz } of wings) { if (side) pv.rotation.y = sz * a; else pv.rotation.x = -sz * a; } };
+    g.userData.fold(im.foldT === undefined ? 1 : im.foldT); return g;
+  }
   g.userData.inner = inner; return g;
 }
 function buildShed3D(s) {
@@ -11146,7 +11220,7 @@ function buildShed3D(s) {
     // models
     for (const o of [...vehicles.filter(v => !v.npc || near(v)), ...impls]) {
       if (!near(o) && !models.has(o)) continue; const g = modelOf(o); animEra3D(g, o, performance.now() / 1000); const [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, (fl ? Math.sin(fl * Math.PI) * .9 : 0) + hoverLift(o, performance.now() / 1000), z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
-      if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.vfill) { const f = o.cap ? (o.fill || 0) / o.cap : 0; g.userData.vfill.visible = f > .02; g.userData.vfill.position.y = 2.2 + f * .5; } if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
+      if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.fold) g.userData.fold(o.foldT); else if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.vfill) { const f = o.cap ? (o.fill || 0) / o.cap : 0; g.userData.vfill.visible = f > .02; g.userData.vfill.position.y = 2.2 + f * .5; } if (g.userData.fill) { const f = o.def.cap ? (o.fill || 0) / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; }
     }
     me.visible = true;
     if (driving) {   // sit in the seat / cab of whatever you're driving
@@ -11855,8 +11929,8 @@ function openDesignBoard() {
   function model3D(it, o) {
     const k = 2 / TS;
     if (it.kind === 'veh') return vehModel3D(o, k, M);
-    if (it.kind === 'impl') { const g = implModel3D(o, k, M); if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.fill) { const f = o.def.cap ? o.fill / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; } return g; }
-    const g = new THREE.Group(), bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
+    if (it.kind === 'impl') { const g = implModel3D(o, k, M); if (g.userData.fold) g.userData.fold(o.foldT); else if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.fill) { const f = o.def.cap ? o.fill / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; } return g; }
+    const g = new THREE.Group(), bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(RBOX(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
     if (it.kind === 'person') { const p = mkPerson(it.look, it.look.kid ? .75 : it.look.big ? 1.15 : 1); p.rotation.y = Math.PI / 2; g.add(p); g.userData.person = p; return g; }
     const kk = it.key;
     if (kk === 'hen' || kk === 'henB') { const h = mkHen(kk === 'henB'); h.rotation.y = Math.PI / 2; g.add(h); }
@@ -11942,7 +12016,7 @@ function openDesignBoard() {
     (function loop(now) {
       if (!alive) return; const dt = Math.min(.05, (now - lt) / 1000), t = now / 1000; lt = now;
       if (mv) dist += dt * 25; const run = mv ? 25 : 0;
-      if (it.kind === 'impl') { o.foldT += clamp(fold - o.foldT, -dt * 1.5, dt * 1.5); if (m.userData.inner) m.userData.inner.scale.z = Math.max(.3, curW(o) * 2 / TS); }
+      if (it.kind === 'impl') { o.foldT += clamp(fold - o.foldT, -dt * 1.5, dt * 1.5); if (m.userData.fold) m.userData.fold(o.foldT); else if (m.userData.inner) m.userData.inner.scale.z = Math.max(.3, curW(o) * 2 / TS); }
       draw2D(c2, Object.assign(it, {}), Object.assign(o, it.kind === 'veh' ? { speed: run } : {}), t, dist); if (it.kind === 'impl') o.attached.speed = run;
       fake.x = dist; fake.speed = run; fake.attached.speed = run; animEra3D(m, fake, t); m.position.y = hoverLift(fake, t);
       if (m.userData.person) { const p = m.userData.person.userData, sw = mv ? Math.sin(t * 9) * .5 : 0; p.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); p.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
