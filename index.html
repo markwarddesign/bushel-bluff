@@ -4937,9 +4937,30 @@ const BRAND = {
 };
 const BRAND_OF = { tractor: 'jd', tractorAuto: 'jd', combineBig: 'jd', seeder: 'jd', seederXL: 'jd', seederXXL: 'jd', tractorBig: 'case', tractor4wd: 'case', combine: 'case', cultivator: 'case', cultivatorXL: 'case', cultivatorXXL: 'case', combineMega: 'claas' };
 const sh = (c, p) => (c && c[0] === '#' ? shade(c, p) : c);
-function brandOf(v) { const b = era === 'today' && !v.npc && BRAND[BRAND_OF[v.kind || v.type]]; return b || { rim: '#8d9296', stripe: 'rgba(0,0,0,.28)', roof: sh(v.color || '#888', 28), light: '#fff6c0' }; }
+const BRAND_ERA = {   // the real makes of each era: Farmall red with red wheels, Massey-Harris red with yellow wheels, Allis-Chalmers orange, Steiger lime green…
+  e1950: { tractor: { rim: '#c0392b', stripe: '#f2f2f2', roof: '#c0392b', light: '#fff6c0' }, tractorBig: { rim: '#c0392b', stripe: '#f2f2f2', roof: '#c0392b', light: '#fff6c0' },
+    tractor4wd: { rim: '#e8e8e8', stripe: '#1b1b1b', roof: '#e8e8e8', light: '#fff6c0' }, combine: { rim: '#e07020', stripe: '#1b1b1b', roof: '#e07020', light: '#fff6c0' },
+    combineBig: { rim: '#f5cf1b', stripe: '#f5cf1b', roof: '#b8202b', light: '#fff6c0' }, combineMega: { rim: '#f5cf1b', stripe: '#f5cf1b', roof: '#367c2b', light: '#fff6c0' } },
+};
+const FUTURE_TRIM = { rim: '#00e5ff', stripe: '#00e5ff', roof: '#1b2a3a', light: '#bff8ff' };
+const ERA_KIND = { e1950: { tractor4wd: '#7fb03a', combine: '#e07020', combineBig: '#b8202b', combineMega: '#367c2b' } };
+function eraCol(v) { return v.paint || (!v.npc && (ERA_KIND[era] || {})[v.kind]) || (ERA_COLORS[era] || {})[v.cat] || v.color || (v.def && v.def.color) || '#c0392b'; }
+const ERA_TOOL = { e1880: { cultivate: '#6b4a2e', seed: '#3f6b3a', fertilize: '#8a5a2b', harvest: '#b8892e', grain: '#3f6b3a' }, e1950: { cultivate: '#c0392b', seed: '#c0392b', fertilize: '#c0392b', harvest: '#c0392b', grain: '#c0392b' }, e2080: { all: '#e9f3ff' }, dino: { all: '#8a6a44' } };
+function toolCol(im) { const e = ERA_TOOL[era], d = im.def; if (!e || d.light || im.type === 'hopper' || im.type === 'boatTrailer') return d.color; return e[d.work || (d.grain ? 'grain' : '')] || e.all || d.color; }
+const oldWheels = () => era === 'e1880' || era === 'dino';
+function brandOf(v) {
+  if (v.npc) return { rim: '#8d9296', stripe: 'rgba(0,0,0,.28)', roof: sh(v.color || '#888', 28), light: '#fff6c0' };
+  const b = era === 'today' ? BRAND[BRAND_OF[v.kind || v.type]] : era === 'e2080' ? FUTURE_TRIM : (BRAND_ERA[era] || {})[v.kind || v.type];
+  return b || { rim: era === 'e1880' ? '#7a2a1a' : '#8d9296', stripe: 'rgba(0,0,0,.28)', roof: sh(v.color || '#888', 28), light: '#fff6c0' };
+}
 const phaseOf = o => ((o.x || 0) * Math.cos(o.angle || 0) + (o.y || 0) * Math.sin(o.angle || 0)) || 0;   // distance along its heading — makes tread roll
 function tyre(g, x, y, l, w, ph, rim, side) {   // a tyre seen from above: x,y top-left, l along travel, w across
+  if (oldWheels()) {   // a wooden wheel with an iron tyre — or a stone one, long, long ago
+    const stone = era === 'dino', ww = Math.max(2, w * .45), y0 = y + (w - ww) / 2; g.fillStyle = stone ? '#8d8a84' : '#7a5536'; g.beginPath(); g.roundRect(x, y0, l, ww, ww / 2); g.fill();
+    g.fillStyle = stone ? '#6d6a64' : '#3b3b3b'; g.fillRect(x + 1, y0, l - 2, .9); g.fillRect(x + 1, y0 + ww - .9, l - 2, .9);
+    if (!stone) { const st = l / 4, o = ((ph % st) + st) % st; g.fillStyle = '#5a3a1e'; for (let a = x + o; a < x + l - .5; a += st) g.fillRect(a, y0 + .9, .9, ww - 1.8); }
+    return;
+  }
   g.save(); g.fillStyle = '#161616'; g.beginPath(); g.roundRect(x, y, l, w, Math.min(l, w) * .32); g.fill(); g.clip();
   const st = Math.max(3, l / 5), o = ((ph % st) + st) % st; g.strokeStyle = '#363636'; g.lineWidth = Math.max(1, st * .34);
   g.beginPath(); for (let a = x + o - st; a < x + l + st; a += st) { g.moveTo(a, y); g.lineTo(a + st * .5, y + w / 2); g.lineTo(a, y + w); } g.stroke();
@@ -5081,12 +5102,16 @@ const BODY = {
     // walkway handrail + ladder up to the cab
     g.strokeStyle = '#d0d4d8'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L / 2 + 15 * k, -W / 2 + 2.5); g.lineTo(L / 2 - 23 * k, -W / 2 + 2.5); g.stroke();
     g.fillStyle = '#8a8f94'; for (let x = L / 2 - 30 * k; x < L / 2 - 23 * k; x += 2.2 * k) g.fillRect(x, -W / 2 - 1, 1.3 * k, 3);
+    if (era === 'e1950') {   // 1950s: an open operator's platform with a sun umbrella (the All-Crop is pulled by a tractor — no seat)
+      if (v.kind !== 'combine') { g.fillStyle = '#2b2b2b'; g.fillRect(L / 2 - 20 * k, -8 * m, 12 * k, 16 * m); g.fillStyle = '#e8d8a8'; g.beginPath(); g.arc(L / 2 - 14 * k, 0, 9 * m, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 1; g.beginPath(); for (let q = 0; q < 6; q++) { g.moveTo(L / 2 - 14 * k, 0); g.lineTo(L / 2 - 14 * k + Math.cos(q) * 9 * m, Math.sin(q) * 9 * m); } g.stroke(); }
+    } else {
     // cab: glass all round the front, roof with a row of work lights, mirrors
     g.fillStyle = '#1b1b1b'; roundRect(g, L / 2 - 23 * k, -12 * m, 18 * k, 24 * m, 3);
     g.fillStyle = 'rgba(170,215,250,.95)'; roundRect(g, L / 2 - 22 * k, -11 * m, 17 * k, 22 * m, 3);
     g.fillStyle = 'rgba(0,0,0,.35)'; roundRect(g, L / 2 - 21 * k, -9 * m, 12 * k, 18 * m, 2); g.fillStyle = b.roof; roundRect(g, L / 2 - 20.5 * k, -8.5 * m, 11 * k, 17 * m, 2);
     g.fillStyle = b.light; for (const y of [-.36, -.18, 0, .18, .36]) g.fillRect(L / 2 - 10 * k, y * 18 * m - 1, 1.4 * k, 2);
     mirrors(g, L / 2 - 8 * k, 11 * m, 3 * m);
+    }
     g.save(); g.translate(-6, -W / 2 + 3); g.rotate(Math.PI + (Math.PI / 2) * v.pipe);
     const pl = v.def ? pipeLen(v) : 50;
     g.fillStyle = '#5b5b5b'; g.fillRect(0, -3 * m, pl, 6 * m); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, -2 * m, pl, 1.2 * m); g.fillStyle = '#333'; g.fillRect(pl - 4, -4 * m, 6, 8 * m);
@@ -5190,7 +5215,7 @@ function drawImpl(g, im) {
     g.fillStyle = '#555'; g.beginPath(); g.arc(d.len, 0, 3.5, 0, 7); g.fill();
   }
   drawShadow(g, dp, w);
-  const col = d.color, b = brandOf(im), ph = phaseOf(im), host = im.attached, sp = host ? Math.abs(host.speed) : 0, open = im.foldT === undefined || im.foldT > .95, t = performance.now() / 1000;
+  const col = toolCol(im), b = brandOf(im), ph = phaseOf(im), host = im.attached, sp = host ? Math.abs(host.speed) : 0, open = im.foldT === undefined || im.foldT > .95, t = performance.now() / 1000;
   switch (im.type) {
     case 'cultivator': case 'cultivatorXL': case 'cultivatorXXL': {   // Tiger-Mate: S-tine shanks in staggered rows, rolling baskets behind
       for (const s of [-1, 1]) tyre(g, dp / 2 - 9, s * (Math.min(w, d.wF) / 2 - 6) - 3, 8, 6, ph, '#9aa0a6', s);   // centre gauge wheels
@@ -5219,7 +5244,14 @@ function drawImpl(g, im) {
       if (!open) { g.fillStyle = sh(col, -25); g.fillRect(-dp / 2, -w / 2, 10, 6); g.fillRect(-dp / 2, w / 2 - 6, 10, 6); }
       break;
     }
-    case 'sprayer': {   // Hardi: white tank on a frame, truss booms with nozzles
+    case 'sprayer': if (era !== 'today' && era !== 'e2080') {   // before sprayers: a box spreader with beaters flinging it out the back
+      for (const s of [-1, 1]) tyre(g, -6, s * (d.wF / 2) - (s > 0 ? 5 : 1), 12, 6, ph, b.rim, s);
+      g.fillStyle = col; roundRect(g, -dp / 2 + 4, -d.wF / 2 + 5, dp - 6, d.wF - 10, 2); g.fillStyle = sh(col, -35); g.fillRect(-dp / 2 + 7, -d.wF / 2 + 8, dp - 12, d.wF - 16);
+      g.fillStyle = '#6b4a2a'; g.fillRect(-dp / 2 + 7, -d.wF / 2 + 8, dp - 12, d.wF - 16); g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = -dp / 2 + 9; x < dp / 2 - 6; x += 5) g.fillRect(x, -d.wF / 2 + 8, 1, d.wF - 16);
+      g.fillStyle = '#3b3b3b'; g.fillRect(-dp / 2, -d.wF / 2 + 6, 4, d.wF - 12); g.fillStyle = '#888'; for (let y = -d.wF / 2 + 7 + (((ph * .6) % 3) + 3) % 3; y < d.wF / 2 - 6; y += 3) g.fillRect(-dp / 2, y, 4, .8);   // beater
+      break;
+    } // fall through: a modern sprayer
+    case 'sprayerModern': {   // Hardi: white tank on a frame, truss booms with nozzles
       g.strokeStyle = '#555'; g.lineWidth = 2; g.beginPath(); g.moveTo(-dp / 2 + 2, -w / 2); g.lineTo(-dp / 2 + 2, w / 2); g.moveTo(-dp / 2 + 6, -w / 2 + 4); g.lineTo(-dp / 2 + 6, w / 2 - 4); g.stroke();
       g.lineWidth = .8; g.beginPath(); for (let y = -w / 2 + 4, z = 0; y < w / 2 - 4; y += 6, z ^= 1) { g.moveTo(-dp / 2 + 2, y); g.lineTo(-dp / 2 + 6, y + 6); } g.stroke();   // truss
       g.fillStyle = '#9fd3ff'; for (let y = -w / 2 + 3; y < w / 2; y += 6) g.fillRect(-dp / 2, y, 2, 1.6);   // nozzles
@@ -7617,6 +7649,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 73, sum: ['🕰️', 'Every era’s machines look the part, in 2D and 3D'], items: [
+    ['📻', '1950s machines', 'Farmall red with red wheels, a Massey-Harris in red with yellow wheels, an orange Allis-Chalmers, a green John Deere 55 and the lime-green Steiger. Old combines have an open platform and umbrella instead of a cab, and Farmalls have their tricycle front, pan seat and steering wheel in 3D.'],
+    ['🐴', 'Pioneer and dinosaur wheels', 'In the 1880s, wagons and tools roll on wooden spoked wheels with iron tyres, and the spreader is a real box spreader with a beater. In dinosaur times the wheels are stone.'],
+    ['🤖', '2080s trim', 'Future machines glow with cyan trim to match.'],
+  ] },
   { v: 72, sum: ['🏠', 'The 3D shed got real machines too'], items: [
     ['🚜', 'Detailed 3D machines', 'In the 3D shed, tractors and combines now have lugged tyres with real-coloured rims that roll as you drive, Quadtrac and TerraTrac tracks, cab lights, mirrors, steps, exhaust stacks, an open grain tank, a spinning straw spreader and a reel that turns.'],
     ['🏍️', 'Four-wheelers, side-by-sides and trucks', 'Four-wheelers have racks, fenders and handlebars; side-by-sides have seats, a roll cage and a cargo box; trucks have treaded tyres, silver rims and mirrors.'],
@@ -10059,7 +10096,7 @@ function progress3D(C, P) {
     rocker3D(C, e, x, z, ry, i, () => { const n = npcById(e.id); if (n) talk3D(n); else toast(`${e.name}: "Proud of you, kiddo."`, 'eld', 'good'); }); });
   // 4. the heirloom tractor, a little model on the mantel
   const heir = vehicles.find(v => v.heir);
-  if (heir && C.mantel) { const [mx, my, mz] = C.mantel, col = heir.paint || '#c0392b', x = mx + .35;
+  if (heir && C.mantel) { const [mx, my, mz] = C.mantel, col = eraCol(heir), x = mx + .35;
     C.box(.26, .1, .13, col, x, my, mz); C.box(.11, .12, .12, col, x - .05, my + .1, mz); C.box(.09, .08, .005, '#a9d6f5', x - .05, my + .13, mz + .062);
     for (const [wx, r] of [[-.08, .07], [.09, .045]]) for (const wz of [-.075, .075]) { const w = C.cyl(r, .03, '#222', x + wx, my + r - .07, mz + wz); w.rotation.x = Math.PI / 2; w.position.y = my + r; }
     C.spot(mx + .5, mz + 1.1, .6, `🚜 ${heir.nick || 'Old Faithful'} (family heirloom)`, () => toast(`🚜 A little model of ${heir.nick || 'Old Faithful'} — the tractor that's been in the family for ${(fam.gen || 0) + 1} generation${fam.gen ? 's' : ''}`, 'heir', 'good')); }
@@ -10337,7 +10374,7 @@ function buildRC3D() {   // 🚜 drive a little radio-controlled tractor through
   const duck = new THREE.Group(); const db = new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), M('#f1c40f')); db.scale.set(1.2, .9, 1); db.position.y = .35; duck.add(db); const dh = new THREE.Mesh(new THREE.SphereGeometry(.25, 10, 8), M('#f1c40f')); dh.position.set(.35, .75, 0); duck.add(dh); box(.22, .06, .14, '#e67e22', .65, .72, 0, duck); duck.position.set(4.6, 0, 2); scene.add(duck); obs.push({ x: 4.6, z: 2, r: .55, g: duck });
   // the toy tractor (with an antenna — it's radio controlled!)
   const tr = new THREE.Group(); const body = new THREE.Group(); tr.add(body);
-  box(1.0, .35, .5, '#3a8f4f', .05, .38, 0, body); box(.5, .3, .42, '#3a8f4f', .3, .62, 0, body); const cab = box(.38, .42, .5, '#2b2b2b', -.22, .78, 0, body); cab.material = new THREE.MeshLambertMaterial({ color: '#9ed3ef', transparent: true, opacity: .6 }); box(.44, .05, .56, '#f1c40f', -.22, 1.01, 0, body);
+  box(1.0, .35, .5, '#367c2b', .05, .38, 0, body); box(.5, .3, .42, '#367c2b', .3, .62, 0, body); const cab = box(.38, .42, .5, '#2b2b2b', -.22, .78, 0, body); cab.material = new THREE.MeshLambertMaterial({ color: '#9ed3ef', transparent: true, opacity: .6 }); box(.44, .05, .56, '#f1c40f', -.22, 1.01, 0, body);
   const wheels = []; for (const [wx, r, w] of [[-.28, .3, .18], [.38, .18, .12]]) for (const sz of [-.33, .33]) { const wh = new THREE.Group(); cyl(r, w, '#1d1d1d', 0, 0, 0, wh, true); cyl(r * .5, w + .02, '#f1c40f', 0, 0, 0, wh, true); wh.position.set(wx, r, sz * (r > .2 ? 1.05 : .9)); body.add(wh); wheels.push({ g: wh, r }); }
   cyl(.03, .3, '#444', .42, .8, .1, body); const ant = cyl(.012, .7, '#222', -.3, 1.35, -.18, body); const tip = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); tip.position.set(-.3, 1.72, -.18); body.add(tip);
   tr.scale.setScalar(1.1); scene.add(tr);
@@ -10683,7 +10720,17 @@ function track3D(g, M, len, h, w, x, z, A, k, parent) {   // a rubber track (Qua
   if (A && k) { lugs.userData.trk = { k, span: (len - h) / n }; (A.roll || (A.roll = [])).push(lugs); }
   return t;
 }
-function wheel3D(g, M, r, w, x, z, col) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), M(col || '#5a3a1e')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .2, r * .2, w + .04, 8), M('#2b2b2b')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); }
+function wheel3D(g, M, r, w, x, z, col) {   // a wooden spoked wheel with an iron tyre (stone in dinosaur times) that rolls with the ground
+  if (!oldWheels() && !col) return tyre3D(g, M, r, w, x, z, '#9aa0a6', g.userData.anim || (g.userData.anim = []), g.userData.k, { lugs: 8 });
+  const piv = new THREE.Group(); piv.position.set(x, r, z); g.add(piv); const stone = era === 'dino';
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * .9, r * .1, 6, 20), M(stone ? '#8d8a84' : '#3b3b3b')); rim.scale.z = w / (r * .2); piv.add(rim);
+  if (stone) { const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * .85, r * .85, w * .9, 14), M('#9a968e')); disc.rotation.x = Math.PI / 2; piv.add(disc); }
+  else { const wood = new THREE.Mesh(new THREE.TorusGeometry(r * .78, r * .06, 5, 20), M(col || '#7a5536')); piv.add(wood); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(r * 1.56, r * .07, r * .07), M(col || '#7a5536')); sp.rotation.z = i * Math.PI / 6; piv.add(sp); } }
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .2, r * .2, w + .04, 8), M('#2b2b2b')); h.rotation.x = Math.PI / 2; piv.add(h);
+  const k = g.userData.k; if (k) { const A = g.userData.anim || (g.userData.anim = []); piv.userData.kr = k / r; (A.roll || (A.roll = [])).push(piv); }
+  return piv;
+}
+function wheel3DOld(g, M, r, w, x, z, col) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), M(col || '#5a3a1e')); m.rotation.x = Math.PI / 2; m.position.set(x, r, z); g.add(m); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * .2, r * .2, w + .04, 8), M('#2b2b2b')); h.rotation.x = Math.PI / 2; h.position.set(x, r, z); g.add(h); }
 function eraModel3D(g, v, L, W, col, bx, M, glass) {
   const cat = v.cat; if (cat === 'boat' || cat === 'horse') return false;
   if (era === 'e1880') {
@@ -10720,23 +10767,37 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     for (let r = 0; r < rows3; r++) for (const z of (mule ? [-.6, 0, .6] : [-.35, .35])) horse3D(g, bx, hx + r * 1.5, z, mule ? '#6b5a4a' : coat, mule ? .72 : .85);
     return true;
   }
-  if (era === 'e1950' && cat === 'tractor' && v.kind !== 'tractor4wd') {   // open-seat row-crop tractor (no cab in the 1950s)
-    bx(L * .5, .55, W * .3, col, L * .12, 1.05, 0); bx(.05, .5, W * .28, '#c9b46a', L * .38, 1.05, 0);
-    for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .32, 18), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(-L * .24, .85, sz * W * .45); g.add(w); const f = bx(L * .34, .08, .4, col, -L * .24, 1.75, sz * W * .45); }
-    for (const sz of [-.08, .08]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, .14, 12), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(L * .34, .28, sz); g.add(w); }
-    bx(.35, .1, .4, '#2b2b2b', -L * .28, 1.35, 0); bx(.1, .4, .4, '#2b2b2b', -L * .4, 1.55, 0);   // the steel seat
-    const ex = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .9, 8), M('#333')); ex.position.set(L * .25, 1.75, -W * .08); g.add(ex);
-    const sw = bx(.06, .5, .06, '#222', -L * .1, 1.55, 0); sw.rotation.z = .6; return true;
+  if (era === 'e1950' && cat === 'tractor' && v.kind !== 'tractor4wd') {   // Farmall H / M: open seat, rounded hood, tricycle front, big lugged rear tyres
+    const b = brandOf(v), A = g.userData.anim || (g.userData.anim = []), k = g.userData.k, big = v.kind === 'tractorBig', rr = big ? .92 : .85;
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(W * .17, W * .17, L * .5, 14), M(col)); hood.rotation.z = Math.PI / 2; hood.position.set(L * .12, 1.15, 0); hood.scale.set(1, 1, 1.05); g.add(hood);
+    bx(L * .5, .3, W * .3, col, L * .12, .9, 0); for (const sz of [-1, 1]) bx(L * .44, .06, .02, b.stripe, L * .1, 1.18, sz * W * .16);   // hood + "McCormick Farmall" lettering stripe
+    bx(.1, .62, W * .32, '#c9b46a', L * .38, 1.05, 0); for (let i = 0; i < 6; i++) bx(.11, .5, .015, '#8a7a40', L * .38, 1.05, -W * .13 + i * W * .052);   // grille
+    bx(L * .3, .25, W * .2, '#2b2b2b', -L * .18, .8, 0);   // transmission
+    for (const sz of [-1, 1]) { bx(L * .34, .07, .42, col, -L * .24, rr * 2 + .08, sz * W * .45); bx(.07, rr * .8, .42, col, -L * .24 + L * .17, rr * 1.65, sz * W * .45); tyre3D(g, M, rr, .34, -L * .24, sz * W * .45, b.rim, A, k, { lugs: 14 }); }
+    for (const sz of [-.09, .09]) tyre3D(g, M, .3, .14, L * .34, sz, b.rim, A, k, { lugs: 10 });   // narrow tricycle front
+    bx(.38, .08, .42, '#2b2b2b', -L * .3, 1.38, 0); bx(.08, .32, .42, '#2b2b2b', -L * .44, 1.52, 0);   // pan seat
+    const col2 = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 6), M('#222')); col2.rotation.z = .9; col2.position.set(-L * .05, 1.5, 0); g.add(col2);
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 6, 16), M('#1b1b1b')); sw.position.set(-L * .16, 1.72, 0); sw.rotation.y = Math.PI / 2; sw.rotation.x = .9; g.add(sw);   // steering wheel
+    const ex = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .95, 8), M('#333')); ex.position.set(L * .25, 1.75, -W * .08); g.add(ex); const muf = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .3, 8), M('#444')); muf.position.set(L * .25, 1.6, -W * .08); g.add(muf);
+    const ai = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .5, 8), M(col)); ai.position.set(L * .25, 1.55, W * .08); g.add(ai);   // air intake
+    for (const sz of [-1, 1]) bx(.04, .12, .12, '#fff6c0', L * .3, 1.35, sz * W * .12);
+    return true;
   }
   if (era === 'e1950' && cat === 'combine' && v.kind !== 'combine') {   // self-propelled combine with an open operator's platform
     bx(L * .8, 1.3, W * .9, col, -L * .05, 1.2, 0); bx(L * .45, .8, W * .8, shade(col, -20), -L * .2, 2.2, 0);
     bx(L * .2, .1, W * .45, '#2b2b2b', L * .25, 2.0, 0); bx(.3, .45, .4, '#2b2b2b', L * .22, 2.3, 0); const um = new THREE.Mesh(new THREE.ConeGeometry(.9, .35, 12), M('#e8d8a8')); um.position.set(L * .22, 3.2, 0); g.add(um); bx(.04, 1, .04, '#555', L * .22, 2.7, 0);   // seat + sun umbrella
-    for (const [r, x] of [[.75, L * .2], [.45, -L * .32]]) for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .4, 16), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(x, r, sz * W * .48); g.add(w); }
+    const b = brandOf(v), A = g.userData.anim || (g.userData.anim = []); for (const [r, x] of [[.75, L * .2], [.45, -L * .32]]) for (const sz of [-1, 1]) tyre3D(g, M, r, .4, x, sz * W * .48, b.rim, A, g.userData.k);
+    for (const sz of [-1, 1]) bx(L * .7, .1, .02, b.stripe, -L * .06, 1.55, sz * W * .451);
+    const aug = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, L * .5, 10), M(shade(col, -30))); aug.rotation.z = Math.PI / 2; aug.position.set(-L * .15, 2.5, -W * .5); g.add(aug);
+    for (let i = 0; i < 5; i++) bx(.28, .03, .03, '#9aa0a6', L * .12, .35 + i * .32, -W * .47);   // ladder
+    bx(L * .3, .04, .04, '#d0d4d8', L * .22, 2.45, W * .25); bx(L * .3, .04, .04, '#d0d4d8', L * .22, 2.45, -W * .25);   // platform rail
     return true;
   }
   if (era === 'e1950' && cat === 'combine') {   // the All-Crop 60 is pulled by a tractor: no seat at all
     bx(L * .7, 1.1, W * .8, col, -L * .05, 1.1, 0); bx(L * .3, .6, W * .6, shade(col, -20), -L * .2, 1.95, 0); bx(L * .4, .08, .08, '#2b2b2b', L * .35, .5, 0);
-    for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .3, 14), M('#1d1d1d')); w.rotation.x = Math.PI / 2; w.position.set(-L * .05, .55, sz * W * .45); g.add(w); }
+    const b = brandOf(v); for (const sz of [-1, 1]) tyre3D(g, M, .55, .3, -L * .05, sz * W * .45, b.rim, g.userData.anim || (g.userData.anim = []), g.userData.k);
+    for (const sz of [-1, 1]) bx(L * .6, .08, .02, '#1b1b1b', -L * .05, 1.3, sz * W * .401);
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, W * .5, 8), M('#555')); sp.rotation.x = Math.PI / 2; sp.position.set(-L * .4, .9, 0); g.add(sp);   // straw rack
     return true;
   }
   if (era === 'e1950' && (cat === 'atv' || cat === 'utv')) {
@@ -10744,8 +10805,10 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
     bx(Lp * .35, .55, Wp * .8, col, Lp * .3, .85, 0); bx(Lp * .3, 1.0, Wp * .8, col, 0, 1.1, 0);   // hood + cab
     const gl = bx(.05, .5, Wp * .7, '#333', Lp * .15 + .03, 1.35, 0); gl.material = glass;
     if (jeep) bx(Lp * .35, .45, Wp * .8, '#556b2f', -Lp * .3, .8, 0); else { bx(Lp * .38, .12, Wp * .8, shade(col, -30), -Lp * .3, .62, 0); for (const sz of [-1, 1]) bx(Lp * .38, .4, .07, col, -Lp * .3, .85, sz * Wp * .4); }
-    for (const sx of [-.32, .3]) for (const sz of [-1, 1]) wheel3D(g, M, .32, .22, sx * Lp, sz * Wp * .45, '#1d1d1d');
-    bx(.06, .14, Wp * .85, '#ddd', Lp * .48, .65, 0); return true;
+    for (const sx of [-.32, .3]) for (const sz of [-1, 1]) { tyre3D(g, M, .32, .22, sx * Lp, sz * Wp * .45, jeep ? '#556b2f' : '#e8e8e8', g.userData.anim || (g.userData.anim = []), g.userData.k, { lugs: 12 }); bx(Lp * .2, .08, .3, col, sx * Lp, .7, sz * Wp * .45); }   // tyres + rounded fenders
+    bx(.06, .14, Wp * .85, '#ddd', Lp * .48, .65, 0); bx(.06, .12, Wp * .85, '#ddd', -Lp * .5, .62, 0);   // chrome bumpers
+    bx(.05, .3, Wp * .4, jeep ? '#333' : '#d9d9d9', Lp * .475, .9, 0); for (const sz of [-1, 1]) { const hl = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .05, 12), M('#fff6c0')); hl.rotation.z = Math.PI / 2; hl.position.set(Lp * .48, .98, sz * Wp * .3); g.add(hl); }
+    for (const sz of [-1, 1]) bx(.04, .04, .2, '#1b1b1b', Lp * .15, 1.4, sz * (Wp * .4 + .1)); return true;
   }
   if (era === 'dino') {
     const kind = cat === 'tractor' ? 'trike' : cat === 'combine' ? 'stego' : cat === 'semi' ? 'bronto' : 'raptor';
@@ -10760,7 +10823,7 @@ function getInWords(v) {
   return rideOn(v) ? `${e} Get on the ${v.name}` : era === 'e1880' && v.cat !== 'combine' ? `${e} Drive the ${v.name}` : `${e} Get in the ${v.name}`;
 }
 function vehModel3D(v, k, M) {
-  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = v.paint || (ERA_COLORS[era] || {})[v.cat] || v.color || v.def.color || '#c0392b', cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
+  const g = new THREE.Group(), L = v.def.L * k, W = v.def.W * k, col = eraCol(v), cat = v.cat, bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
   const A3 = g.userData.anim || (g.userData.anim = []), b0 = brandOf(v), fut = era === 'e2080', S = sh, b = Object.assign({}, b0, { stripe: b0.stripe[0] === '#' ? b0.stripe : sh(col, -45) });
   const tyre = (r, w, x, z, rim, o) => fut ? null : tyre3D(g, M, r, w, x, z, rim || b.rim, A3, k, o);
   const cyl = (r, h, c, x, y, z, rx, rz, seg) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 12), M(c)); if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz; m.position.set(x, y, z); g.add(m); return m; };
@@ -10790,7 +10853,7 @@ function vehModel3D(v, k, M) {
   if (era === 'e2080' && cat !== 'boat' && cat !== 'horse') {   // hover machines: no wheels, a glowing cushion underneath
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(L, W) * .42, Math.max(L, W) * .42, .05, 24), new THREE.MeshBasicMaterial({ color: '#00e5ff', transparent: true, opacity: .45 })); ring.scale.z = W / Math.max(L, W) * 1.1; ring.scale.x = L / Math.max(L, W); ring.position.y = -.5; g.add(ring);   /* glow sits on the floor under the floating machine */
   }
-  if (eraModel3D(g, v, L, W, col, bx, M, glass)) return g;
+  g.userData.k = k; if (eraModel3D(g, v, L, W, col, bx, M, glass)) return g;
   if (cat === 'horse') {   // a saddle horse: tack, blanket, reins, stirrups
     const hs = L / 2.6, coat = v.color || '#6d4c2f'; horse3D(g, bx, 0, 0, coat, hs);
     bx(.62 * hs, .05 * hs, .62 * hs, '#2f5f8a', -.05 * hs, 1.47 * hs, 0); bx(.5 * hs, .12 * hs, .5 * hs, '#6b3a1e', -.05 * hs, 1.54 * hs, 0);   // blanket + saddle
@@ -10895,12 +10958,12 @@ function vehModel3D(v, k, M) {
   return g;
 }
 function implModel3D(im, k, M) {
-  const g = new THREE.Group(), d = im.def, dp = d.depth * k, col = d.color || '#c0392b', inner = new THREE.Group(); g.add(inner);
+  const g = new THREE.Group(), d = im.def, dp = d.depth * k, col = toolCol(im) || '#c0392b', inner = new THREE.Group(); g.add(inner); g.userData.k = k;
   const bx = (w, h, dd, c, x, y, z, p) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), M(c)); m.position.set(x, y, z); (p || g).add(m); return m; };
   if (!d.rigid) { const len = d.len * k; bx(len - dp / 2, .1, .1, '#2b2b2b', (len + dp / 2) / 2, .45, 0); const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .03, 6, 12), M('#555')); ring.rotation.x = Math.PI / 2; ring.position.set(len, .45, 0); g.add(ring); g.userData.ring = ring; }
   const t = im.type || '';
   // the working part is built 1 unit wide and stretched to the current (folded/unfolded) width each frame
-  const S = sh, A3 = g.userData.anim || (g.userData.anim = []), b = brandOf(im), tyre = (r, w, x, z, rim, o) => era === 'e2080' ? null : tyre3D(g, M, r, w, x, z, rim || b.rim, A3, k, o);
+  const S = sh, A3 = g.userData.anim || (g.userData.anim = []), b = brandOf(im), tyre = (r, w, x, z, rim, o) => era === 'e2080' ? null : oldWheels() ? wheel3D(g, M, r, w * .6, x, z, era === 'e1880' && /trailer|cart/.test(t) ? '#a33a2a' : undefined) : tyre3D(g, M, r, w, x, z, rim || b.rim, A3, k, o);
   const work = (o, ax, rate) => { o.userData.ax = ax; o.userData.rate = rate; (A3.work || (A3.work = [])).push(o); };
   if (/header/.test(t)) {   // MacDon draper: back sheet, floor, belts, knife + guards, dividers, a reel of bats that turns
     bx(.12, .9, 1, col, -dp * .45, .9, 0, inner); bx(dp, .08, 1, col, 0, .42, 0, inner); bx(dp * .8, .03, .96, '#2b2b2b', -dp * .02, .47, 0, inner);
@@ -10924,12 +10987,17 @@ function implModel3D(im, k, M) {
     for (const sz of [-1, 1]) tyre(.28, .18, dp * .25, sz * .7, '#9aa0a6', { lugs: 10 });
   }
   else if (/seeder/.test(t)) {   // JD drill: seed box with yellow trim and lid, toolbar, disc openers + press wheels, transport tyres
-    bx(dp * .55, .5, .92, col, dp * .08, 1.0, 0, inner); bx(dp * .57, .05, .94, '#f5cf1b', dp * .08, 1.27, 0, inner); bx(dp * .5, .04, .9, S(col, 15), dp * .08, 1.31, 0, inner);
+    bx(dp * .55, .5, .92, col, dp * .08, 1.0, 0, inner); bx(dp * .57, .05, .94, era === 'today' ? '#f5cf1b' : S(col, 35), dp * .08, 1.27, 0, inner); bx(dp * .5, .04, .9, S(col, 15), dp * .08, 1.31, 0, inner);
     for (let i = 1; i < 6; i++) bx(dp * .5, .02, .004, '#1b1b1b', dp * .08, 1.34, -.45 + i * .15, inner);
     bx(dp * .8, .1, 1, '#2b2b2b', -dp * .1, .58, 0, inner);
     const n = 24; for (let i = 0; i < n; i++) { const z = -.5 + (i + .5) / n; const d2 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .25 / n, 12), M('#6b7075')); d2.rotation.x = Math.PI / 2; d2.rotation.y = .2; d2.position.set(-dp * .3, .18, z); inner.add(d2);
       const pw = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .3 / n, 10), M('#1b1b1b')); pw.rotation.x = Math.PI / 2; pw.position.set(-dp * .48, .1, z); inner.add(pw); bx(.25, .05, .2 / n, '#2b2b2b', -dp * .4, .3, z, inner); }
     for (const sz of [-1, 1]) tyre(.32, .22, 0, sz * .75, '#f5cf1b', { lugs: 10 });
+  }
+  else if (/sprayer/.test(t) && era !== 'today' && era !== 'e2080') {   // before sprayers: a box spreader with a spinning beater at the back
+    bx(dp * .9, .55, .9, col, 0, .95, 0); bx(dp * .86, .05, .82, '#6b4a2a', 0, 1.2, 0); for (const sz of [-1, 1]) tyre(.45, .2, -dp * .05, sz * .55);
+    const bt = new THREE.Group(); bt.position.set(-dp * .5, .9, 0); g.add(bt); const ax = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .9, 8), M('#555')); ax.rotation.x = Math.PI / 2; bt.add(ax);
+    for (let q = 0; q < 6; q++) { const p2 = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .03), M('#888')); p2.rotation.z = q; p2.position.z = -.4 + q * .16; bt.add(p2); } work(bt, 'z', 10);
   }
   else if (/sprayer/.test(t)) {   // Hardi: white tank, red chassis, folding truss boom with nozzles
     const tk = new THREE.Mesh(new THREE.CylinderGeometry(dp * .36, dp * .36, dp * .85, 18), M('#ecf0f1')); tk.rotation.z = Math.PI / 2; tk.position.set(.05, 1.05, 0); g.add(tk);
@@ -11279,7 +11347,7 @@ function drawDino(g, L, W, color, kind, t, run) {
   g.fillStyle = '#111'; for (const yy of [-1, 1]) { g.beginPath(); g.arc(kind === 'bronto' ? L * .58 : L * .36, yy * (kind === 'bronto' ? 2 : W * .1), 1.4 * s, 0, 7); g.fill(); }
 }
 function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
-  const c = v.cat, t = performance.now() / 1000, run = Math.min(1, Math.abs(v.speed) / 25), col = v.paint || (ERA_COLORS[era] || {})[c] || v.color;
+  const c = v.cat, t = performance.now() / 1000, run = Math.min(1, Math.abs(v.speed) / 25), col = eraCol(v);
   if (c === 'boat' || c === 'horse' || c === 'air') return false;
   if (era === 'e1880') {
     const L = v.L, W = v.W, coat = ['#6d4c2f', '#3b2616', '#8a6a4a'][(v.kind.length) % 3];
@@ -11320,10 +11388,12 @@ function eraDrawVeh(g, v) {   // returns true if it drew the vehicle itself
   }
   if (era === 'e1950' && c === 'tractor' && v.kind !== 'tractor4wd') {   // a 1950s row-crop tractor: open seat, big rear wheels, narrow front
     const L = v.L, W = v.W; g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-L / 2 + 3, -W / 2 + 3, L, W);
-    g.fillStyle = '#1d1d1d'; for (const sy of [-1, 1]) g.fillRect(-L * .42, sy * W / 2 - (sy > 0 ? 7 : 0), L * .36, 7); g.fillRect(L * .32, -4, L * .14, 3); g.fillRect(L * .32, 1, L * .14, 3);
+    const b = brandOf(v), ph = phaseOf(v); for (const sy of [-1, 1]) tyre(g, -L * .42, sy * W / 2 - (sy > 0 ? 7 : 0), L * .36, 7, ph, b.rim, sy); tyre(g, L * .32, -4.5, L * .14, 3.5, ph * 1.6, b.rim, -1); tyre(g, L * .32, 1, L * .14, 3.5, ph * 1.6, b.rim, 1);   // narrow tricycle front
     g.fillStyle = col; for (const sy of [-1, 1]) g.fillRect(-L * .4, sy * W / 2 - (sy > 0 ? 9 : -2), L * .32, 7);   // fenders
     g.fillRect(-L * .12, -W * .17, L * .5, W * .34); g.fillStyle = shade(col, -25); g.fillRect(L * .1, -W * .17, 2, W * .34); g.fillRect(L * .22, -W * .17, 2, W * .34);
     g.fillStyle = '#c9b46a'; g.fillRect(L * .38, -W * .15, 3, W * .3);   // grille
+    g.fillStyle = b.stripe; g.fillRect(-L * .1, -W * .17, L * .46, 1); g.fillRect(-L * .1, W * .17 - 1, L * .46, 1);   // hood lettering stripe
+    g.strokeStyle = '#1b1b1b'; g.lineWidth = 1.2; g.beginPath(); g.arc(-L * .08, 0, W * .1, 0, 7); g.stroke();   // steering wheel
     g.fillStyle = '#2b2b2b'; g.beginPath(); g.arc(-L * .24, 0, W * .15, 0, 7); g.fill(); g.fillStyle = '#444'; g.beginPath(); g.arc(L * .2, -W * .1, 2.5, 0, 7); g.fill();   // seat + exhaust
     return true; }
   if (era === 'e1950' && (c === 'atv' || c === 'utv')) {   // a rounded 1950s pickup (or a Jeep)
