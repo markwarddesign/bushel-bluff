@@ -13,6 +13,9 @@
   .panel { position: fixed; background: linear-gradient(180deg, rgba(38, 50, 32, .86), rgba(20, 27, 18, .88)); border: 1px solid rgba(240, 220, 150, .28); border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.5; pointer-events: none; backdrop-filter: blur(8px) saturate(1.2); -webkit-backdrop-filter: blur(8px) saturate(1.2); box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
   #hud { top: 12px; left: 12px; min-width: 250px; max-width: 340px; }
   #hud .big { font-size: 24px; font-weight: 800; color: #ffe27a; letter-spacing: .3px; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  #hud .story { color: #ffd36b; font-weight: 700; cursor: pointer; padding: 3px 0; pointer-events: auto; }
+  .prow.story-now { outline: 2px solid #e8d48a; border-radius: 10px; }
+  .prow.story-now ol { margin: 6px 0 4px 18px; padding: 0; }
   #hud .next { color: #9df09d; font-weight: 700; cursor: pointer; padding: 3px 0; pointer-events: auto; }
   #hud .next:hover { color: #c8ffc8; }
   #hud .fav { color: #ffb6c1; font-weight: 700; }
@@ -2278,10 +2281,10 @@ function applyOp(op, tx, ty, im, v, quiet) {
       if (diff !== 'easy' && season === 3 && !(v && v.npc)) { if (!quiet) toast('❄️ The ground is frozen — you can plant again in spring', 'frozen', 'bad'); return false; }
       if (!quiet && v === driving && diff !== 'easy' && !plantable(crop)) toast(`${c.name}: ${plantWord(crop)}`, 'late', 'bad');
       if (!free) { if (money < c.seed) { toast('Not enough money for seed!', 'nomoney', 'bad'); return false; } money -= c.seed; }
-      fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime; return true; } break;
+      fState[i] = 2; fCrop[i] = crop; fPlant[i] = gameTime; if (!(v && v.npc)) stats.planted = (stats.planted || 0) + 1; return true; } break;
     case 'fertilize': if ((s === 1 || (s === 2 && !isRipe(i))) && !fFert[i]) {
       if (!free) { if (money < 3) { toast('Not enough money for fertilizer!', 'nomoney', 'bad'); return false; } money -= 3; }
-      fFert[i] = 1; return true; } break;
+      fFert[i] = 1; if (!(v && v.npc)) stats.fert = (stats.fert || 0) + 1; return true; } break;
     case 'harvest': if (isRipe(i)) {
       const c = CROPS[fCrop[i]], amt = c.yield * (fFert[i] ? 1.5 : 1) * (1 - .5 * wiltLv(i));
       if (v.fill > 0 && v.crop !== fCrop[i]) { if (!v.npc) toast(`Tank holds ${CROPS[v.crop].name} — unload before harvesting ${c.name}`, 'mix', 'bad'); if (!v.npc) return false; v.fill = 0; }
@@ -2984,7 +2987,7 @@ function openSell(buyer) {
 function doSell(src, mult, buyer) {
   if (src.fill <= 0) return;
   const val = src.fill / 1000 * buyerPrice(buyer, src.crop) * mult;
-  money += val; stats.earned += val;
+  money += val; stats.earned += val; stats.sold = (stats.sold || 0) + 1;
   toast(`Sold ${fmtL(src.fill)} ${CROPS[src.crop].name} for ${fmt(val)}${mult !== 1 ? ` (${mult > 1 ? '+' : ''}${Math.round((mult - 1) * 100)}%)` : ''}`, null, 'good');
   prices[src.crop] = Math.max(CROPS[src.crop].base * .6, prices[src.crop] * (1 - Math.min(.08, src.fill / 300000)));
   src.fill = 0; src.crop = -1;
@@ -3709,6 +3712,7 @@ function talk(n) {
   if (!n) return;
   const s = npcState[n.id];
   if (s.talked !== today()) { s.talked = today(); if (s.pts < 4) friend(n.id, 1, true); }
+  if (!n.family) (stats.met || (stats.met = {}))[n.id] = 1;
   n.talking = true;
   mini = startDialogue(n, scriptFor(n));
 }
@@ -5327,6 +5331,7 @@ const nearWater = p => nearestWaterDir(p.x, p.y, 2) !== null;
 function updateHUD() {
   const day = today() + 1, dk = darkness();
   let h = `<div class="big">${fmt(money)}</div><div>${era !== 'today' ? `${ERAS[era].e} ${ERAS[era].yr} · ` : ''}${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${tsNow() !== timeScale ? `${timeLabel(timeScale)} (1× while driving)` : timeLabel(timeScale)}</span></div><div class="sep"></div>`;
+  if (started && !tut && !mini && stats.story) h += storyHUD();
   if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
@@ -6111,7 +6116,7 @@ function takeMeTo(o) {   // 🚚 how do you want to get to the machine? a ride f
 }
 function locTarget() {
   if (!locate) return null; const r = locate.ref, me = driving || player;
-  if ((!vehicles.includes(r) && !impls.includes(r)) || performance.now() > locate.until || driving === r || (r.attached && r.attached === driving) || Math.hypot(r.x - me.x, r.y - me.y) < 52) { locate = null; return null; }
+  if ((!r.place && !vehicles.includes(r) && !impls.includes(r)) || performance.now() > locate.until || driving === r || (r.attached && r.attached === driving) || Math.hypot(r.x - me.x, r.y - me.y) < (r.place ? 3 * TS : 52)) { locate = null; return null; }
   return { x: r.x, y: r.y, e: locate.e };
 }
 function drawLocate(g, now, onScreen) {   // a bright ring around the machine you're looking for
@@ -6122,7 +6127,7 @@ function drawLocate(g, now, onScreen) {   // a bright ring around the machine yo
   g.strokeStyle = 'rgba(255,182,193,.95)'; g.lineWidth = 4; g.setLineDash([10, 7]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(tg.x, tg.y, r, 0, 7); g.stroke(); g.setLineDash([]);
   g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText('👇', tg.x, tg.y - r - 6 + Math.sin(t * 6) * 3);
 }
-document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
+document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.story')) { e.preventDefault(); audio(); openStory(); } else if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
 
 // corner map show/hide (remembered on this device)
 let mmHidden = localStorage.getItem('bb.mmHidden') === '1';
@@ -6488,13 +6493,14 @@ function plannerWeek() {   // this season's 7 days, with icons on the days thing
   return `<div class="pweek">${cells}</div>`;
 }
 function openPlanner() {
+  stats.planner = 1;
   const tdy = plannerToday(), soon = plannerSoon();
   const list = tdy.length ? tdy.map(([e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('') : '<p class="muted">Nothing urgent — explore, fish, or visit town!</p>';
   const coming = soon.map(([, e, t, d]) => `<div class="prow"><span class="pe">${e}</span><div><b>${t}</b><div class="muted">${d}</div></div></div>`).join('');
   const mine = todos.map((x, i) => `<div class="prow todo ${x.done ? 'done' : ''}"><button class="tick" data-act="tick" data-arg="${i}">${x.done ? '✅' : '⬜'}</button><div>${x.t.replace(/</g, '&lt;')}</div><button class="sec del" data-act="del" data-arg="${i}">✕</button></div>`).join('');
   const bh = brainHTML();
   openModal(`<div class="phone"><div class="phead"><span>📱 Planner</span><span>${SEASONS[season].e} ${SEASONS[season].name} · Day ${today() + 1} · ${clockStr()}</span></div>
-    ${bh.news}<h2>Today</h2>${list}${bh.goals}
+    ${bh.news}${stats.story && storyNow() ? `<div class="prow story-link" data-act="story" style="cursor:pointer"><span class="pe">📖</span><div><b>Farm story: ${storyNow().t}</b><div class="muted">Tap to see your chapters</div></div></div>` : ''}<h2>Today</h2>${list}${bh.goals}
     <h2>This ${SEASONS[season].name.toLowerCase()}</h2>${plannerWeek()}
     <h2>🌱 When to plant</h2>${CROPS.map((c, i) => `<div class="prow"><span class="pe">${diff === 'easy' || plantable(i) ? '✅' : '⏳'}</span><div><b>${c.name}</b><div class="muted">${diff === 'easy' ? 'Any time but winter' : `Plant in ${PLANT_SEASONS[i].map(n => SEASONS[n].name).join(' or ')}`} · ripe in about ${growDays(i)} days${diff !== 'easy' && !HARDY[i] ? ' · frost kills it' : ''}</div></div></div>`).join('')}
     <h2>Coming up</h2>${coming}
@@ -6502,6 +6508,7 @@ function openPlanner() {
     <div class="padd"><input id="todoIn" maxlength="60" placeholder="Add a to-do…"><button data-act="add">Add</button></div>
     <div class="row-btns"><button class="sec" data-act="jobs">📋 Job details</button><button data-act="close">Close</button></div></div>`, {
     add: () => { const v = document.getElementById('todoIn').value.trim(); if (v) { todos.push({ t: v, done: false }); saveGame(); } openPlanner(); setTimeout(() => { const i = document.getElementById('todoIn'); if (i) i.focus(); }, 30); },
+    story: () => { closeModal(); openStory(openPlanner); },
     tick: i => { const x = todos[+i]; if (x) { x.done = !x.done; if (x.done) { sfxDing(); toast(`✅ Done: ${x.t}`, null, 'good'); } saveGame(); } openPlanner(); },
     del: i => { todos.splice(+i, 1); saveGame(); openPlanner(); },
     jobs: () => { closeModal(); openJobs(); },
@@ -6849,7 +6856,7 @@ function assignJob(h, job, crop) {
   im.folded = false; v.speed = 0;
   v.ai = { f: job.f, crew: !!h.crew, segs: buildPlan(v, im, F), i: 0, paid: 0, left: null, acc: 0, waiting: false, who: h.many ? 'laborer' + Date.now() : h.id, name: h.name };
   toast(`${h.icon} ${h.name} took the ${v.name} to ${F.name} — ${OP_ING[job.op].toLowerCase()}${job.op === 'seed' ? ' ' + CROPS[im.seed].name.toLowerCase() : ''}`, null, 'good');
-  saveGame(); return true;
+  stats.hired = (stats.hired || 0) + 1; saveGame(); return true;
 }
 function startChore(h, ch) {
   fam.chores = fam.chores || {};
@@ -7091,12 +7098,112 @@ function updateBrain(dt) {
     all = all && g.done;
   }
   if (all && !brain.allDone) { brain.allDone = brain.gp; }
+  storyTick();
 }
 function brainHTML() {
   const evs = [brain.ev, brain.ev2].filter(Boolean).filter(() => brain.day === today()).concat(brain.dis && brain.dis.day === today() ? [brain.dis] : []);
   const news = evs.length ? `<div class="job news">📰 <b>Today in the valley</b>${evs.map(e => `<div>${e.txt}</div>`).join('')}</div>` : '';
   const goals = brain.goals.map(g => { const p = Math.min(g.need, Math.max(0, gVal(g.key) - g.base)); return `<div class="prow ${g.done ? 'todo done' : ''}"><span class="pe">${g.done ? '✅' : '🎯'}</span><div><b>${g.txt}</b> <span class="up">${fmt(g.pay)}</span><div class="jbar"><i style="width:${Math.round(p / g.need * 100)}%"></i></div><div class="muted">${g.key === 'harvested' || g.key === 'earned' ? (g.key === 'earned' ? fmt(p) : fmtL(p)) : p} / ${g.key === 'harvested' ? fmtL(g.need) : g.key === 'earned' ? fmt(g.need) : g.need}</div></div></div>`; }).join('');
   return { news, goals: goals ? `<h2>🎯 Goals this ${SEASONS[season].name.toLowerCase()}</h2>${goals}` : '' };
+}
+// ---- 📖 Farm Story: a path of chapters that teaches one thing at a time and introduces the valley ----
+const sv = k => stats[k] || 0;
+const STORY = [
+  { ch: '🌱 New in the valley', intro: 'Every farm starts with one harvest. Bring it in, sell it, and get the next crop in the ground.',
+    outro: ['hank', 'Saw your load go over the scale at the elevator. You’ll do fine out here, neighbour.'] },
+  { id: 'harvest', t: 'Bring in your first harvest', pay: 200, check: () => sv('harvested') >= 1000,
+    why: 'Ripe crops turn gold. Harvest before they wilt — the longer they stand, the more you lose.',
+    how: () => ['The first lesson walks you through it — the 💡 line on the left always says what to do next.', `Climb into the combine and drive over the gold crop.`] },
+  { id: 'sell', t: 'Sell a load of grain', pay: 250, check: () => sv('sold') + sv('hauls') > 0, go: [83, 29, 'the Grain Elevator'],
+    why: 'At harvest the whole valley lines up at the elevator. Everybody watches the price board.',
+    how: () => ['Drive a full combine or trailer into the yellow Sell Grain area at the Elevator.', `Press ${isTouch ? 'the big button' : 'E'} and sell — or haggle for a better price.`, `Busy harvesting? ${isTouch ? '🚚 Haul' : 'C'} in the combine sends a truck to sell it for you.`] },
+  { id: 'plant', t: 'Plant 100 tiles for the next crop', pay: 300, check: () => sv('planted') >= 100,
+    why: 'Plant in season: the 🌱 list in your Planner shows when each crop goes in. Out of season, it won’t make it before frost.',
+    how: () => ['Cultivate the stubble with the cultivator first, then hitch the seeder.', `${isTouch ? 'The Seed button' : 'R'} picks wheat, corn or canola.`] },
+  { ch: '🤝 Know your neighbours', intro: 'Out here everybody knows everybody. The people who know you are the ones who send work your way.',
+    outro: ['rosa', 'Word gets around fast in a small town — folks say you’re good help. That counts for a lot.'] },
+  { id: 'meet', t: 'Say howdy to 4 neighbours', pay: 200, check: () => Object.keys(stats.met || {}).length >= 4, go: [240, 60, 'Main Street in town'],
+    why: 'Stop and talk. The diner cook, the pastor, the sheriff and the other farmers all have something to say — and friends give better deals.',
+    how: () => [`Walk up to anyone and press ${isTouch ? 'the big button' : 'E'}.`, 'Town is east of your farm: the diner, the church, the Town Hall and the shops are all on Main Street.'] },
+  { id: 'favour', t: 'Help a neighbour with a favour', pay: 300, check: () => sv('favours') >= 1,
+    why: 'Neighbours help neighbours. Return a lost dog, carry a pie across town — it always comes back around.',
+    how: () => ['Look for a pink ❗ over someone’s head (it shows on the map too).', `Talk to them and say yes — the 💡 line shows the way.`] },
+  { id: 'job', t: 'Finish a job from the Town Hall board', pay: 400, check: () => sv('contracts') >= 1, go: [247, 60, 'the Town Hall'],
+    why: 'Neighbours post work on the board when they’re short a machine or short on time.',
+    how: () => ['Walk into the Town Hall and read the contract board.', 'Pick a job your machines can do — the pay is listed up front.'] },
+  { ch: '🚜 Growing the farm', intro: 'Now make every acre count — and make room for more of them.',
+    outro: ['al', 'Another field, huh? Don’t go getting too big for your boots. …Nice work, though.'] },
+  { id: 'fert', t: 'Fertilize 60 tiles', pay: 300, check: () => sv('fert') >= 60,
+    why: 'Fertilized tiles yield half again as much grain. Spread it after planting, before the crop is ripe.',
+    how: () => ['You need a sprayer — the 💡 card can find one or help you buy one.', 'Drive it over planted or worked ground, unfolded.'] },
+  { id: 'plan', t: 'Check your Planner', pay: 100, check: () => sv('planner') > 0,
+    why: 'Farmers plan by the season: weather, what to plant when, and this week’s goals are all in one place.',
+    how: () => [`Open it with ${isTouch ? 'the 📱 button' : 'P'}.`] },
+  { id: 'land', t: 'Buy or lease another field', pay: 500, check: () => FIELDS.filter(f => f.owned).length >= 2 || Object.keys(lease.in || {}).length > 0, go: [26, 29, 'your Farm Office'],
+    why: 'Can’t afford to buy yet? Lease a field for a season — that’s how most young farmers get started.',
+    how: () => ['Walk into your Farm Office.', 'Fields with a FOR SALE sign can be bought; others can be leased for a season.'] },
+  { ch: '🏆 A real operation', intro: 'Big farms don’t run on one pair of hands. Build a team and protect what you’ve built.',
+    outro: ['pastor', 'The whole valley’s talking about your place. We’re glad you came, farmer.'] },
+  { id: 'team', t: 'Send a helper to work a field', pay: 400, check: () => sv('hired') >= 1,
+    why: 'Hire a crew or a day laborer, or ask family. They’ll work a field while you do something else.',
+    how: () => [`Open Helpers with ${isTouch ? 'the 👷 button' : 'K'} and give someone a job.`, 'They need a free machine for it — the Helpers list says which.'] },
+  { id: 'insure', t: 'Insure your crops for a season', pay: 300, skip: () => diff === 'easy' || kidMode, check: () => !!(brain.ins && brain.ins.until), go: [26, 29, 'your Farm Office'],
+    why: 'Hail, drought or a flood can wipe out a field. Crop insurance pays most of it back.',
+    how: () => ['Walk into your Farm Office and open 🛡️ Crop insurance.'] },
+  { id: 'fair', t: 'Win a prize at the County Fair', pay: 500, check: () => sv('ribbons') + sv('blueRibbon') + sv('wins') + sv('barrelWins') + sv('bullWins') > 0, go: [67, 24, 'the County Fair'],
+    why: 'The fair is where the valley shows off — tractor pulls, the rodeo and ribbons for the best crops. It’s open in summer.',
+    how: () => ['Head to the fairgrounds north of the farm in summer.', 'Try the tractor pull or the rodeo.'] },
+  { ch: '⭐ Farmer of the Valley', intro: 'One last goal: build the farm the whole valley talks about.', outro: null },
+  { id: 'legend', t: `Earn ${fmt(250000)} farming`, pay: 5000, check: () => sv('earned') >= 250000,
+    why: 'Grow, sell smart, help your neighbours. Store grain in bins when prices dip and sell when they climb.',
+    how: () => ['Every sale, job and prize counts.'] },
+];
+const storySteps = () => STORY.filter(x => x.id && !(x.skip && x.skip()));
+const storyChapter = st => { let c = null; for (const x of STORY) { if (x.ch) c = x; if (x === st) return c; } return c; };
+function storyNow() { if (!stats.story) return null; return storySteps().find(x => !stats.story.done[x.id]) || null; }
+let storyT = 0;
+function storyTick(dt) {
+  if (!started || tut || visiting) return;
+  if (!stats.story) {   // first time: quietly tick off what this farm has already done (no payout)
+    stats.story = { done: {} };
+    for (const x of storySteps()) { if (x.check()) stats.story.done[x.id] = 1; else break; }
+    if (stats.lesson || sv('harvested') > 0) setTimeout(() => toast('📖 Your farm has a story now! Tap the gold 📖 line to see your chapters.', 'storynew', 'good'), 5000);
+    return;
+  }
+  const st = storyNow(); if (!st || !st.check()) return;
+  stats.story.done[st.id] = 1; money += st.pay; stats.earned += st.pay; sfxDing();
+  const ch = storyChapter(st), rest = storySteps().filter(x => storyChapter(x) === ch && !stats.story.done[x.id]);
+  toast(`📖 ${st.t} — +${fmt(st.pay)}!`, 'story', 'good');
+  if (!rest.length) {
+    setTimeout(() => {
+      sfxDing(); addMoment('📖', `Finished “${ch.ch.replace(/^\S+\s/, '')}”`, false);
+      if (ch.outro) toast(`💬 ${npcName(ch.outro[0])}: “${ch.outro[1]}”`, 'storyout', 'good');
+      const nx = storyNow(); if (nx) setTimeout(() => toast(`📖 New chapter: ${storyChapter(nx).ch} — tap the 📖 line to see it`, 'storych', 'good'), 4200);
+      else toast('⭐ You’re the Farmer of the Valley! The whole story is done.', 'storyend', 'good');
+    }, 1600);
+  }
+  saveGame();
+}
+function storyHUD() {
+  const st = storyNow(); if (!st) return '';
+  const all = storySteps(), n = all.indexOf(st) + 1;
+  return `<div class="story">📖 ${st.t} <span class="dim">· ${n}/${all.length}</span></div>`;
+}
+function openStory(back) {
+  const all = storySteps(), cur = storyNow(); let html = '';
+  for (const x of STORY) {
+    if (x.ch) { const mine = all.filter(y => storyChapter(y) === x); if (!mine.length) continue; const done = mine.every(y => stats.story.done[y.id]); html += `<h2>${x.ch}${done ? ' ✅' : ''}</h2>${mine.includes(cur) ? `<p class="muted">${x.intro}</p>` : ''}`; continue; }
+    if (!all.includes(x)) continue;
+    const done = stats.story.done[x.id], now = x === cur;
+    html += `<div class="prow ${done ? 'todo done' : ''}${now ? ' story-now' : ''}"><span class="pe">${done ? '✅' : now ? '👉' : '⬜'}</span><div><b>${x.t}</b> <span class="up">${fmt(x.pay)}</span>`
+      + (now ? `<div class="muted">${x.why}</div><ol>${x.how().map(h => `<li>${h}</li>`).join('')}</ol>${x.go ? `<div class="row-btns"><button data-act="show">📍 Show me</button><button class="sec" data-act="go">🚚 Take me there</button></div>` : ''}` : '')
+      + `</div></div>`;
+  }
+  openModal(`<h1>📖 Your farm story</h1><p class="muted">Work through the chapters to learn the farm and meet the valley. The 💡 line on the left helps with whatever is in front of you right now.</p>${html}<div class="row-btns"><button class="sec" data-act="close">Close</button></div>`, {
+    show: () => { const g = cur.go; closeModal(); locate = { ref: { x: g[0] * TS, y: g[1] * TS, place: true }, e: '📍', until: performance.now() + 120000 }; toast(`📍 Follow the arrow to ${g[2]}`, 'locate', 'good'); },
+    go: () => { const g = cur.go; closeModal(); openTravel(g[0] * TS, g[1] * TS); },
+    close: () => { closeModal(); if (back) back(); },
+  });
 }
 function drawSky(g, now) {
   const ev = [brain.ev, brain.ev2].find(e => e && e.sky && brain.day === today()); if (!ev) return;
@@ -7181,6 +7288,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 67, items: [
+    ['📖', 'Your Farm Story', 'Four chapters of goals that teach the farm one step at a time — from your first harvest to Farmer of the Valley. Tap the gold 📖 line under your money.'],
+    ['🤝', 'Meet the valley', 'The story walks you around town: say howdy to the neighbours, help with favours, take work from the Town Hall board.'],
+    ['📍', 'Show me the way', 'Every story step has 📍 Show me and 🚚 Take me there buttons.'],
+  ] },
   { v: 66, items: [
     ['🚜', '3D shed starts one length out', 'The 3D view switches on when your machine is one of its own lengths from the shed door — a little sooner for big combines, later for small trucks.'],
   ] },
