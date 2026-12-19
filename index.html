@@ -11771,10 +11771,196 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// =====================================================================
+//  🧰 The board — open the game with ?board to line up every machine, tool, person and animal in 2D and 3D,
+//  in any era, to look them over and leave notes. Saving is switched off completely in this mode.
+// =====================================================================
+const BOARD = /[?&]board\b/.test(location.search);
+function openDesignBoard() {
+  const NOTES_KEY = 'bb.boardNotes'; let notes = {}; try { notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}'); } catch (e) { notes = {}; }
+  const ERA_LIST = [['today', '🚜 Today'], ['e1950', '📻 1950s'], ['e1880', '🐴 1880s'], ['e2080', '🤖 2080s'], ['dino', '🦕 Dinosaurs']];
+  const TABS = [['mach', 'Machines'], ['tools', 'Tools'], ['people', 'People'], ['animals', 'Animals']];
+  let tab = 'mach', moving = false, cards = [], live = null, build = 0;
+  const st = document.createElement('style'); st.textContent = `
+    #board { position: fixed; inset: 0; z-index: 9999; background: #18201b; color: #eef2e6; font: 14px system-ui, sans-serif; overflow: auto; }
+    #board header { position: sticky; top: 0; z-index: 2; background: #222c25; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+    #board h1 { font-size: 18px; margin: 0 12px 0 0; color: #f3d77a; }
+    #board button { background: #33413a; color: #eef2e6; border: 1px solid #45574c; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
+    #board button.on { background: #f3d77a; color: #1d2320; border-color: #f3d77a; font-weight: 700; }
+    #board .sep { width: 1px; height: 24px; background: #45574c; margin: 0 4px; }
+    #board .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 14px 16px 40px; }
+    #board .card { background: #222c25; border: 1px solid #33413a; border-radius: 12px; padding: 10px; }
+    #board .card.noted { border-color: #f3d77a; }
+    #board .card h3 { margin: 0; font-size: 15px; } #board .card .sub { color: #9fb0a3; font-size: 12px; margin: 2px 0 8px; }
+    #board .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; cursor: zoom-in; }
+    #board canvas.v { width: 100%; aspect-ratio: 6 / 5; background: #6f8f4a; border-radius: 8px; display: block; }
+    #board canvas.v3 { background: #c9d6dc; }
+    #board .lbl { font-size: 11px; color: #9fb0a3; text-align: center; }
+    #board textarea { width: 100%; box-sizing: border-box; margin-top: 8px; background: #18201b; color: #eef2e6; border: 1px solid #45574c; border-radius: 6px; font: 12px system-ui; padding: 6px; resize: vertical; min-height: 34px; }
+    #boardInsp { position: fixed; inset: 0; z-index: 10000; background: rgba(10,14,12,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #eef2e6; font: 14px system-ui; }
+    #boardInsp .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    #boardInsp canvas { width: min(46vw, 620px); aspect-ratio: 6 / 5; border-radius: 10px; background: #6f8f4a; }
+    #boardInsp canvas.b3 { background: #c9d6dc; cursor: grab; }
+    #boardInsp button { background: #33413a; color: #eef2e6; border: 1px solid #45574c; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+    #boardInsp button.on { background: #f3d77a; color: #1d2320; }
+    #boardInsp h2 { margin: 0; color: #f3d77a; }`;
+  document.head.appendChild(st);
+  const root = document.createElement('div'); root.id = 'board'; document.body.appendChild(root);
+  ['keydown', 'keyup'].forEach(ev => root.addEventListener(ev, e => e.stopPropagation()));
+
+  // ---- what's on the board ----
+  const coats = ['#6d4c2f', '#3b2616', '#8a6a4a', '#d9c7a7'];
+  function items() {
+    if (tab === 'mach') return Object.keys(VEH_DEFS).map(k => ({ id: 'v:' + k, key: k, kind: 'veh', sub: `${k} · ${VEH_DEFS[k].cat}` }));
+    if (tab === 'tools') return Object.keys(IMPL_DEFS).map(k => ({ id: 't:' + k, key: k, kind: 'impl', sub: `${k}${IMPL_DEFS[k].work ? ' · ' + IMPL_DEFS[k].work : ''}` }));
+    if (tab === 'people') return [{ id: 'p:you', key: 'you', kind: 'person', name: 'You (your avatar)', look: playerLook(), sub: 'player' }, ...NPC_DEFS.map(d => ({ id: 'p:' + d.id, key: d.id, kind: 'person', name: d.name, look: d, sub: d.title || d.id }))];
+    return [['hen', 'Hen (white)'], ['henB', 'Hen (brown)'], ['cow', 'Cow'], ['calf', 'Calf'], ...coats.map((c, i) => ['horse' + i, `Horse (coat ${i + 1})`]), ['raptor', 'Raptor'], ['trike', 'Triceratops'], ['stego', 'Stegosaurus'], ['bronto', 'Brontosaurus']]
+      .map(([k, n]) => ({ id: 'a:' + k, key: k, kind: 'animal', name: n, sub: k }));
+  }
+  function make(it) {   // a fresh object to draw, facing up the screen
+    if (it.kind === 'veh') { const v = makeVehicle(it.key, 0, 0, -Math.PI / 2); it.name = it.name || v.name; return v; }
+    if (it.kind === 'impl') { const im = makeImpl(it.key, 0, 0, -Math.PI / 2), d = im.def; im.folded = false; im.foldT = 1; im.attached = { speed: 0 };
+      if (d.cap) { im.fill = d.cap * .6; im.crop = 0; } if (it.key === 'boatTrailer') { im.hasBoat = true; im.boatType = 'boatBass'; }
+      it.name = it.name || (eraName(it.key) || d.name); return im; }
+    return { x: 0, y: 0, angle: -Math.PI / 2, speed: 0 };
+  }
+  const extent = (it, o) => it.kind === 'veh' ? Math.max(o.L * 1.35, o.W * 1.9, 40) : it.kind === 'impl' ? Math.max(o.def.depth + (o.def.len || 0) + 14, o.def.wU * .9, 40) : it.kind === 'person' ? 34 : /horse/.test(it.key) ? 52 : /bronto|stego|trike|raptor/.test(it.key) ? 110 : it.key === 'cow' ? 60 : it.key === 'calf' ? 75 : 34;
+
+  // ---- 2D ----
+  function draw2D(cv, it, o, t, dist) {
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    g.fillStyle = era === 'dino' ? '#7d8f4a' : era === 'e2080' ? '#5f8a6a' : '#6f8f4a'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 1; for (let x = 0; x < w; x += 20) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 20) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    const sc = Math.min(w, h) / extent(it, o) * .82; g.translate(w / 2, h / 2); g.scale(sc, sc);
+    const run = moving ? 1 : 0, a = -Math.PI / 2;
+    try {
+      if (it.kind === 'veh' || it.kind === 'impl') { o.x = 0; o.y = -dist; o.angle = a; if (it.kind === 'veh') o.speed = moving ? 25 : 0; else o.attached.speed = moving ? 25 : 0; g.translate(0, dist);
+        if (it.kind === 'impl' && !o.def.rigid) g.translate(0, (o.def.len || 0) * .35);
+        if (it.kind === 'veh') drawVehicle(g, o); else drawImpl(g, o); }
+      else if (it.kind === 'person') drawPerson(g, 0, 0, a, it.look);
+      else { const k = it.key;
+        if (k === 'hen' || k === 'henB') drawHen(g, 0, 0, a, t, false); else if (k === 'cow') drawCow(g, 0, 0, a, t, false, 0); else if (k === 'calf') drawCalf(g, 0, 0, a, t);
+        else if (/^horse/.test(k)) drawHorse(g, 0, 0, a, t, run, coats[+k.slice(5)], true);
+        else { g.rotate(a); drawDino(g, k === 'bronto' ? 90 : 70, 34, (ERA_COLORS.dino || {})[k === 'trike' ? 'tractor' : k === 'stego' ? 'combine' : k === 'bronto' ? 'semi' : 'atv'] || '#7aa55a', k, t, run); } }
+    } catch (e) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#ffb4a8'; g.font = '12px system-ui'; g.fillText('2D error: ' + e.message, 8, 20); }
+  }
+
+  // ---- 3D ----
+  let R = null; const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+  function scene3D() {
+    const sc = new THREE.Scene(); sc.background = new THREE.Color(era === 'e2080' ? '#cfe2ee' : era === 'dino' ? '#d9d2b8' : '#c9d6dc');
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x667755, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(6, 10, 7); sc.add(sun);
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(30, 40), M(era === 'dino' ? '#8a8a5a' : '#8fae63')); gr.rotation.x = -Math.PI / 2; gr.position.y = -.01; sc.add(gr); return sc;
+  }
+  function model3D(it, o) {
+    const k = 2 / TS;
+    if (it.kind === 'veh') return vehModel3D(o, k, M);
+    if (it.kind === 'impl') { const g = implModel3D(o, k, M); if (g.userData.inner) g.userData.inner.scale.z = Math.max(.3, curW(o) * k); if (g.userData.boat) g.userData.boat.visible = !!o.hasBoat; if (g.userData.fill) { const f = o.def.cap ? o.fill / o.def.cap : 0; g.userData.fill.visible = f > .02; g.userData.fill.position.y = .55 + f * .85; } return g; }
+    const g = new THREE.Group(), bx = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); m.position.set(x, y, z); g.add(m); return m; };
+    if (it.kind === 'person') { const p = mkPerson(it.look, it.look.kid ? .75 : it.look.big ? 1.15 : 1); p.rotation.y = Math.PI / 2; g.add(p); g.userData.person = p; return g; }
+    const kk = it.key;
+    if (kk === 'hen' || kk === 'henB') { const h = mkHen(kk === 'henB'); h.rotation.y = Math.PI / 2; g.add(h); }
+    else if (kk === 'cow' || kk === 'calf') { const c = mkCow(3); c.rotation.y = Math.PI / 2; if (kk === 'calf') c.scale.setScalar(.6); g.add(c); g.userData.cow = c; }
+    else if (/^horse/.test(kk)) horse3D(g, bx, 0, 0, coats[+kk.slice(5)], 1.3);
+    else dino3D(g, bx, kk, (ERA_COLORS.dino || {})[kk === 'trike' ? 'tractor' : kk === 'stego' ? 'combine' : kk === 'bronto' ? 'semi' : 'atv'] || '#7aa55a', kk === 'bronto' ? 5 : 4, 1.6, 1);
+    return g;
+  }
+  function frameCam(cam, obj, az, el, zoom) {
+    const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.y, sz.z, .8) * .5;
+    const d = r / Math.sin(cam.fov * Math.PI / 360) * 1.05 * (zoom || 1); cam.position.set(c.x + d * Math.cos(el) * Math.cos(az), c.y + d * Math.sin(el), c.z + d * Math.cos(el) * Math.sin(az)); cam.lookAt(c); cam.near = d / 50; cam.far = d * 10; cam.updateProjectionMatrix();
+  }
+  const dispose = obj => obj.traverse(m => { if (m.geometry) m.geometry.dispose(); });
+  function thumb3D(cv, it) {
+    if (!THREE) return; if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(1); }
+    R.setSize(cv.width, cv.height, false);
+    try { const sc = scene3D(), o = make(it), m = model3D(it, o); m.position.y = hoverLift(o, 0); sc.add(m); const cam = new THREE.PerspectiveCamera(32, cv.width / cv.height, .1, 500); frameCam(cam, m, .75, .42);
+      R.render(sc, cam); const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(R.domElement, 0, 0); dispose(sc); }
+    catch (e) { const g = cv.getContext('2d'); g.fillStyle = '#7a2a1a'; g.font = '12px system-ui'; g.fillText('3D error: ' + e.message, 8, 20); console.error(e); }
+  }
+
+  // ---- the page ----
+  function render() {
+    const my = ++build;
+    root.innerHTML = `<header><h1>🧰 Bushel Bluff board</h1>${ERA_LIST.map(([e, n]) => `<button data-era="${e}" class="${era === e ? 'on' : ''}">${n}</button>`).join('')}<span class="sep"></span>
+      ${TABS.map(([t, n]) => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${n}</button>`).join('')}<span class="sep"></span>
+      <button data-act="move" class="${moving ? 'on' : ''}">${moving ? '⏸ Moving' : '▶ Make them move'}</button><button data-act="copy">📋 Copy my notes</button><button data-act="clear">🗑 Clear notes</button>
+      <span style="color:#9fb0a3;font-size:12px">Click a card to look closer · drag the 3D to spin it · saving is off here</span></header><div class="grid"></div>`;
+    root.querySelector('[data-act=move]').onclick = () => { moving = !moving; render(); };
+    root.querySelector('[data-act=copy]').onclick = () => { const txt = noteText(); navigator.clipboard.writeText(txt).then(() => toast('📋 Notes copied — paste them to Claude', 'bn', 'good'), () => prompt('Copy your notes:', txt)); };
+    root.querySelector('[data-act=clear]').onclick = () => { if (confirm('Clear all board notes?')) { notes = {}; saveNotes(); render(); } };
+    root.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { era = b.dataset.era; render(); });
+    root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+    const grid = root.querySelector('.grid'); cards = [];
+    for (const it of items()) {
+      const o = make(it), nk = `${era}|${it.id}`, el = document.createElement('div'); el.className = 'card' + (notes[nk] ? ' noted' : '');
+      el.innerHTML = `<h3>${it.name}</h3><div class="sub">${it.sub}</div><div class="views"><div><canvas class="v" width="300" height="250"></canvas><div class="lbl">2D (top-down)</div></div><div><canvas class="v v3" width="300" height="250"></canvas><div class="lbl">3D</div></div></div><textarea placeholder="Notes on this one…">${(notes[nk] || '').replace(/</g, '&lt;')}</textarea>`;
+      grid.appendChild(el); const [c2, c3] = el.querySelectorAll('canvas');
+      const ta = el.querySelector('textarea'); ta.oninput = () => { if (ta.value.trim()) notes[nk] = ta.value; else delete notes[nk]; el.classList.toggle('noted', !!notes[nk]); saveNotes(); };
+      el.querySelector('.views').onclick = () => inspect(it);
+      cards.push({ it, o, c2, c3, dist: 0 }); draw2D(c2, it, o, 0, 0);
+    }
+    (async () => {   // 3D thumbnails, one per frame so the page stays smooth
+      if (!THREE) { try { THREE = await import(THREE_URL); } catch (e) { return; } }
+      for (const c of cards) { if (my !== build) return; thumb3D(c.c3, c.it); await new Promise(r => requestAnimationFrame(r)); }
+    })();
+  }
+  function saveNotes() { try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch (e) { } }
+  function noteText() {
+    const eraN = Object.fromEntries(ERA_LIST), lines = Object.entries(notes).map(([k, v]) => { const [e, id] = k.split('|'); return `- ${eraN[e] || e} · ${id.replace(/^[vtpa]:/, '')}: ${v.trim()}`; });
+    return lines.length ? `Bushel Bluff board notes:\n${lines.join('\n')}` : 'No notes yet.';
+  }
+  // live 2D animation of the cards when "moving" is on
+  let lastT = performance.now();
+  function tick(now) {
+    if (!document.getElementById('board')) return; const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+    if (moving && !live) for (const c of cards) { if (c.c2.getBoundingClientRect().bottom < 0 || c.c2.getBoundingClientRect().top > innerHeight) continue; c.dist += dt * 25; draw2D(c.c2, c.it, c.o, now / 1000, c.dist); }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---- look closer: big 2D + spinnable, animated 3D ----
+  function inspect(it) {
+    const box = document.createElement('div'); box.id = 'boardInsp'; document.body.appendChild(box);
+    let mv = moving, fold = 1, az = .75, el = .42, zoom = 1, dist = 0, alive = true; const o = make(it);
+    box.innerHTML = `<h2>${it.name}</h2><div style="color:#9fb0a3">${it.sub} · ${ERA_LIST.find(e => e[0] === era)[1]}</div>
+      <div class="row"><canvas class="b2" width="720" height="600"></canvas><canvas class="b3" width="720" height="600"></canvas></div>
+      <div class="row"><button data-a="mv">${mv ? '⏸ Stop' : '▶ Move'}</button>${it.kind === 'impl' && o.def.fold ? '<button data-a="fold">↕ Fold / unfold</button>' : ''}<button data-a="front">Front</button><button data-a="side">Side</button><button data-a="top">Top</button><button data-a="x">✕ Close</button></div>`;
+    const c2 = box.querySelector('.b2'), c3 = box.querySelector('.b3');
+    const r3 = new THREE.WebGLRenderer({ canvas: c3, antialias: true }); r3.setPixelRatio(Math.min(2, devicePixelRatio)); r3.setSize(c3.clientWidth, c3.clientHeight, false);
+    const sc = scene3D(), m = model3D(it, o); sc.add(m); const cam = new THREE.PerspectiveCamera(32, c3.clientWidth / c3.clientHeight, .1, 500);
+    const fake = { x: 0, y: 0, angle: 0, speed: 0, kind: o.kind, def: o.def, cat: o.cat, attached: { speed: 0 }, hasBoat: o.hasBoat };
+    let drag = null; c3.onpointerdown = e => { drag = [e.clientX, e.clientY, az, el]; c3.setPointerCapture(e.pointerId); };
+    c3.onpointermove = e => { if (!drag) return; az = drag[2] + (e.clientX - drag[0]) * .01; el = clamp(drag[3] + (e.clientY - drag[1]) * .01, .05, 1.45); };
+    c3.onpointerup = () => drag = null; c3.onwheel = e => { e.preventDefault(); zoom = clamp(zoom * (e.deltaY > 0 ? 1.1 : .9), .4, 3); };
+    const close = () => { alive = false; dispose(sc); r3.dispose(); box.remove(); live = null; };
+    box.querySelector('[data-a=x]').onclick = close; box.onclick = e => { if (e.target === box) close(); };
+    box.querySelector('[data-a=mv]').onclick = e => { mv = !mv; e.target.textContent = mv ? '⏸ Stop' : '▶ Move'; };
+    box.querySelector('[data-a=front]').onclick = () => { az = 0; el = .25; }; box.querySelector('[data-a=side]').onclick = () => { az = Math.PI / 2; el = .2; }; box.querySelector('[data-a=top]').onclick = () => { az = .01; el = 1.45; };
+    const fb = box.querySelector('[data-a=fold]'); if (fb) fb.onclick = () => { fold = fold ? 0 : 1; };
+    addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { removeEventListener('keydown', esc); close(); } });
+    live = box; let lt = performance.now(), fc = 0;
+    (function loop(now) {
+      if (!alive) return; const dt = Math.min(.05, (now - lt) / 1000), t = now / 1000; lt = now;
+      if (mv) dist += dt * 25; const run = mv ? 25 : 0;
+      if (it.kind === 'impl') { o.foldT += clamp(fold - o.foldT, -dt * 1.5, dt * 1.5); if (m.userData.inner) m.userData.inner.scale.z = Math.max(.3, curW(o) * 2 / TS); }
+      draw2D(c2, Object.assign(it, {}), Object.assign(o, it.kind === 'veh' ? { speed: run } : {}), t, dist); if (it.kind === 'impl') o.attached.speed = run;
+      fake.x = dist; fake.speed = run; fake.attached.speed = run; animEra3D(m, fake, t); m.position.y = hoverLift(fake, t);
+      if (m.userData.person) { const p = m.userData.person.userData, sw = mv ? Math.sin(t * 9) * .5 : 0; p.legs.forEach((l, i) => l.rotation.x = i ? sw : -sw); p.arms.forEach((a, i) => a.rotation.x = i ? -sw : sw); }
+      if (m.userData.cow) { const c = m.userData.cow.userData; c.head.rotation.x = Math.sin(t * .8) * .15; c.tail.rotation.z = Math.sin(t * 2) * .3; }
+      if (++fc % 2) { r3.setSize(c3.clientWidth, c3.clientHeight, false); cam.aspect = c3.clientWidth / c3.clientHeight; }
+      frameCam(cam, m, az, el, zoom); r3.render(sc, cam); requestAnimationFrame(loop);
+    })(performance.now());
+  }
+  render();
+}
+
 resize();
+if (BOARD) {   // the board never saves: no game saves, no cloud sync, only its own notes
+  removeEventListener('beforeunload', saveGame); saveGame = () => {}; cloudPush = () => {};
+  const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'bb.boardNotes') return set0.call(this, k, v); };
+}
 newGame();
-openHelp(true);
-loadClubhouse();
+if (BOARD) openDesignBoard(); else { openHelp(true); loadClubhouse(); }
 requestAnimationFrame(frame);
 </script>
 </body>
