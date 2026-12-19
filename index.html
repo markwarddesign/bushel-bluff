@@ -7654,6 +7654,10 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 76, sum: ['🛻', 'Trucks shaped like the real ones'], items: [
+    ['🛻', 'Real truck shapes', 'The F-150, Ram 3500 dually and F-650 are built from the real trucks’ proportions, with their own grilles, headlights, mirrors, running boards and bed lights.'],
+    ['📻', '1950s trucks', 'The 1948 Ford F-1, 1953 F-100, Chevy Advance Design and International stake truck have round fenders over the wheels, running boards, chrome grilles and painted wheels.'],
+  ] },
   { v: 75, sum: ['🐴', 'Better horses, planes, cars and boats in 3D'], items: [
     ['🐴', 'Real-looking horses', 'Horses have a proper body, arched neck, a face with a blaze and bridle, jointed legs with hooves, and a flowing mane and tail. Work horses wear a collar and harness.'],
     ['✈️', 'Crop dusters', 'Today’s duster is a turboprop with a bubble canopy, hopper and spray boom. The 1950s Stearman is a real biplane with a round engine, struts and wires and an open cockpit.'],
@@ -10910,7 +10914,7 @@ function eraModel3D(g, v, L, W, col, bx, M, glass) {
   }
   if (era === 'e1950' && (cat === 'atv' || cat === 'utv')) {
     const jeep = /utv/.test(v.kind), Lp = L * 1.25, Wp = W * 1.1;
-    if (!jeep) { const A = g.userData.anim || (g.userData.anim = []); car3D(g, 'pickup', col, Lp, Wp * 1.25, A, g.userData.k); return true; }
+    if (!jeep) { const A = g.userData.anim || (g.userData.anim = []); car3D(g, v.kind, col, Lp, Wp * 1.25, A, g.userData.k); return true; }
     bx(Lp * .35, .55, Wp * .8, col, Lp * .3, .85, 0); bx(Lp * .3, 1.0, Wp * .8, col, 0, 1.1, 0);   // hood + cab
     const gl = bx(.05, .5, Wp * .7, '#333', Lp * .15 + .03, 1.35, 0); gl.material = glass;
     if (jeep) bx(Lp * .35, .45, Wp * .8, '#556b2f', -Lp * .3, .8, 0); else { bx(Lp * .38, .12, Wp * .8, shade(col, -30), -Lp * .3, .62, 0); for (const sz of [-1, 1]) bx(Lp * .38, .4, .07, col, -Lp * .3, .85, sz * Wp * .4); }
@@ -11015,31 +11019,93 @@ function car3D(g, kind, col, L, W, A3, k) {   // pickups, family car and van wit
     for (const x of pillars || []) { const y0 = q[0][1] + .05; rb(.07, (gi[1][1] - y0) * .98, depth + .03, roofMat, x, y0 + (gi[1][1] - y0) / 2, 0); }
     return c;
   };
-  if (old && (k2 === 'pickup' || kind === 'pickupMax')) {   // a 1950s farm truck: rounded hood and cab, pontoon fenders, running boards, chrome grille
-    const big = kind === 'pickupMax' || kind === 'pickupHD', r = big ? .42 : .38, yb = r + .05, belt = yb + .62, fx = L * .3, rx = -L * .3, c1 = big ? L * .12 : L * .1, c0 = c1 - L * .24, cw = W * .66;
-    rb(L * .9, .14, W * .5, black, 0, yb - .02, 0);   // chassis frame
-    const hood = ext(poly([[c1, yb + .08], [c1, belt + .05], [L * .38, belt], [L * .47, belt - .12], [L * .48, yb + .1]]), W * .42, paint, .1);
-    cabin([[c0, belt - .05], [c0 + .02, belt + .55], [c1 - L * .05, belt + .57], [c1, belt - .05]], cw, paint, []);
-    ext(poly([[c0, yb + .05], [c0, belt], [c1, belt], [c1, yb + .05]]), cw - .1, paint, .05);
+  // wheel arches centred on the axle, with the rocker panel above the axle line
+  const side2 = (top, yb, wx, wy, ar) => { const sh = new THREE.Shape(), d = yb - wy, dx = Math.sqrt(Math.max(.0001, ar * ar - d * d)), a0 = Math.atan2(d, dx); sh.moveTo(top[0][0], yb); for (const [x, y] of top) sh.lineTo(x, y); sh.lineTo(top[top.length - 1][0], yb);
+    for (const x of [...wx].sort((a, b) => b - a)) { sh.lineTo(x + dx, yb); sh.absarc(x, wy, ar, a0, Math.PI - a0, false); } sh.lineTo(top[0][0], yb); return sh; };
+  const oval = (c, x, y, z, sx, sy, sz) => { const o = add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), typeof c === 'string' ? PAINT(c, 90) : c), x, y, z); o.scale.set(sx, sy, sz); return o; };
+  if (old && (k2 === 'pickup' || kind === 'pickupMax')) {   // 1950s farm trucks drawn from the real ones: Ford F-1 (1948) and F-100 (1953), Chevy Advance Design, International L stake truck
+    const stake = kind === 'pickupMax', chevy = kind === 'pickupHD' || kind === 'atvSport', f100 = kind === 'atv', len = stake ? 6.2 : chevy ? 4.9 : 4.75, m = L / len, X = x => (x - len / 2) * m, Y = y => y * m;
+    const r = Y(stake ? .45 : .37), wid = 1.95 * m * 1.08, fa = len - .8, ra = stake ? 1.55 : 1.05, wsb = len - (stake ? 1.75 : 1.6), cb = wsb - 1.08, fx = X(fa), rx = X(ra), bedW = 1.32 * m;
+    const wheelC = /#c0392b|#b8202b|#8b0000/i.test(col) ? '#efe6cf' : '#b8202b';
+    rb(L * .9, Y(.16), wid * .48, black, 0, Y(.5), 0);   // ladder frame
+    ext(poly([[X(wsb), Y(.62)], [X(wsb), Y(1.2)], [X(len - .45), Y(1.13)], [X(len - .14), Y(1.0)], [X(len - .02), Y(.82)], [X(len - .02), Y(.62)]]), wid * (f100 || chevy ? .5 : .42), paint, Y(.1));   // rounded hood + nose
+    ext(poly([[X(cb), Y(.55)], [X(cb), Y(1.16)], [X(wsb), Y(1.2)], [X(wsb), Y(.55)]]), wid * .72, paint, Y(.06));   // cab lower
+    cabin([[X(cb) + Y(.03), Y(1.16)], [X(cb + .07), Y(1.85)], [X(wsb - .22), Y(1.88)], [X(wsb), Y(1.21)]], wid * .74, paint, []);
     for (const sz of [-1, 1]) {
-      const ff = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), paint), fx + .05, yb - .02, sz * W * .36); ff.scale.set(L * .17, r * 1.45, W * .15);   // front fender
-      const rf = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), paint), rx, yb - .02, sz * W * .36); rf.scale.set(L * .15, r * 1.35, W * .13);   // rear fender (stepside)
-      rb(fx - rx - L * .3, .05, W * .14, black, (fx + rx) / 2 + .04, yb - .02, sz * W * .38);   // running board
-      const hl = add(new THREE.Mesh(new THREE.CylinderGeometry(.08, .09, .08, 16), chrome), fx + L * .14, yb + .32, sz * W * .3); hl.rotation.z = Math.PI / 2; lamp('#fff6c0', fx + L * .14 + .045, yb + .32, sz * W * .3, .01, .12, .12);
-      rb(.1, .06, .06, '#1b1b1b', c1 - .05, belt + .15, sz * (cw / 2 + .08));   // mirror
+      const fz = sz * (wid / 2 - Y(.27));
+      const hemi = (x, z, sx, sy, sz) => { const o = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), paint), x, r - Y(.04), z); o.scale.set(sx, sy, sz); return o; };
+      hemi(fx + Y(.06), fz, Y(.62), Y(.66), Y(.28)); hemi(fx - Y(.55), fz * .97, Y(.4), Y(.3), Y(.24));   // pontoon front fender sweeping back to the running board
+      rb(fx - rx - Y(1.15), Y(.05), Y(.24), black, (fx + rx) / 2 - Y(.05), Y(.5), sz * (wid / 2 - Y(.2)));   // running board
+      if (!stake) { hemi(rx, sz * (wid / 2 - Y(.27)), Y(.56), Y(.5), Y(.24)); lamp('#c0392b', rx - Y(.5), Y(.72), sz * (bedW / 2 + Y(.2)), .02, Y(.08), Y(.08)); }   // stepside rear fender + taillight
+      // headlights: F-1 inboard of the fenders; F-100 and Chevy set into the fender fronts
+      const hz = f100 || chevy ? fz : sz * wid * .28, hy = f100 || chevy ? Y(.86) : Y(.9), hx = f100 || chevy ? fx + Y(.66) : X(len) - Y(.04);
+      const hl = add(new THREE.Mesh(new THREE.CylinderGeometry(Y(.11), Y(.12), Y(.1), 18), chrome), hx, hy, hz); hl.rotation.z = Math.PI / 2; lamp('#fff6c0', hx + Y(.055), hy, hz, .01, Y(.17), Y(.17));
+      rb(Y(.04), Y(.04), Y(.3), black, X(wsb) - Y(.1), Y(1.35), sz * (wid * .37 + Y(.15))); oval(chrome, X(wsb) - Y(.1), Y(1.42), sz * (wid * .37 + Y(.3)), Y(.02), Y(.08), Y(.08));   // mirror
+      rb(Y(.12), Y(.02), Y(.02), chrome, X(cb + .45), Y(1.05), sz * (wid * .37 + Y(.03)));   // door handle
     }
-    rb(.06, .34, W * .36, chrome, L * .48, yb + .28, 0); for (let i = 0; i < 4; i++) rb(.07, .03, W * .34, '#9aa0a6', L * .485, yb + .16 + i * .08, 0);   // chrome grille
-    rb(.12, .1, W * .92, chrome, L * .5, yb - .02, 0); rb(.1, .09, W * .9, chrome, -L * .5, yb - .02, 0);   // bumpers
-    if (kind === 'pickupMax') {   // International stake truck: wooden platform with stake racks
-      const bl = c0 + L * .5 - .1, bx0 = -L * .5 + bl / 2; rb(bl, .1, W * .88, '#8a5a2b', bx0, belt - .25, 0);
-      for (let i = 0; i <= 6; i++) for (const sz of [-1, 1]) rb(.06, .6, .06, '#6b4a2e', -L * .5 + .05 + i * (bl - .1) / 6, belt + .08, sz * W * .42);
-      for (const yy of [.12, .3, .48]) for (const sz of [-1, 1]) rb(bl, .06, .04, '#9a6a3e', bx0, belt - .2 + yy, sz * W * .43);
+    // grilles: F-1 = tall bars between the headlights; F-100 = wide grille with three teeth; Chevy = five wide chrome bars; International = vertical bars
+    const gx = X(len) + Y(.09);
+    if (chevy) { for (let i = 0; i < 5; i++) rb(Y(.06), Y(.045), wid * .62, chrome, gx, Y(.6 + i * .09), 0); rb(Y(.05), Y(.5), Y(.06), chrome, gx, Y(.78), 0); }
+    else if (f100) { rb(Y(.05), Y(.36), wid * .56, black, gx - .01, Y(.76), 0); rb(Y(.07), Y(.07), wid * .6, chrome, gx, Y(.94), 0); rb(Y(.07), Y(.07), wid * .6, chrome, gx, Y(.6), 0); for (const z of [-1, 0, 1]) oval(chrome, gx + Y(.02), Y(.77), z * wid * .12, Y(.05), Y(.07), Y(.07)); }
+    else if (stake) { rb(Y(.05), Y(.5), wid * .4, chrome, gx, Y(.8), 0); for (let i = -4; i <= 4; i++) rb(Y(.06), Y(.44), Y(.03), black, gx + .005, Y(.8), i * wid * .045); }
+    else { rb(Y(.05), Y(.42), wid * .4, black, gx - .01, Y(.78), 0); for (let i = 0; i < 5; i++) rb(Y(.06), Y(.035), wid * .42, chrome, gx, Y(.62 + i * .08), 0); }
+    rb(Y(.12), Y(.14), wid, '#cfd3d6', X(len) + Y(.12), Y(.5), 0); rb(Y(.1), Y(.12), wid * .9, '#cfd3d6', X(0) - Y(.06), Y(.55), 0);   // bumpers
+    if (stake) {   // International stake truck: wooden platform with stake racks
+      const bl = X(cb - .1) - X(0), bx0 = X(0) + bl / 2; rb(bl, Y(.12), wid * .95, '#8a5a2b', bx0, Y(1.0), 0);
+      for (let i = 0; i <= 6; i++) for (const sz of [-1, 1]) rb(Y(.07), Y(.75), Y(.07), '#6b4a2e', X(0) + Y(.05) + i * (bl - Y(.1)) / 6, Y(1.42), sz * wid * .45);
+      for (const yy of [1.2, 1.45, 1.7]) for (const sz of [-1, 1]) rb(bl, Y(.07), Y(.05), '#9a6a3e', bx0, Y(yy), sz * wid * .46);
+      for (const sz of [-1, 1]) { const o = add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), black), rx, r, sz * (wid / 2 - Y(.2))); o.scale.set(Y(.62), Y(.5), Y(.4)); }
     } else {   // stepside bed: narrow box with a wooden floor
-      const bl = c0 - (-L * .5) - .06, bx0 = -L * .5 + bl / 2; rb(bl, .05, W * .54, '#9a6a3e', bx0, belt - .28, 0);
-      for (const sz of [-1, 1]) rb(bl, .34, .06, paint, bx0, belt - .12, sz * W * .28); rb(.06, .34, W * .58, paint, -L * .5 + .03, belt - .12, 0); rb(.06, .34, W * .58, paint, c0 - .06, belt - .12, 0);
+      const bl = X(cb - .06) - X(0), bx0 = X(0) + bl / 2; rb(bl, Y(.05), bedW, '#9a6a3e', bx0, Y(.8), 0);
+      for (const sz of [-1, 1]) rb(bl, Y(.42), Y(.06), paint, bx0, Y(1.0), sz * bedW / 2); rb(Y(.06), Y(.42), bedW, paint, X(0) + Y(.03), Y(1.0), 0); rb(Y(.06), Y(.42), bedW, paint, X(cb - .06), Y(1.0), 0);
     }
-    lamp('#c0392b', -L * .5 - .01, belt - .1, -W * .32, .02, .08, .08);
-    tyres(r, [fx, rx], W * .38, { road: true, rim: shade(col, 10), cap: '#eef1f4' }, kind === 'pickupMax');
+    tyres(r, [fx, rx], wid / 2 - Y(.27), { road: true, rim: wheelC, cap: '#eef1f4' }, stake);
+    return;
+  }
+  // today's trucks drawn from the real ones (metres, scaled to fit): Ford F-150 (14th gen), Ram 3500 dually, Ford F-650
+  const SPEC = {
+    pickup: { len: 5.9, rov: 1.27, wb: 3.68, r: .44, ar: .55, yb: .55, bed: .95, belt: 1.4, cab: 1.76, rr: [1.86, 1.98], rf: [3.62, 2.0], ws: 4.25, nose: [5.7, 1.36], w: 2.03, pil: [3.0], g: 'ford' },
+    pickupHD: { len: 6.2, rov: 1.25, wb: 3.8, r: .43, ar: .55, yb: .6, bed: 1.05, belt: 1.5, cab: 1.86, rr: [1.95, 2.02], rf: [3.72, 2.05], ws: 4.32, nose: [5.92, 1.46], w: 2.03, pil: [3.08], g: 'ram', dual: 1 },
+    pickupMax: { len: 7.6, rov: 2.0, wb: 4.3, r: .53, ar: .64, yb: .82, bed: 1.25, belt: 1.72, cab: 3.15, rr: [3.24, 2.72], rf: [5.0, 2.76], ws: 5.42, nose: [7.3, 1.78], w: 2.4, pil: [4.1], g: 'f650', dual: 1 } };
+  const T = !old && SPEC[kind];
+  if (T) {
+    const m = L / T.len, X = x => (x - T.len / 2) * m, Y = y => y * m, dep = T.w * m * 1.12, r = Y(T.r), yb = Y(T.yb), belt = Y(T.belt), fx = X(T.rov + T.wb), rx = X(T.rov), ram = T.g === 'ram', big = T.g === 'f650';
+    const top = [[X(0), Y(T.bed)], [X(T.cab - .04), Y(T.bed)], [X(T.cab - .04), belt], [X(T.ws), belt + Y(.01)], [X(T.nose[0]), Y(T.nose[1])], [X(T.len - .04), Y(T.nose[1] - .03)], [X(T.len), Y(T.nose[1] - .1)], [X(T.len), Y(T.yb + .12)]];
+    ext(side2(top, yb, [fx, rx], r, Y(T.ar)), dep - .12, paint, .06);
+    rb(L * .82, Y(.25), dep * .78, black, 0, yb - Y(.08), 0);   // underbody
+    cabin([[X(T.cab), belt], [X(T.rr[0]), Y(T.rr[1])], [X(T.rf[0]), Y(T.rf[1])], [X(T.ws), belt + Y(.02)]], dep * .93, paint, T.pil.map(X));
+    // the bed: walls, tailgate, liner, vertical tail lights
+    const bl = X(T.cab - .04) - X(0), bx0 = X(0) + bl / 2, wallH = belt - Y(T.bed);
+    rb(bl - .08, .02, dep - .18, '#262626', bx0, Y(T.bed) + .012, 0);
+    for (const sz of [-1, 1]) { rb(bl, wallH, .07, paint, bx0, Y(T.bed) + wallH / 2, sz * (dep / 2 - .035)); lamp('#c0392b', X(0) - .062, belt - Y(.22), sz * (dep / 2 - .05), .02, Y(.34), .07); lamp('#f4f4f4', X(0) - .063, belt - Y(.3), sz * (dep / 2 - .05), .021, Y(.06), .071); }
+    rb(.07, wallH, dep, paint, X(0) + .035, Y(T.bed) + wallH / 2, 0);
+    // hood power dome
+    const hx0 = X(T.ws + .15), hx1 = X(T.nose[0] - .1), hy0 = belt + Y(.01), hy1 = Y(T.nose[1]), dome = rb(Math.hypot(hx1 - hx0, hy1 - hy0), Y(.05), dep * (ram ? .5 : .36), paint, (hx0 + hx1) / 2, (hy0 + hy1) / 2 + Y(.02), 0); dome.rotation.z = Math.atan2(hy1 - hy0, hx1 - hx0);
+    // front: grille, headlights, bumper, skid plate
+    const fxF = X(T.len) + .065, gy = Y(T.yb + .2 + (T.nose[1] - .2 - T.yb - .2) * .5), gh = Y((T.nose[1] - .2 - T.yb - .2) * .9);
+    if (ram) {   // Ram: big squared grille with a chrome surround and RAM letters
+      rb(.05, gh + Y(.08), dep * .72, chrome, fxF, gy, 0); rb(.06, gh, dep * .66, black, fxF + .005, gy, 0); rb(.07, Y(.05), dep * .66, chrome, fxF + .01, gy, 0);
+      for (let i = 0; i < 3; i++) rb(.075, Y(.11), Y(.08), chrome, fxF + .012, gy, (i - 1) * Y(.12));
+    } else {   // Ford: wide grille with two chrome bars and a blue oval
+      rb(.05, gh + Y(.06), dep * .66, chrome, fxF, gy, 0); rb(.06, gh, dep * .6, black, fxF + .005, gy, 0);
+      for (const dy of [-.22, .22]) rb(.07, Y(.05), dep * .6, chrome, fxF + .01, gy + dy * gh, 0);
+      oval('#1f4fa0', fxF + .04, gy, 0, .02, Y(.07), Y(.15));
+    }
+    for (const sz of [-1, 1]) {
+      const hz = sz * dep * .41, hy = Y(T.nose[1] - .24);
+      rb(.05, Y(.2), dep * .2, '#262b31', fxF - .005, hy, hz); rb(.052, Y(.1), dep * .1, '#e8eef2', fxF - .002, hy, hz - sz * dep * .02);   // dark headlight housing + lens
+      if (ram) lamp('#ffffff', fxF + .015, hy - Y(.06), hz, .02, Y(.025), dep * .15);
+      else { lamp('#ffffff', fxF + .015, hy + Y(.07), hz, .02, Y(.025), dep * .15); lamp('#ffffff', fxF + .015, hy - Y(.07), hz, .02, Y(.025), dep * .15); lamp('#ffffff', fxF + .015, hy, sz * (dep * .4 + dep * .075), .02, Y(.16), .02); }   // Ford C-clamp lights
+      rb(Y(.12), Y(.24), Y(.07), black, X(T.ws) - Y(.45), belt + Y(.2), sz * (dep / 2 + Y(.17))); rb(Y(.05), Y(.04), Y(.16), black, X(T.ws) - Y(.42), belt + Y(.12), sz * (dep / 2 + Y(.06)));   // towing mirrors
+      rb(fx - rx - Y(1.25), Y(.06), Y(.2), black, (fx + rx) / 2, yb - Y(.06), sz * (dep / 2 + Y(.06)));   // running boards
+      for (const x of [T.cab + .15, T.pil[0] + .05]) rb(Y(.16), Y(.03), .02, ram || big ? chrome : black, X(x), belt - Y(.1), sz * (dep / 2 + .005));   // door handles
+      for (const x of [T.cab + .02, T.pil[0], T.ws - .15]) add(new THREE.Mesh(new THREE.BoxGeometry(.012, belt - yb - Y(.1), .006), black), X(x), (belt + yb) / 2, sz * (dep / 2 + .003));   // door seams
+    }
+    rb(Y(.2), Y(.26), dep * 1.02, ram || big ? chrome : chrome, X(T.len) + .06 + Y(.08), yb + Y(.05), 0); rb(Y(.06), Y(.12), dep * .7, black, X(T.len) + .06 + Y(.06), yb - Y(.18), 0);   // bumper + valance
+    rb(Y(.22), Y(.2), dep * .95, chrome, X(0) - .06 - Y(.08), yb + Y(.1), 0);   // rear step bumper
+    if (big) for (let i = -2; i <= 2; i++) lamp('#ffb347', X(T.rf[0]) - Y(.1), Y(T.rf[1]) + .03, i * dep * .12, Y(.06), .03, Y(.08));   // cab clearance lights
+    if (T.dual) for (const sz of [-1, 1]) rb(Y(1.25), Y(.2), Y(.16), paint, rx, r + Y(T.ar * .78), sz * (dep / 2 + Y(.05)));   // dually fenders
+    tyres(r, [fx, rx], dep / 2 - Y(.16), { road: true, rim: ram ? '#c9ced3' : big ? '#eef1f4' : '#b9bfc4' }, T.dual);
     return;
   }
   // today's vehicles (and the 1950s Bel Air and VW bus)
@@ -11055,8 +11121,8 @@ function car3D(g, kind, col, L, W, A3, k) {   // pickups, family car and van wit
   rb(L * .82, .1, W * .7, black, 0, yb - .1, 0);   // underbody between the wheels
   let cq;
   if (vw) { cq = [[-L * .49, belt], [-L * .47, top], [L * .4, top], [L * .48, belt]]; cabin(cq, dep, roofMat, [-L * .28, -L * .06, L * .16]);
-    for (const sz of [-1, 1]) { const v = rb(.03, .55, .08, roofMat, L * .5 + .04, belt - .18, sz * W * .14); v.rotation.x = sz * .5; }   // the white V on the nose
-    const em = add(new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 8, 20), chrome), L * .5 + .07, belt - .02, 0); em.rotation.y = Math.PI / 2;
+    for (const sz of [-1, 1]) { const v = rb(.03, .55, .08, roofMat, L * .5 + .075, belt - .18, sz * W * .14); v.rotation.x = sz * .5; }   // the white V on the nose
+    const em = add(new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 8, 20), chrome), L * .5 + .09, belt - .02, 0); em.rotation.y = Math.PI / 2;
     rb(.02, top - belt - .1, .05, roofMat, L * .445 + .02, (belt + top) / 2, 0);   // split windshield bar
   } else {
     cq = [[c0, belt], [c0 + (kind === 'famcar' ? L * .1 : kind === 'van' ? L * .01 : L * .02), top], [c1 - (kind === 'van' ? L * .22 : kind === 'famcar' ? L * .14 : L * .1), top + .02], [c1, belt]];
@@ -11067,15 +11133,15 @@ function car3D(g, kind, col, L, W, A3, k) {   // pickups, family car and van wit
     const bl = c0 - .04 + L * .5, bx0 = -L * .5 + bl / 2; rb(bl - .08, .02, dep - .16, '#2a2a2a', bx0, belt - .35, 0);
     for (const sz of [-1, 1]) rb(bl, .36, .07, paint, bx0, belt - .18, sz * (dep / 2 - .035)); rb(.07, .36, dep, paint, -L * .5 + .035, belt - .18, 0);
     for (const sz of [-1, 1]) lamp('#c0392b', -L * .5 - .005, belt - .15, sz * (dep / 2 - .05), .02, .2, .08);
-  } else for (const sz of [-1, 1]) lamp('#c0392b', -L * .5 - .03, belt - .12, sz * W * .33, .02, .08, .2);
+  } else for (const sz of [-1, 1]) lamp('#c0392b', -L * .5 - .065, belt - .12, sz * W * .33, .02, .08, .2);
   // front end: grille, lights, bumpers, mirrors, door handles
   const fy0 = kind === 'famcar' ? belt - .2 : belt - .28;
-  rb(.05, P.bed ? .32 : .14, W * (P.bed ? .5 : .4), P.bed && !old ? chrome : black, L * .5 + .02, fy0, 0); if (P.bed) for (let i = 0; i < 3; i++) rb(.06, .025, W * .48, '#2b2b2b', L * .5 + .03, fy0 - .1 + i * .1, 0);
-  for (const sz of [-1, 1]) { if (vw) { const hl = add(new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .05, 16), chrome), L * .5 + .02, belt - .35, sz * W * .34); hl.rotation.z = Math.PI / 2; lamp('#fff6c0', L * .5 + .045, belt - .35, sz * W * .34, .01, .1, .1); }
-    else lamp('#fff6c0', L * .5 + .01, fy0 + (P.bed ? .08 : .04), sz * W * (P.bed ? .35 : .33), .02, P.bed ? .12 : .08, .22);
+  rb(.05, P.bed ? .32 : .14, W * (P.bed ? .5 : .4), P.bed && !old ? chrome : black, L * .5 + .07, fy0, 0); if (P.bed) for (let i = 0; i < 3; i++) rb(.06, .025, W * .48, '#2b2b2b', L * .5 + .08, fy0 - .1 + i * .1, 0);
+  for (const sz of [-1, 1]) { if (vw) { const hl = add(new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .05, 16), chrome), L * .5 + .07, belt - .35, sz * W * .34); hl.rotation.z = Math.PI / 2; lamp('#fff6c0', L * .5 + .095, belt - .35, sz * W * .34, .01, .1, .1); }
+    else lamp('#fff6c0', L * .5 + .065, fy0 + (P.bed ? .08 : .04), sz * W * (P.bed ? .35 : .33), .02, P.bed ? .12 : .08, .22);
     if (!vw) rb(.1, .07, .06, kind === 'famcar' ? paint : black, c1 - L * .02, belt + .12, sz * (W * .4 + .1));
     rb(.1, .025, .02, chrome, (c0 + c1) / 2, belt - .08, sz * (dep / 2 + .06)); }
-  const bmp = old || P.bed && kind !== 'pickup' ? chrome : black; rb(.12, .14, W * .9, bmp, L * .5 + .03, yb, 0); rb(.12, .14, W * .9, bmp, -L * .5 - .03, yb, 0);
+  const bmp = old || P.bed && kind !== 'pickup' ? chrome : black; rb(.12, .14, W * .9, bmp, L * .5 + .09, yb, 0); rb(.12, .14, W * .9, bmp, -L * .5 - .09, yb, 0);
   if (bel) { for (const sz of [-1, 1]) { rb(L * .72, .03, .02, chrome, -L * .02, belt - .14, sz * (dep / 2 + .065)); const fin = rb(L * .16, .09, .06, paint, -L * .42, belt + .04, sz * (dep / 2 - .02)); fin.rotation.z = .12; } add(new THREE.Mesh(new THREE.ConeGeometry(.03, .14, 8), chrome), L * .44, belt - .02, 0).rotation.z = -Math.PI / 2; }
   if (kind === 'pickupMax') { rb(L * .2, .06, W * .7, black, (cq[1][0] + cq[2][0]) / 2, top + .07, 0); for (let i = -3; i <= 3; i++) lamp('#ffd34d', (cq[1][0] + cq[2][0]) / 2 + .1, top + .07, i * W * .09, .02, .05, .1); }   // roof light bar
   if (P.dual) for (const sz of [-1, 1]) rb(L * .2, .14, .12, kind === 'pickupMax' ? black : paint, rx, yb + ar * .82, sz * (dep / 2 + .06));   // fender flares over the duals
