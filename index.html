@@ -1355,6 +1355,13 @@ function winterMins(t) {   // minutes of winter between the season epoch and t �
 }
 // 🌱 Farming level: Easy (crops never go bad, the team works on its own), Normal, Hard
 let diff = 'normal', wiltFrom = 0;
+let playStyle = 'farm';   // 🎮 'farm' hands-on · 'home' family life, the farm runs itself · 'kid' little farmer
+const PLAY_STYLES = {
+  farm: { e: '🚜', n: 'Hands-on farmer', d: 'Drive the tractors, work the fields and run the whole farm yourself.' },
+  home: { e: '🏡', n: 'Family life', d: 'Your farm manager runs the fields for you. Make a home, fall in love, raise a family and be part of the town.' },
+  kid: { e: '🧸', n: 'Little farmer', d: 'Easy and cozy: nothing breaks, crops never die, big simple jobs.' },
+};
+const MANAGER = 'Jody';
 const WILT = { easy: null, normal: [2, 5], hard: [1, 3] };   // days past ripe: starts to wilt → dead
 const DIFF_MSG = { easy: '🧸 Easy — crops never go bad, no disasters, and your helpers work on their own', normal: '🚜 Normal — crops wilt if left too long, and now and then a storm, flood or drought hits', hard: '💪 Hard — crops wilt fast and disasters come more often. Harvest on time!' };
 const growMins = t => t - winterMins(t);
@@ -2005,7 +2012,7 @@ function newFamily() { return { farmName: 'Your Farm', house: 0, spouse: null, w
 const kidAge = k => today() - k.born;
 const kidStage = k => kidAge(k) < 3 ? 'baby' : kidAge(k) < 10 ? 'child' : 'teen';
 const teens = () => fam.kids.filter(k => kidStage(k) === 'teen').length;
-const crewTotal = () => crew + (fam.spouse ? 1 : 0) + teens();
+const crewTotal = () => crew + (fam.spouse ? 1 : 0) + teens() + (playStyle === 'home' ? 1 : 0);
 const spouseNPC = () => fam.spouse && npcById(fam.spouse);
 // family members live at the homestead as NPCs
 function syncFamily() {
@@ -3285,6 +3292,7 @@ function openSettings(back) {
   const pick = (act, e, t, opts, cur) => `<div class="set-row multi"><span class="set-e">${e}</span><span class="set-t"><b>${t}</b><span class="seg">${opts.map(([v, l]) => `<button class="${String(v) === String(cur) ? 'on' : ''}" data-act="${act}" data-arg="${v}">${l}</button>`).join('')}</span></span></div>`;
   const re = () => openSettings(back);
   openModal(`<h1>⚙️ Settings</h1><div class="set-list">
+    ${pick('style', '🎮', 'How you play', [['farm', '🚜 Hands-on'], ['home', '🏡 Family life'], ['kid', '🧸 Little farmer']], playStyle)}
     ${tog('kid', '🧸', 'Kid mode', kidMode ? 'ON — bumps and crashes never break anything' : 'Turn on so crashes never break anything', kidMode)}
     ${tog('snd', soundOff ? '🔇' : '🔊', 'Sounds', soundOff ? 'Sounds are off' : 'Engines, beeps and music', !soundOff)}
     ${tog('mm', '🗺️', 'Little map in the corner', 'Shows where you are', !mmHidden)}
@@ -3304,6 +3312,7 @@ function openSettings(back) {
     mm: () => { toggleMinimap(); re(); },
     shed3d: () => { setShed3D(shed3dOff); toast(shed3dOff ? '🚜 3D shed off — sheds stay top-down' : '🚜 3D shed on', 'shed3d', 'good'); re(); },
     diff: v => { diff = v; toast(DIFF_MSG[v], 'diff', 'good'); saveGame(); re(); },
+    style: v => { setPlayStyle(v); toast(`${PLAY_STYLES[v].e} ${PLAY_STYLES[v].n}: ${PLAY_STYLES[v].d}`, 'style', 'good'); re(); },
     spd: v => { timeScale = +v; toast(`Time: ${{ .5: '🐢 Slow', 1: '🚶 Normal', 4: '🐇 Fast' }[v]}`, 'time'); re(); },
     haul: v => { haulMode = v; saveGame(); re(); },
     units: v => { setUnits(v === 'mph'); re(); },
@@ -3345,7 +3354,28 @@ function openStart() {
   }, { cls: 'start', plain: true });
   drawProfCv();
 }
-function offerLesson() {
+function setPlayStyle(ps) {
+  const was = playStyle; playStyle = ps;
+  if (ps === 'kid') { setKidMode(true); diff = 'easy'; }
+  else if (was === 'kid') { setKidMode(false); if (diff === 'easy') diff = 'normal'; }
+  if (ps === 'home') { fam.team = true; if (haulMode === 'off') haulMode = 'sell'; }
+  else if (was === 'home') delete fam.team;
+  saveGame();
+}
+function openPlayStyle(first, after) {
+  stats.psAsked = 1;
+  const rows = Object.entries(PLAY_STYLES).map(([k, p]) => `<button class="set-row" data-act="pick" data-arg="${k}"><span class="set-e">${p.e}</span><span class="set-t"><b>${p.n}</b><small>${p.d}</small></span><span class="sw ${playStyle === k && !first ? 'on' : ''}"><i></i></span></button>`).join('');
+  openModal(`<h1>🎮 How do you like to play?</h1><p class="muted">${first ? 'Pick what sounds most fun. You can switch any time in ⚙️ Settings.' : 'New! Bushel Bluff can play three ways now. Pick one — you can switch any time in ⚙️ Settings.'}</p><div class="set-list">${rows}</div>`, {
+    pick: k => {
+      closeModal(); setPlayStyle(k);
+      if (k === 'home') toast(`🧑‍🌾 ${MANAGER}, your farm manager, will run the fields and sell the grain. Tap the gold 📖 line to start your story!`, 'style', 'good');
+      else toast(`${PLAY_STYLES[k].e} ${PLAY_STYLES[k].n} — have fun!`, 'style', 'good');
+      if (after) after(k);
+    },
+  });
+}
+function offerLesson() { openPlayStyle(true, k => { if (k !== 'home') offerLessonNow(); }); }
+function offerLessonNow() {
   openModal(`<h1>👋 Welcome to Bushel Bluff!</h1><p>Your farm comes with a tractor, a combine, a cultivator, a seeder and one big field. Want a quick lesson? It takes about two minutes: driving, hitching up, and planting your first crop.</p>
     <div class="row-btns"><button data-act="yes">Show me how</button><button class="sec" data-act="close">I'll figure it out</button></div>`, {
     yes: () => { closeModal(); startTutorial(); },
@@ -4687,7 +4717,7 @@ function newGame() {
   parkNeatly();
   driving = null; [player.x, player.y] = HPH(7, 25.6); player.stun = 0;
   money = 8000; timeScale = 1; prices = CROPS.map(c => c.base); prevPrices = prices.slice();
-  stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 };
+  stats = { earned: 0, harvested: 0, fish: 0, pulls: 0, wins: 0 }; playStyle = 'farm';
   npcState = {}; contracts = { offers: [], active: [], next: 1 }; fam = newFamily(); fam.yardV = 1; dog = null;
   initNPCs(); syncFamily(); syncHerd(); seedNPCFields(); initNPCFarms(); initTraffic(); genOffers();
   camX = player.x; camY = player.y;
@@ -4697,7 +4727,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, gv: 2, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, ps: playStyle, gv: 2, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map((f, i) => lease.in[i] ? false : lease.out[i] ? true : f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined, up: v.up || undefined })),
@@ -4768,7 +4798,7 @@ function loadGame() {
   initNPCFarms(); applyLeases(); for (const l of d.ln || []) if (VEH_DEFS[l.kind]) { const o = makeVehicle(l.kind, 0, 0, 0); o.damage = l.dmg || 0; if (l.col) { o.color = o.paint = l.col; } o.deco = l.deco || null; if (l.nm) { o.nick = l.nm; o.name = l.nm; } if (l.up) { o.up = l.up; applyUpgrades(o); } lendSetup(o, l.npc, l.back, l.days); } initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
   seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  kidMode = !!d.kid; playStyle = PLAY_STYLES[d.ps] ? d.ps : (d.kid ? 'kid' : 'farm'); favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   shedRescue();
   lastDay = today(); camX = (driving || player).x; camY = (driving || player).y;
@@ -6027,7 +6057,12 @@ function startIceFish() {
 //  "What should I do next?" — reads the farm and suggests one clear step
 // =====================================================================
 let nextTip = null, nextT = 99;
+function homeStatus() {
+  const w = vehicles.filter(o => o.ai && !o.ai.npc), o = w[0], im = o && attachedOf(o);
+  return o ? `${o.ai.name || MANAGER} is ${(OP_ING[im && im.def.work] || 'working').toLowerCase()} ${FIELDS[o.ai.f].name}${w.length > 1 ? ` (+${w.length - 1} more)` : ''}` : season === 3 ? 'Winter — the fields are resting' : `${MANAGER} is between jobs on the farm`;
+}
 function nextStep() {
+  if (playStyle === 'home' && !driving && !(favour && favour.state === 'active')) return { t: '🧑‍🌾 ' + homeStatus(), steps: [`${MANAGER}, your farm manager, and your family work the fields and sell the grain for you — the money comes to you.`, 'Your 📖 story line shows what to do next: home, family and the town.', `Want to drive yourself? Hop in any machine, or switch to 🚜 Hands-on in ⚙️ Settings.`] };
   const T_ = isTouch;
   const k = (key, touch) => T_ ? touch : key;
   const per = FIELDS.map(() => ({ n: 0, wild: 0, plow: 0, grow: 0, ripe: 0 }));
@@ -6787,6 +6822,7 @@ const CHORES = [
 ];
 function helperList() {
   const L = [];
+  if (playStyle === 'home') L.push({ id: 'mgr', name: MANAGER, icon: '🧑‍🌾', crew: true, role: 'Farm manager · runs the fields for you' });
   if (fam.spouse) L.push({ id: 'spouse', name: npcName(fam.spouse).split(' ')[0], icon: '💍', crew: true, role: 'Your spouse' });
   fam.kids.forEach((k, i) => { const st = kidStage(k); if (st === 'teen') L.push({ id: 'kid' + i, name: k.name, icon: k.girl ? '👧' : '👦', crew: true, role: 'Teen · can drive machines' }); else if (st === 'child') L.push({ id: 'kid' + i, name: k.name, icon: k.girl ? '👧' : '👦', child: true, ki: i, role: 'Too young to drive · does chores' }); });
   for (let i = 0; i < crew; i++) L.push({ id: 'crew' + i, name: CREW_NAMES[i % CREW_NAMES.length], icon: '👷', crew: true, role: 'Crew · on salary' });
@@ -6880,7 +6916,7 @@ function updateChores() {
   }
 }
 let teamT = 0;
-const teamOn = () => fam && (fam.team ?? diff === 'easy');
+const teamOn = () => fam && (fam.team ?? (diff === 'easy' || playStyle === 'home'));
 function autoTeam(dt) {   // 🤖 free family & crew pick up jobs by themselves: harvest first, then cultivate, then plant
   teamT += dt; if (teamT < 4) return; teamT = 0;
   if (!teamOn() || season === 3 || crewBusy() >= crewTotal()) return;
@@ -7158,18 +7194,69 @@ const STORY = [
     why: 'Grow, sell smart, help your neighbours. Store grain in bins when prices dip and sell when they climb.',
     how: () => ['Every sale, job and prize counts.'] },
 ];
-const storySteps = () => STORY.filter(x => x.id && !(x.skip && x.skip()));
-const storyChapter = st => { let c = null; for (const x of STORY) { if (x.ch) c = x; if (x === st) return c; } return c; };
+const S_ = id => STORY.find(x => x.id === id);
+const hasSt = id => !!(stickers && stickers[id]);
+const STORY_HOME = [
+  { ch: '🏡 Settling in', intro: `${MANAGER}, your farm manager, runs the fields. Your job is to make this place a home and get to know the valley.`,
+    outro: ['dot', 'Well, aren’t you the talk of the town already! Come by the diner any time, hon.'] },
+  { id: 'home', t: 'Step inside your house', pay: 150, check: () => !!(stats.rooms && stats.rooms.house), go: [6, 24, 'your farmhouse'],
+    why: 'Home is where the day starts and ends. Sleep here, see your family and fix the place up.',
+    how: () => [`Walk to the farmhouse door and press ${isTouch ? 'the big button' : 'E'}.`] },
+  S_('meet'), S_('plan'),
+  { ch: '💕 Love & family', intro: 'Find someone special, build a home big enough for a family, and start one.',
+    outro: ['pastor', 'What a beautiful family you’re building. The whole church is so happy for you.'] },
+  { id: 'dog', t: 'Adopt a dog', pay: 150, check: () => !!fam.dog, go: [229, 66, 'Jess the vet'],
+    why: 'Every farm needs a dog. Jess the vet always has a pup that needs a home.',
+    how: () => ['Find Jess the vet in town and say hi.', 'Choose “Adopt a dog” ($150) and give your pup a name.'] },
+  { id: 'date', t: 'Go on a date', pay: 300, check: () => fam.dated >= 0 || sv('blindDates') > 0, go: [226, 61, 'Dot’s Diner'],
+    why: 'Small towns are full of good people. Some of the singles in town might be just right for you.',
+    how: () => ['Make friends with one of the singles in town — talk every day and bring gifts.', 'Once they like you (3 ♥), ask them to dinner at Dot’s.', 'Or ask Dot at the diner to set you up on a blind date!'] },
+  { id: 'fhome', t: 'Build the Family Home', pay: 1000, check: () => fam.house >= 1, go: [6, 24, 'your farmhouse'],
+    why: 'A family needs room to grow — bedrooms, a porch and a fireplace.',
+    how: () => ['At your farmhouse, open your Home page.', 'Choose the Family Home upgrade.'] },
+  { id: 'wed', t: 'Get married', pay: 1000, check: () => !!fam.spouse,
+    why: 'Out here a wedding brings the whole valley together.',
+    how: () => ['Get your sweetheart to 5 ♥ with chats, gifts and dinners.', 'Win over their family — they’ll tell you how.', 'Then propose with a ring ($2,500).'] },
+  { id: 'baby', t: 'Welcome a baby', pay: 1000, check: () => fam.kids.length > 0,
+    why: 'Babies grow into kids who help with chores — and someday take over the farm.',
+    how: () => ['After the wedding, big family news comes along on its own. Keep visiting home!'] },
+  { ch: '👪 Family life', intro: 'Spend time together — that’s what it’s all for.',
+    outro: ['jess', 'I see your crew all over town together. That’s what farm life is all about.'] },
+  { id: 'trip', t: 'Take the family on a trip', pay: 300, check: () => hasSt('trip'),
+    why: 'The lake, the fair, the bluff — the valley is full of places to go together.',
+    how: () => ['Get in a car or van with enough seats for everyone.', 'Open the ☰ menu → 🏡 Home & family → Family trip.'] },
+  { id: 'photo', t: 'Take a family photo', pay: 150, check: () => hasSt('photo'),
+    why: 'Weddings, babies and birthdays all go in the family album.',
+    how: () => ['Open the ☰ menu → 🏡 Home & family → Family album.', 'Press 📸 Take a photo now.'] },
+  { id: 'chore', t: 'Give your kid a chore', pay: 200, check: () => sv('chores') > 0 || hasSt('chore'),
+    why: 'Farm kids help out — feeding chickens, sweeping the porch, fetching the mail.',
+    how: () => [`When your kid is old enough to play in the yard, open Helpers (${isTouch ? '👷' : 'K'}) and give them a chore.`] },
+  { ch: '🤝 Heart of the community', intro: 'Small towns run on neighbours looking out for each other.',
+    outro: ['rosa', 'You’ve become one of us. The valley is lucky to have your family.'] },
+  S_('favour'),
+  { id: 'museum', t: 'Donate a treasure to the museum', pay: 300, check: () => hasSt('museum'), go: [247, 60, 'the Town Hall'],
+    why: 'Old coins, arrowheads and lost tools turn up all over the valley. The museum keeps the town’s history.',
+    how: () => ['Look for ✨ sparkles on the ground and dig there.', 'Bring what you find to the museum in the Town Hall.'] },
+  S_('fair'),
+  { ch: '⭐ Heart of the Valley', intro: 'Be the neighbour everyone loves.', outro: null },
+  { id: 'friends', t: 'Become close friends with 5 neighbours', pay: 5000, check: () => NPC_DEFS.filter(n => hearts(n.id) >= 4).length >= 5,
+    why: 'Talk, help, give gifts. Friends look out for each other — that’s the valley way.',
+    how: () => ['Say hi every day, give gifts and do favours.', 'Close friends have 4 ♥ or more.'] },
+];
+const storyList = () => playStyle === 'home' ? STORY_HOME : STORY;
+const storySteps = () => storyList().filter(x => x.id && !(x.skip && x.skip()));
+const storyChapter = st => { let c = null; for (const x of storyList()) { if (x.ch) c = x; if (x === st) return c; } return c; };
 function storyNow() { if (!stats.story) return null; return storySteps().find(x => !stats.story.done[x.id]) || null; }
 let storyT = 0;
+function storyInit() { stats.story = { done: {} }; for (const x of storySteps()) { if (x.check()) stats.story.done[x.id] = 1; else break; } }
 function storyTick(dt) {
   if (!started || tut || visiting) return;
   if (!stats.story) {   // first time: quietly tick off what this farm has already done (no payout)
-    stats.story = { done: {} };
-    for (const x of storySteps()) { if (x.check()) stats.story.done[x.id] = 1; else break; }
+    storyInit();
     if (stats.lesson || sv('harvested') > 0) setTimeout(() => toast('📖 Your farm has a story now! Tap the gold 📖 line to see your chapters.', 'storynew', 'good'), 5000);
     return;
   }
+  if (!stats.psAsked && !modalOpen && !mini && !bigMap) { openPlayStyle(false); return; }
   const st = storyNow(); if (!st || !st.check()) return;
   stats.story.done[st.id] = 1; money += st.pay; stats.earned += st.pay; sfxDing();
   const ch = storyChapter(st), rest = storySteps().filter(x => storyChapter(x) === ch && !stats.story.done[x.id]);
@@ -7190,8 +7277,9 @@ function storyHUD() {
   return `<div class="story">📖 ${st.t} <span class="dim">· ${n}/${all.length}</span></div>`;
 }
 function openStory(back) {
+  if (!stats.story) storyInit();
   const all = storySteps(), cur = storyNow(); let html = '';
-  for (const x of STORY) {
+  for (const x of storyList()) {
     if (x.ch) { const mine = all.filter(y => storyChapter(y) === x); if (!mine.length) continue; const done = mine.every(y => stats.story.done[y.id]); html += `<h2>${x.ch}${done ? ' ✅' : ''}</h2>${mine.includes(cur) ? `<p class="muted">${x.intro}</p>` : ''}`; continue; }
     if (!all.includes(x)) continue;
     const done = stats.story.done[x.id], now = x === cur;
@@ -7288,6 +7376,11 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 68, items: [
+    ['🎮', 'Play your way', 'Pick how you like to play: 🚜 Hands-on farmer, 🏡 Family life, or 🧸 Little farmer. Switch any time in ⚙️ Settings → How you play.'],
+    ['🏡', 'Family life', `Let ${MANAGER}, your farm manager, run the fields and sell the grain while you make a home, fall in love, raise a family and be part of the town.`],
+    ['📖', 'A story for every style', 'Family life has its own story: settling in, love and family, family life, and the heart of the community.'],
+  ] },
   { v: 67, items: [
     ['📖', 'Your Farm Story', 'Four chapters of goals that teach the farm one step at a time — from your first harvest to Farmer of the Valley. Tap the gold 📖 line under your money.'],
     ['🤝', 'Meet the valley', 'The story walks you around town: say howdy to the neighbours, help with favours, take work from the Town Hall board.'],
