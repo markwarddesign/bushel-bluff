@@ -6371,7 +6371,7 @@ function drawLocate(g, now, onScreen) {   // a bright ring around the machine yo
   g.strokeStyle = 'rgba(255,182,193,.95)'; g.lineWidth = 4; g.setLineDash([10, 7]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(tg.x, tg.y, r, 0, 7); g.stroke(); g.setLineDash([]);
   g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText('👇', tg.x, tg.y - r - 6 + Math.sin(t * 6) * 3);
 }
-document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.story')) { e.preventDefault(); audio(); openStory(); } else if (e.target.closest('.xmas')) { e.preventDefault(); audio(); if (xmasKey() === 'deco') openDecorate(); else openXmas(); } else if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
+document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.story')) { e.preventDefault(); audio(); openStory(); } else if (e.target.closest('.xmas')) { e.preventDefault(); audio(); if (xmasKey() === 'deco') openDecorate(); else if (xmasKey() === 'snow' && X0snow()) openSnowman(); else openXmas(); } else if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
 
 // corner map show/hide (remembered on this device)
 let mmHidden = localStorage.getItem('bb.mmHidden') === '1';
@@ -6608,6 +6608,7 @@ function xmasSteps() {
         : ['lights', '💡', 'Light up the farmhouse', 'String lights at the 4 sparkly corners of your house'],
     ['deer', '🦌', 'Find Santa’s lost reindeer', `Visit Santa at Town Hall, then find ${XMAS_DEER} the reindeer and lead it back`],
     ['gifts', '🎁', 'Deliver presents', 'Help Santa: take 3 presents to people in town'],
+    ['snow', '⛄', 'Build a snowman', 'Go to the snowy spot in your yard and build a snowman'],
   ];
 }
 function xmasState() {   // this year's progress; a new Christmas starts fresh
@@ -6632,7 +6633,7 @@ function xmasPay(msg) {
   sfxDing(); setTimeout(() => blip(1320, .08, .05), 140);
   if (X.step >= xmasSteps().length) {
     money += 500; stats.earned += 500; sticker('xmas');
-    openModal(`<h1>🎅 Merry Christmas!</h1><p style="font-size:44px;margin:6px 0">🎄🎁⭐</p><p>You did every Christmas challenge! The tree is up, the house is ${era === 'e1880' ? 'decked with greenery' : 'glowing'}, ${XMAS_DEER} is back with Santa and every present got delivered.</p><p>Santa left you a gift: <span class="up">+${fmt(500 + XMAS_PAY)}</span></p><div class="row-btns"><button data-act="close">Ho ho ho!</button></div>`, { close: closeModal });
+    openModal(`<h1>🎅 Merry Christmas!</h1><p style="font-size:44px;margin:6px 0">🎄🎁⭐</p><p>You did every Christmas challenge! The tree is up, the house is ${era === 'e1880' ? 'decked with greenery' : 'glowing'}, ${XMAS_DEER} is back with Santa and every present got delivered, and your snowman is standing tall.</p><p>Santa left you a gift: <span class="up">+${fmt(500 + XMAS_PAY)}</span></p><div class="row-btns"><button data-act="close">Ho ho ho!</button></div>`, { close: closeModal });
   } else toast(`${msg} <span class="up">+${fmt(XMAS_PAY)}</span> · Next: ${xmasSteps()[X.step][2]}`, 'xmas', 'good');
   saveGame();
 }
@@ -6666,6 +6667,7 @@ function xmasTick(dt) {
       if (Math.hypot(S.x - D.x, S.y - D.y) < 90) { X.deer = null; xmasPay(`🦌 ${XMAS_DEER} is back with Santa! Santa has 3 presents for you to deliver.`); }
     }
   }
+  if (k === 'snow') { const p = xmasSnowSpot(); if (!near(p, 4 * TS)) X.swait = 0; if (!X.swait && near(p, 50) && Math.abs(me.speed || 0) < 40) { X.swait = 1; openSnowman(); } }
   if (k === 'gifts') {
     if (!X.to) { const ids = ['dot', 'walt', 'pastor', 'sam', 'teacher', 'sheriff', 'noah', 'mayor'].filter(id => npcById(id)); X.to = []; while (X.to.length < Math.min(3, ids.length)) { const id = pickOne(ids.filter(i => !X.to.includes(i))); X.to.push(id); } X.gave = []; if (!X.to.length) { X.step++; return; } }
     for (const id of X.to) { if (X.gave.includes(id)) continue; const n = npcById(id); if (n && near(n, 56)) { X.gave.push(id); friend(id, 1, true); blip(990, .08, .05); toast(`🎁 ${firstName(id)}: “A present for me? Thank you! Merry Christmas!”`, 'xmasg', 'good'); } }
@@ -6694,9 +6696,11 @@ function xmasGoal() {
   if (k === 'deco') return 'Decorate your Christmas tree (tap here)';
   if (k === 'lights') return `${era === 'e1880' ? 'Hang garland' : 'Hang lights'} at the sparkly corners of your house (${(X.lit || []).filter(Boolean).length}/4)`;
   if (k === 'deer') return !X.met ? 'Visit Santa at Town Hall 🎅' : D && D.follow ? `Lead ${XMAS_DEER} back to Santa` : `Find ${XMAS_DEER} the reindeer 🦌`;
+  if (k === 'snow') return 'Build a snowman in your yard ⛄';
   if (k === 'gifts') return `Deliver Santa’s presents (${(X.gave || []).length}/${(X.to || []).length || 3})`;
   return '';
 }
+const X0snow = () => { const me = driving || player, p = xmasSnowSpot(); return Math.hypot(me.x - p.x, me.y - p.y) < 4 * TS; };
 const xmasHUD = () => { const s = xmasGoal(); return s ? `<div class="xmas">🎄 ${s} <span class="dim">· tap</span></div>` : ''; };
 function xmasTarget() {
   const X = xmasState(); if (!X || !X.seen) return null;
@@ -6704,6 +6708,7 @@ function xmasTarget() {
   if (k === 'tree') return X.cut ? { x: (h.x0 + h.x1) / 2, y: h.y1 + 20, e: '🏡' } : X.farm ? { x: X.farm.x, y: X.farm.y, e: '🎄' } : null;
   if (k === 'lights') { const c = xmasCorners(), i = (X.lit || [0, 0, 0, 0]).findIndex(v => !v); return i >= 0 ? { ...c[i], e: era === 'e1880' ? '🌿' : '💡' } : null; }
   if (k === 'deer') { const S = xmasSanta(); if (!S) return null; return !X.met || (X.deer && X.deer.follow) ? { ...S, e: '🎅' } : X.deer ? { x: X.deer.x, y: X.deer.y, e: '🦌' } : null; }
+  if (k === 'snow') return { ...xmasSnowSpot(), e: '⛄' };
   if (k === 'gifts' && X.to) { let best = null, bd = 1e9; for (const id of X.to) { if (X.gave.includes(id)) continue; const n = npcById(id); if (!n) continue; const d = Math.hypot(n.x - me.x, n.y - me.y); if (d < bd) { bd = d; best = { x: n.x, y: n.y, e: '🎁' }; } } return best; }
   return null;
 }
@@ -6712,9 +6717,10 @@ function openXmas() {
   const S = xmasSteps(), done = X.step >= S.length;
   openModal(`<h1>🎄 Christmas Challenges</h1><p>${done ? '🎅 You finished them all. Merry Christmas!' : 'Do them in order and follow the arrow. Each one pays ' + fmt(XMAS_PAY) + ', and Santa has a gift when you finish!'}</p>
     <table>${S.map(([, e, t, d], i) => row(`${i < X.step ? '✅' : i === X.step ? '▶️' : '⬜'} ${e} ${t}`, i === X.step ? `<b>${xmasGoal() || d}</b>` : d, '', '')).join('')}</table>
-    <div class="row-btns"><button class="sec" data-act="snow">🎄 Christmas mode: ${X.off ? 'off' : 'on'}</button>${X.step >= 1 ? `<button class="sec" data-act="deco">✨ ${X.step === 1 ? 'Decorate the tree' : 'Redecorate the tree'}</button>` : ''}<button data-act="close">${done ? 'Close' : 'Let’s go!'}</button></div>`, {
+    <div class="row-btns"><button class="sec" data-act="snow">🎄 Christmas mode: ${X.off ? 'off' : 'on'}</button>${X.step >= 1 ? `<button class="sec" data-act="deco">✨ ${X.step === 1 ? 'Decorate the tree' : 'Redecorate the tree'}</button>` : ''}${X.step > 5 ? '<button class="sec" data-act="sm">⛄ Redo the snowman</button>' : ''}<button data-act="close">${done ? 'Close' : 'Let’s go!'}</button></div>`, {
     close: closeModal,
     deco: () => { closeModal(); openDecorate(); },
+    sm: () => { closeModal(); openSnowman(); },
     snow: () => { X.off = !X.off; syncSnow(); saveGame(); closeModal(); openXmas(); },
   });
 }
@@ -6749,6 +6755,60 @@ function openDecorate() {
   box.addEventListener('pointerdown', e => { const r = box.getBoundingClientRect(), x = (e.clientX - r.left) * 280 / r.width, y = (e.clientY - r.top) * 330 / r.height; if (y < 46 && Math.abs(x - 140) < 30) { X.star = 1; blip(1320, .06, .04); draw(); return; } if (!inTree(x, y)) return; if (X.orn.length >= 40) X.orn.shift(); X.orn.push([Math.round(x), Math.round(y), pick]); blip(700 + Math.random() * 500, .05, .04); draw(); });
   document.getElementById('xpal').addEventListener('pointerdown', e => { const b = e.target.closest('[data-o]'); if (!b) return; pick = b.dataset.o; for (const q of document.querySelectorAll('#xpal [data-o]')) q.style.outline = q === b ? '3px solid #ffd34d' : ''; });
   document.querySelector('#xpal [data-o]').style.outline = '3px solid #ffd34d';
+  draw();
+}
+function xmasSnowSpot() { const h = xmasHouse(); return { x: h.x0 - 1.6 * TS, y: h.y1 + 2.2 * TS }; }
+const SM_SCARF = ['#c0392b', '#2e86de', '#27ae60', '#8e44ad'], SM_HAT = ['top', 'beanie', 'none'];
+function drawSnowman(g, x, y, sm, s) {   // three stacked snowballs, side-on, with whatever you dressed it in
+  const b = sm.b || [0, 0, 0], R = [11 * b[0] / 3, 8 * b[1] / 3, 6 * b[2] / 3].map(r => r * s);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x + 3 * s, y + 1 * s, Math.max(R[0], 4 * s) * 1.1, 4 * s, 0, 0, 7); g.fill();
+  let cy = y; const C = [];
+  for (let i = 0; i < 3; i++) { if (!R[i]) { C.push(null); continue; } cy -= R[i] * (i ? .82 : 1); C.push(cy); g.fillStyle = '#fbfdff'; g.strokeStyle = '#b9c7d8'; g.lineWidth = 1.2 * s; g.beginPath(); g.arc(x, cy, R[i], 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(150,175,210,.16)'; g.beginPath(); g.arc(x + R[i] * .18, cy + R[i] * .18, R[i] * .78, 0, 7); g.fill(); cy -= R[i] * .82; }
+  if (sm.arms && C[1] != null) { g.strokeStyle = '#6b4a2a'; g.lineWidth = 1.6 * s; g.lineCap = 'round'; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x + d * R[1] * .8, C[1]); g.lineTo(x + d * (R[1] + 9 * s), C[1] - 6 * s); g.moveTo(x + d * (R[1] + 6 * s), C[1] - 4 * s); g.lineTo(x + d * (R[1] + 8 * s), C[1] - 9 * s); g.stroke(); } }
+  if (sm.btn && C[1] != null) { g.fillStyle = '#2b2b2b'; for (let k = -1; k <= 1; k++) { g.beginPath(); g.arc(x, C[1] + k * R[1] * .42, 1.1 * s, 0, 7); g.fill(); } }
+  if (sm.scarf != null && C[2] != null) { const c = SM_SCARF[sm.scarf % SM_SCARF.length], hy = C[2] + R[2] * .85; g.fillStyle = c; g.beginPath(); g.roundRect(x - R[2] * .95, hy - 1.8 * s, R[2] * 1.9, 3.6 * s, 1.5 * s); g.fill(); g.fillRect(x + R[2] * .2, hy, 3 * s, 7 * s); }
+  if (C[2] != null) {
+    const hc = C[2];
+    if (sm.eyes) { g.fillStyle = '#1e1e1e'; for (const d of [-1, 1]) { g.beginPath(); g.arc(x + d * R[2] * .35, hc - R[2] * .25, 1 * s, 0, 7); g.fill(); } for (let k = 0; k < 5; k++) { const a = Math.PI * (.25 + k * .125); g.beginPath(); g.arc(x + Math.cos(a) * R[2] * .55, hc + Math.sin(a) * R[2] * .5, .7 * s, 0, 7); g.fill(); } }
+    if (sm.nose) { g.fillStyle = '#ff8a1f'; g.beginPath(); g.moveTo(x, hc - 1.2 * s); g.lineTo(x + 7 * s, hc + .3 * s); g.lineTo(x, hc + 1.4 * s); g.closePath(); g.fill(); }
+    const hat = SM_HAT[sm.hat ?? 2], top = hc - R[2] * .8;
+    if (hat === 'top') { g.fillStyle = '#1d1d22'; g.fillRect(x - R[2] * 1.05, top - 1.2 * s, R[2] * 2.1, 2.2 * s); g.fillRect(x - R[2] * .65, top - 9 * s, R[2] * 1.3, 8 * s); g.fillStyle = '#c0392b'; g.fillRect(x - R[2] * .65, top - 3.2 * s, R[2] * 1.3, 1.6 * s); }
+    if (hat === 'beanie') { const c = SM_SCARF[(sm.scarf ?? 0) % SM_SCARF.length]; g.fillStyle = c; g.beginPath(); g.arc(x, top + 1 * s, R[2] * .85, Math.PI, 0); g.fill(); g.fillStyle = '#fff'; g.fillRect(x - R[2] * .9, top, R[2] * 1.8, 2 * s); g.beginPath(); g.arc(x, top - R[2] * .85, 2 * s, 0, 7); g.fill(); }
+  }
+}
+function openSnowman() {
+  const X = xmasState(); if (!X) return;
+  const sm = X.sm || (X.sm = { b: [0, 0, 0] });
+  const ballsDone = () => sm.b.every(v => v >= 3), ready = () => ballsDone() && sm.nose && sm.eyes;
+  const nextBall = () => sm.b.findIndex(v => v < 3);
+  const draw = () => {
+    const cv = document.getElementById('xsm'); if (!cv) return; const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#eef4fb'; g.fillRect(0, 230, cv.width, 70); drawSnowman(g, 130, 260, sm, 5);
+    const i = nextBall(), rb = document.getElementById('xroll'); if (rb) { rb.textContent = i < 0 ? '✅ All three snowballs rolled!' : `⚪ Roll the ${['bottom', 'middle', 'head'][i]} snowball (${sm.b[i]}/3)`; rb.disabled = i < 0; }
+    for (const q of document.querySelectorAll('#xsmd button')) q.disabled = !ballsDone();
+    const d = document.getElementById('xsmdone'); if (d) d.style.opacity = ready() ? 1 : .55;
+  };
+  openModal(`<h1>⛄ Build a snowman</h1><p class="dim" style="margin:2px 0 6px">Roll three snowballs, then dress your snowman up!</p>
+    <canvas id="xsm" width="260" height="300" style="display:block;margin:0 auto;border-radius:10px;background:linear-gradient(#bcd7ee,#eaf3fb)"></canvas>
+    <div class="row-btns"><button id="xroll" data-act="roll">Roll</button></div>
+    <div class="row-btns" id="xsmd" style="flex-wrap:wrap;gap:6px">
+      <button class="sec" data-act="nose">🥕 Carrot nose</button><button class="sec" data-act="eyes">⚫ Coal eyes &amp; smile</button>
+      <button class="sec" data-act="hat">🎩 Hat</button><button class="sec" data-act="scarf">🧣 Scarf</button>
+      <button class="sec" data-act="arms">🌿 Stick arms</button><button class="sec" data-act="btn">🔘 Buttons</button></div>
+    <div class="row-btns"><button class="sec" data-act="close">Later</button><button id="xsmdone" data-act="done">Done</button></div>`, {
+    roll: () => { const i = nextBall(); if (i < 0) return; sm.b[i]++; blip(300 + i * 120 + sm.b[i] * 40, .08, .05); draw(); },
+    nose: () => { sm.nose = !sm.nose; blip(880, .05, .04); draw(); },
+    eyes: () => { sm.eyes = !sm.eyes; blip(780, .05, .04); draw(); },
+    hat: () => { sm.hat = ((sm.hat ?? 2) + 1) % SM_HAT.length; blip(660, .05, .04); draw(); },
+    scarf: () => { sm.scarf = sm.scarf == null ? 0 : sm.scarf + 1 >= SM_SCARF.length ? null : sm.scarf + 1; blip(720, .05, .04); draw(); },
+    arms: () => { sm.arms = !sm.arms; blip(600, .05, .04); draw(); },
+    btn: () => { sm.btn = !sm.btn; blip(940, .05, .04); draw(); },
+    close: () => { closeModal(); saveGame(); },
+    done: () => {
+      if (!ready()) { toast(!ballsDone() ? '⚪ Roll all three snowballs first!' : !sm.nose ? '🥕 Your snowman needs a carrot nose!' : '⚫ Give your snowman eyes and a smile!', 'xsm'); return; }
+      closeModal(); if (xmasKey() === 'snow') xmasPay('⛄ What a great snowman!'); else { toast('⛄ Looking good!', 'xsm', 'good'); saveGame(); }
+    },
+  });
   draw();
 }
 function drawFir(g, x, y, s, orn, t) {   // a fir tree, with snow on the boughs (and ornaments when decorated)
@@ -6798,6 +6858,8 @@ function drawXmas(g, now, onScreen) {
   if (X.step > 3 && S && onScreen(S.x, S.y, 120)) emo('🦌', S.x + 70, S.y + 10, 32);
   // the lost reindeer
   const D = X.deer; if (k === 'deer' && D && onScreen(D.x, D.y, 60)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(D.x, D.y + 8, 12, 4, 0, 0, 7); g.fill(); emo('🦌', D.x, D.y + 8 - (D.follow ? Math.abs(Math.sin(t * 8)) * 3 : 0), 32, Math.cos(D.a || 0) > 0); if (!D.follow) drawLabel(g, XMAS_DEER, D.x, D.y + 22, '#ff8c8c'); }
+  // the snowman in the yard
+  { const p = xmasSnowSpot(); if (onScreen(p.x, p.y, 120)) { if (X.sm && X.sm.b.some(Boolean)) drawSnowman(g, p.x, p.y + 10, X.sm, 1.5); if (k === 'snow' && !(X.sm && X.sm.b.every(v => v >= 3))) { for (let q = 0; q < 5; q++) { const a = t * 2 + q * 1.256, r = 16 + Math.sin(t * 3 + q) * 3; g.fillStyle = `rgba(255,255,255,${.6 + .4 * Math.sin(t * 5 + q)})`; g.fillRect(p.x + Math.cos(a) * r - 1.5, p.y + Math.sin(a) * r - 1.5, 3, 3); } emo('⛄', p.x, p.y + 6 - Math.abs(Math.sin(t * 3)) * 4, 20); } } }
   // presents to hand out
   if (k === 'gifts' && !driving) emo('🎁', player.x + 11, player.y - 12, 15);
 }
@@ -7881,6 +7943,9 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 79, sum: ['⛄', 'Build a snowman!'], items: [
+    ['⛄', 'Snowman challenge', 'A new Christmas challenge: go to the snowy spot in your yard, roll three snowballs and give your snowman a carrot nose, coal eyes, a hat, a scarf and stick arms. It stays in your yard all Christmas.'],
+  ] },
   { v: 78, sum: ['🎄', 'Christmas mode and Christmas challenges!'], items: [
     ['❄️', 'Christmas mode', 'Until January 6 the whole valley is snowed in: snow on the fields, falling snowflakes, a frozen lake and the sledding hill open. Crops rest under the snow (none are lost). Turn it off in Christmas Challenges if you like.'],
     ['🎄', 'Get the family tree', 'Drive to the Christmas Tree Farm, pick your tree and bring it home.'],
