@@ -25,6 +25,7 @@
   #hud .next { color: #9df09d; font-weight: 700; cursor: pointer; padding: 3px 0; pointer-events: auto; }
   #hud .next:hover { color: #c8ffc8; }
   #hud .fav { color: #ffb6c1; font-weight: 700; }
+  #hud .xmas { color: #ff9a9a; font-weight: 700; cursor: pointer; padding: 3px 0; pointer-events: auto; }
   #hud .jobs { color: #ffe27a; font-weight: 700; cursor: pointer; pointer-events: auto; padding: 2px 0; } #hud .jobs:hover { color: #fff3b0; }
   .job { background: rgba(255,255,255,.05); border: 1px solid rgba(232,212,138,.3); border-radius: 12px; padding: 10px 14px; margin: 8px 0; line-height: 1.5; }
   .job.fav { border-color: rgba(255,182,193,.5); background: rgba(255,182,193,.08); } .job .jt { font-weight: 800; font-size: 15px; } .job .row-btns { margin-top: 6px; }
@@ -876,7 +877,7 @@ function paintDecor(g, d) {
 // storefront fronts for town buildings: wall strip, windows, door, awning
 // Valley Church — white chapel seen from above: cross-shaped slate roof, bell tower + spire at the front, churchyard lawn
 function paintChurch(g, b) {
-  const px = b.x * TS, py = b.y * TS, w = b.w * TS, h = b.h * TS, cx = px + w / 2, snow = season === 3;
+  const px = b.x * TS, py = b.y * TS, w = b.w * TS, h = b.h * TS, cx = px + w / 2, snow = SNOWVIS;
   // churchyard: lawn, low stone wall, path to the door, a few headstones and flower beds
   g.fillStyle = snow ? PAL.snow : season === 2 ? '#8a9a4a' : '#6f9a48'; g.fillRect(px, py, w, h);
   g.fillStyle = 'rgba(0,0,0,.06)'; for (let k = 0; k < 140; k++) g.fillRect(px + hash(b.x * 7 + k, b.y) * w, py + hash(k, b.y * 3) * h, 2, 2);
@@ -1003,7 +1004,7 @@ function blades(g, px, py, x, y, n, dark, light) {
   }
 }
 function drawGrass(g, px, py, x, y) {
-  if (season === 3) { drawSnow(g, px, py, x, y); return; }
+  if (SNOWVIS) { drawSnow(g, px, py, x, y); return; }
   if (season === 2) { cells(g, px, py, PAL.fall, 5, 0, 0, 8, PAL.fallDry, 1); blades(g, px, py, x, y, 10, 'rgba(90,60,20,.3)', 'rgba(240,220,150,.25)'); return; }
   cells(g, px, py, PAL.grass, 5, 0, 0, 8, PAL.dry, season === 1 ? .8 : .3);
   blades(g, px, py, x, y, 10, 'rgba(30,70,20,.35)', 'rgba(200,235,150,.28)');
@@ -1026,7 +1027,7 @@ function hAt(fx, fy) {
   return h + (r * .9 + (vnoise(fx / 1.6 + 5, fy / 1.6 + 8) - .5) * .25) * mountainness(fx, fy);
 }
 function paintBluff(g, x, y) {   // 🏞️ the sandstone cliff seen from above: a grassy lip, then layer on layer of rock stepping down to the river
-  const px = x * TS, py = y * TS, l = bluffLip(y), snow = season === 3;
+  const px = x * TS, py = y * TS, l = bluffLip(y), snow = SNOWVIS;
   const BANDS = [[222, 170, 112], [198, 134, 80], [230, 186, 128], [182, 116, 66], [208, 150, 92], [172, 106, 60], [154, 94, 54], [134, 84, 50]];
   for (let j = 0; j < TS; j += 4) for (let i = 0; i < TS; i += 4) {
     const wx = x + (i + 2) / TS, wy = y + (j + 2) / TS, d = clamp((wx - l + (vnoise(wy * 1.3, 4.2) - .5) * .45) / BLUFF.w, 0, .999);
@@ -1051,10 +1052,10 @@ function paintRock(g, x, y, edge) {
   for (let j = 0; j < TS; j += 8) for (let i = 0; i < TS; i += 8) {
     const fx = x + (i + 4) / TS, fy = y + (j + 4) / TS, h = hAt(fx, fy);
     if (edge && h < 1.5) continue;
-    if (season === 3 && h < 1.9 && !edge) { /* snowy foothills */ }
+    if (SNOWVIS && h < 1.9 && !edge) { /* snowy foothills */ }
     const lit = clamp(((hAt(fx + .2, fy) - hAt(fx - .2, fy)) + (hAt(fx, fy + .2) - hAt(fx, fy - .2)) * .8) * 9, -1, 1);
     let c;
-    if (h > (season === 3 ? 1.9 : 3.25) + (hash(x * 9 + i, y * 9 + j) - .5) * .08) c = lit > 0 ? [248, 250, 255] : [200 + lit * 60, 214 + lit * 50, 236 + lit * 30];
+    if (h > (SNOWVIS ? 1.9 : 3.25) + (hash(x * 9 + i, y * 9 + j) - .5) * .08) c = lit > 0 ? [248, 250, 255] : [200 + lit * 60, 214 + lit * 50, 236 + lit * 30];
     else { c = rampA(PAL.rock, clamp(.42 + lit * .6 + (fbm(fx * 1.7, fy * 1.7) - .5) * .35, 0, .999)); if (h < 1.75) { const m = sstep(1.75, 1.5, h) * .6; c = [c[0] + (95 - c[0]) * m, c[1] + (120 - c[1]) * m, c[2] + (70 - c[2]) * m]; } }
     g.fillStyle = css(c); g.fillRect(px + i, py + j, 8, 8);
   }
@@ -1121,8 +1122,8 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       case T.BUILD: cells(g, px, py, PAL.yard, 4, 70, 10); break;
       case T.ROCK: if (isBluff(x, y)) { paintBluff(g, x, y); break; } drawGrass(g, px, py, x, y); paintRock(g, x, y, false); break;
     }
-    if (season === 3 && (t === T.YARD || t === T.PAVE || t === T.DIRT || t === T.BUILD || t === T.RAMP)) dust(g, px, py, x, y, .75);
-    if (season === 3 && t === T.ROAD) dust(g, px, py, x, y, .18);
+    if (SNOWVIS && (t === T.YARD || t === T.PAVE || t === T.DIRT || t === T.BUILD || t === T.RAMP)) dust(g, px, py, x, y, .75);
+    if (SNOWVIS && t === T.ROAD) dust(g, px, py, x, y, .18);
   }
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
     if (getT(x, y) !== T.GRASS && getT(x, y) !== T.TREE) continue;
@@ -1150,7 +1151,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       const a = getT(x + dx, y), b = getT(x, y + dy);
       if (!isLand(a) || !isLand(b) || a === T.FIELD || b === T.FIELD) continue;
       const cx = dx < 0 ? px : px + TS, cy = dy < 0 ? py : py + TS, ox = cx - dx * R, oy = cy - dy * R;
-      const gc = season === 3 ? '#e9eff6' : season === 2 ? '#9a8a40' : '#5f9a42', land = a === T.GRASS || a === T.TREE ? gc : b === T.GRASS || b === T.TREE ? gc : '#9b9a92';
+      const gc = SNOWVIS ? '#e9eff6' : season === 2 ? '#9a8a40' : '#5f9a42', land = a === T.GRASS || a === T.TREE ? gc : b === T.GRASS || b === T.TREE ? gc : '#9b9a92';
       const st = dy < 0 ? -Math.PI / 2 : Math.PI / 2, en = dx < 0 ? Math.PI : 0, ccw = (dx < 0) === (dy < 0);
       g.fillStyle = land; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx - dx * R, cy); g.arc(ox, oy, R, st, en, ccw); g.closePath(); g.fill();
       g.lineWidth = 5; g.strokeStyle = 'rgba(206,188,135,.95)'; g.beginPath(); g.arc(ox, oy, R - 2, st, en, ccw); g.stroke();
@@ -1159,7 +1160,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
   }
   // grass tufts spill over the edges of paths, yards and roads
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
-    const t = getT(x, y); if (t !== T.GRASS && t !== T.TREE || season === 3) continue;
+    const t = getT(x, y); if (t !== T.GRASS && t !== T.TREE || SNOWVIS) continue;
     const px = x * TS, py = y * TS;
     for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const n = getT(x + dx, y + dy); if (n !== T.ROAD && n !== T.DIRT && n !== T.YARD && n !== T.PAVE) continue;
@@ -1271,7 +1272,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
       g.fillStyle = '#ffe27a'; g.textAlign = 'center'; g.fillText(eraLabel(b.name), px + w / 2, py + h + 15);
     }
   }
-  if (season === 3) for (const b of BUILDINGS) {   // snow on the roofs
+  if (SNOWVIS) for (const b of BUILDINGS) {   // snow on the roofs
     if (b.silo || b.church || b.x > X1 + 1 || b.x + b.w < X0 - 1 || b.y > Y1 + 1 || b.y + b.h + 1 < Y0 - 1) continue;
     const px = b.x * TS, py = b.y * TS, w = b.w * TS, h = b.h * TS - (b.town ? 14 : 0);
     g.fillStyle = 'rgba(247,250,253,.86)'; g.fillRect(px + 3, py + 3, w - 6, h - 6);
@@ -1285,7 +1286,7 @@ function paintTerrain(g, X0, Y0, X1, Y1) {
     if (hash(x * 17, y * 23) < .03) {
       const r = 6 + hash(x, y * 13) * 4;
       g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(bx + 4, by + 5, r * 1.3, r, 0, 0, 7); g.fill();
-      for (const [ox, oy, k] of [[-r * .5, 0, 0], [r * .5, r * .1, 0], [0, -r * .4, 1]]) { g.fillStyle = season === 3 ? (k ? '#f4f7fb' : '#7a8a78') : season === 2 ? (k ? '#c9862f' : '#9a5a26') : k ? '#5d9a3f' : '#3f7a30'; g.beginPath(); g.arc(bx + ox, by + oy, r * .75, 0, 7); g.fill(); }
+      for (const [ox, oy, k] of [[-r * .5, 0, 0], [r * .5, r * .1, 0], [0, -r * .4, 1]]) { g.fillStyle = SNOWVIS ? (k ? '#f4f7fb' : '#7a8a78') : season === 2 ? (k ? '#c9862f' : '#9a5a26') : k ? '#5d9a3f' : '#3f7a30'; g.beginPath(); g.arc(bx + ox, by + oy, r * .75, 0, 7); g.fill(); }
       g.fillStyle = 'rgba(210,240,160,.35)'; g.beginPath(); g.arc(bx - r * .3, by - r * .5, r * .3, 0, 7); g.fill();
       if (hash(y, x * 3) < .35) { g.fillStyle = '#e8434e'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(bx + (hash(k, x) - .5) * r * 1.4, by + (hash(y, k) - .5) * r, 1.4, 0, 7); g.fill(); } }
     } else if (hash(x * 29, y * 31) < .014) {
@@ -1310,11 +1311,11 @@ function paintTree(g, x, y) {
       g.beginPath(); for (let q = 0; q <= n * 2; q++) { const a = rot + q / (n * 2) * 6.283, rad = q % 2 ? rr * .62 : rr; g.lineTo(cx - k * 1.5 + Math.cos(a) * rad, cy - k * 1.5 + Math.sin(a) * rad); } g.fill();
     }
     g.fillStyle = '#6fae6a'; g.beginPath(); g.arc(cx - 4, cy - 4, 2, 0, 7); g.fill();
-    if (season === 3) { g.fillStyle = 'rgba(250,252,255,.9)'; for (let k = 0; k < 9; k++) { const a = rot + k * .7, rr = r * (.3 + hash(k, x * y) * .6); g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2.5, 0, 7); g.fill(); } }
+    if (SNOWVIS) { g.fillStyle = 'rgba(250,252,255,.9)'; for (let k = 0; k < 9; k++) { const a = rot + k * .7, rr = r * (.3 + hash(k, x * y) * .6); g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2.5, 0, 7); g.fill(); } }
     return;
   }
   const r = 14 + h1 * 8;
-  if (season === 3) {   // bare branches with a little snow
+  if (SNOWVIS) {   // bare branches with a little snow
     g.fillStyle = 'rgba(40,50,70,.18)'; g.beginPath(); g.ellipse(cx + 8, cy + 10, r, r * .85, 0, 0, 7); g.fill();
     g.strokeStyle = '#5b4636'; g.lineCap = 'round';
     for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + h1 * 6, L = r * (.7 + hash(k, x) * .3); g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.stroke();
@@ -1356,6 +1357,13 @@ let seasonStart = 0, season = 0;
 const seasonOfDay = d => Math.floor(Math.max(0, d - seasonStart) / SEASON_DAYS) % 4;
 const dayOfSeason = d => Math.max(0, d - seasonStart) % SEASON_DAYS;
 const WINTER = season => season === 3;
+let SNOWVIS = false;   // ❄️ the world is drawn snowy (winter, including Christmas mode)
+const xmasMode = () => xmasOn() && !(xmas && xmas.off);   // 🎄 Christmas mode: the valley is snowed in (winter rules, but no first-frost crop loss)
+const effSeason = day => xmasMode() ? 3 : seasonOfDay(day);
+function syncSnow() {   // switch into / out of Christmas winter right away, not just at midnight
+  if (!started) return; const sn = effSeason(today()); if (sn === season) return;
+  setSeason(sn); toast(sn === 3 && xmasMode() ? '🎄 Christmas mode! The valley is snowed in: crops rest under the snow, the lake is frozen and the sledding hill is open' : `${SEASONS[sn].e} ${SEASONS[sn].msg}`, 'season', 'good');
+}
 function winterMins(t) {   // minutes of winter between the season epoch and t — crops don't grow then
   const u = t - seasonStart * 1440, Y = 4 * SEASON_DAYS * 1440, W0 = 3 * SEASON_DAYS * 1440, WL = SEASON_DAYS * 1440;
   return u <= 0 ? 0 : Math.floor(u / Y) * WL + clamp(u % Y - W0, 0, WL);
@@ -1411,7 +1419,7 @@ function wiltDay() {   // each morning: crops past the limit die; warn about wil
 }
 function growth(i) { return clamp((gameTime - fPlant[i] - winterMins(gameTime) + winterMins(fPlant[i])) / (growDays(fCrop[i]) * 1440), 0, 1); }
 function setSeason(sn) {
-  season = sn;
+  season = sn; SNOWVIS = sn === 3;
   terrChunks.forEach(c => c && (c.painted = false)); fKey.fill(-1);
 }
 function isRipe(i) { return fState[i] === 2 && growth(i) >= 1; }
@@ -3309,7 +3317,7 @@ const HERO_ART = `<svg viewBox="0 -120 1000 520" preserveAspectRatio="xMaxYMax s
 function openHelp(first) {
   if (first) return openStart();
   nextTip = nextStep();
-  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="settings">⚙️ <b>Settings</b> <span>Kid mode, sounds, time speed, grain trucks…</span></button>${badgesHTML()}${guideHTML()}
+  openModal(`<h1>☰ Menu</h1>${profileRow()}${nextHTML()}${xmasOn() ? '<button class="games-btn" data-act="xmas">🎄 Christmas Challenges</button>' : ''}<button class="games-btn" data-act="helpers">👷 Helpers — give your family &amp; crew jobs</button><button class="games-btn" data-act="planner">📱 Planner — today's to-dos, what's coming up, your own list</button><button class="games-btn" data-act="jobs">📋 My jobs — ${contracts.active.length} contract${contracts.active.length === 1 ? '' : 's'}${favour && favour.state === 'active' ? ' + 1 favour' : ''} · find more work</button><button class="games-btn" data-act="games">🎮 Play any game — every season's fun, just for fun</button><button class="kid-btn" data-act="settings">⚙️ <b>Settings</b> <span>Kid mode, sounds, time speed, grain trucks…</span></button>${badgesHTML()}${guideHTML()}
     <div class="row-btns"><button data-act="close">Back to the farm</button><button class="sec" data-act="lesson">🎓 Lesson</button></div>`, {
     settings: () => openSettings(() => openHelp(false)),
     prof: () => { closeModal(); openProfile(false); },
@@ -3317,6 +3325,7 @@ function openHelp(first) {
     games: () => { closeModal(); openGames(); },
     jobs: () => { closeModal(); openJobs(); },
     planner: () => { closeModal(); openPlanner(); },
+    xmas: () => { closeModal(); openXmas(); },
     helpers: () => { closeModal(); openHelpers(); },
     units: () => { setUnits(!useMph); closeModal(); openHelp(false); },
     haul: () => { cycleHaulMode(); saveGame(); closeModal(); openHelp(false); },
@@ -3478,8 +3487,8 @@ function updateWeather(dt) {
 }
 const RAIN = Array.from({ length: 260 }, () => [Math.random(), Math.random(), .7 + Math.random() * .6]);
 function drawRain(g, now) {
-  const lv = weather.lv; if (lv < .02 || mini) return;
-  if (season === 3) {   // snowfall
+  const lv = Math.max(weather.lv, season === 3 && xmasMode() ? .4 : 0);   // Christmas mode: gentle snowfall if (lv < .02 || mini) return;
+  if (SNOWVIS) {   // snowfall
     g.fillStyle = `rgba(200,215,235,${.12 * lv})`; g.fillRect(0, 0, VW, VH);
     const t = now / 1000, n = Math.floor(RAIN.length * lv); g.fillStyle = 'rgba(255,255,255,.85)';
     for (let k = 0; k < n; k++) { const [a, b, sp] = RAIN[k], x = ((a * VW + t * 30 * sp + Math.sin(t * 1.3 + k) * 14) % (VW + 20)) - 10, y = ((b * VH + t * 70 * sp) % (VH + 20)) - 10; g.beginPath(); g.arc(x, y, 1.2 + sp * 1.4, 0, 7); g.fill(); }
@@ -4540,7 +4549,7 @@ function drawBigMap(g) {
     if (c.type === 'work') { const F = FIELDS[c.f]; px = (F.x0 + F.x1) / 2; py = (F.y0 + F.y1) / 2; } else { const z = ZONES.find(z => z.id === 'pit' && z.npc === c.npc); px = (z.x0 + z.x1) / 2; py = (z.y0 + z.y1) / 2; }
     g.fillStyle = '#ffd34d'; g.font = 'bold 18px system-ui'; g.fillText('★', x + px * s, y + py * s + 22);
   }
-  { const tg = tripTarget() || favourTarget(favour) || (favour && favour.state === 'offer' && npcById(favour.npc) ? { ...npcById(favour.npc), e: '❗' } : null) || courtTarget(); if (tg) { g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText(tg.e, x + tg.x / TS * s, y + tg.y / TS * s + 7); } }
+  { const tg = tripTarget() || xmasTarget() || favourTarget(favour) || (favour && favour.state === 'offer' && npcById(favour.npc) ? { ...npcById(favour.npc), e: '❗' } : null) || courtTarget(); if (tg) { g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText(tg.e, x + tg.x / TS * s, y + tg.y / TS * s + 7); } }
   drawExploreMap(g, x, y, s);
   const p = driving || player, t = performance.now() / 300;
   g.fillStyle = '#fff'; g.beginPath(); g.arc(x + p.x / TS * s, y + p.y / TS * s, 5 + Math.sin(t) * 1.5, 0, 7); g.fill();
@@ -4725,7 +4734,7 @@ function onNewDay(day) {
   if (favour && favour.state === 'offer') { favour = null; favourAt = 0; }
   if (contracts.offers.length) toast('📋 New contracts posted at the Town Hall', null);
   familyNewDay(day); wiltDay(); leaseDay(day); returnLoans(day);
-  { const sn = seasonOfDay(day); if (sn !== season) { setSeason(sn); if (sn === 3) frostDay(); insRenew(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
+  { const sn = effSeason(day); if (sn !== season) { setSeason(sn); if (sn === 3 && !xmasMode()) frostDay(); insRenew(); toast(`${SEASONS[sn].e} ${SEASONS[sn].msg}`, null, 'good'); sfxDing && sfxDing(); } }
   weather.today = day > 0 && !(brain.drought > day) && Math.random() < (season === 3 ? .35 : .28);
   if (weather.today) toast(season === 3 ? '❄ Snowy day — bundle up!' : '🌧 Rainy day — your crops grow 50% faster in the rain', null, 'good');
   saveGame();
@@ -4742,7 +4751,7 @@ function darkness() {
 let fIdx = [];
 function computeFieldIndex() { fIdx = []; for (let i = 0; i < MW * MH; i++) if (fieldId[i] >= 0) fIdx.push(i); }
 function newGame() {
-  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; coll = newColl(); SECRETS = null; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
+  gameTime = 6 * 60; lastDay = 0; seasonStart = 0; setSeason(0); newsSeen = NEWS_VER; coll = newColl(); SECRETS = null; stickers = {}; stickSilent = false; ranch = newRanch(); photos = null; decor = null; kidMode = false; favour = null; favourAt = 0; xmas = null; todos = []; haulMode = 'sell'; hauler = null; brain = { day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }; bins = 1; binStore = [0, 0, 0]; cooler = []; crew = 0;
   buildMap(); computeFieldIndex(); terrChunks.forEach(c => c && (c.painted = false)); build = newBuild(); syncBuildZones();
   fState.fill(0); fCrop.fill(0); fFert.fill(0); fPlant.fill(0); fKey.fill(-1);
   const f = FIELDS[0];
@@ -4768,7 +4777,7 @@ function saveGame() {
   try {
     const own = vehicles.filter(v => !v.npc), ownI = impls.filter(i => !i.npc);
     const data = {
-      ver: 3, fv: FIELD_VER, savedAt: Date.now(), rain: weather.today, ss: seasonStart, kid: kidMode, ps: playStyle, gv: 2, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
+      ver: 3, fv: FIELD_VER, savedAt: Date.now(), xm: xmas || undefined, rain: weather.today, ss: seasonStart, kid: kidMode, ps: playStyle, gv: 2, df: diff, wf: wiltFrom, le: lease, ln: vehicles.filter(v => v.loan).map(v => ({ kind: v.kind, dmg: v.damage, col: v.paint || undefined, deco: v.deco || undefined, nm: v.nick || undefined, up: v.up || undefined, npc: v.loan.npc, back: v.loan.back, days: v.loan.days })), fav: favour, favAt: favourAt, td: todos, hm: haulMode, br: brain, wn: newsSeen, rn: ranch, sk: stickers, co: coll, bd: build, money, gameTime, prices, prevPrices, stats, crew, bins, binStore, cooler, npcState, contracts, fam,
       owned: FIELDS.map((f, i) => lease.in[i] ? false : lease.out[i] ? true : f.owned), nf: fIdx.length,
       st: fIdx.map(i => fState[i]).join(''), cr: fIdx.map(i => fCrop[i]).join(''), fe: fIdx.map(i => fFert[i]).join(''), pl: fIdx.map(i => Math.round(fPlant[i])),
       veh: own.map(v => ({ kind: v.kind, x: v.x, y: v.y, a: v.angle, fill: v.fill, crop: v.crop, dmg: v.damage, wr: v.wrecked, col: v.paint || undefined, deco: v.deco || undefined, lt: v.lights || undefined, nm: v.nick || undefined, hl: v.heir || undefined, up: v.up || undefined })),
@@ -4838,8 +4847,8 @@ function loadGame() {
   if (d.fv !== FIELD_VER) seedNPCFields();
   initNPCFarms(); applyLeases(); for (const l of d.ln || []) if (VEH_DEFS[l.kind]) { const o = makeVehicle(l.kind, 0, 0, 0); o.damage = l.dmg || 0; if (l.col) { o.color = o.paint = l.col; } o.deco = l.deco || null; if (l.nm) { o.nick = l.nm; o.name = l.nm; } if (l.up) { o.up = l.up; applyUpgrades(o); } lendSetup(o, l.npc, l.back, l.days); } initTraffic();
   if (!contracts.offers.length && !contracts.active.length) genOffers();
-  seasonStart = d.ss ?? today(); setSeason(seasonOfDay(today()));   // older farms start their first spring today
-  kidMode = !!d.kid; playStyle = PLAY_STYLES[d.ps] ? d.ps : (d.kid ? 'kid' : 'farm'); favour = d.fav || null; favourAt = d.favAt || 0; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
+  seasonStart = d.ss ?? today(); setSeason(effSeason(today()));   // older farms start their first spring today
+  kidMode = !!d.kid; playStyle = PLAY_STYLES[d.ps] ? d.ps : (d.kid ? 'kid' : 'farm'); favour = d.fav || null; favourAt = d.favAt || 0; xmas = d.xm && typeof d.xm === 'object' ? d.xm : null; todos = Array.isArray(d.td) ? d.td : []; haulMode = d.hm || 'sell'; hauler = null; newsSeen = d.wn || 0; ranch = Object.assign(newRanch(), d.rn || {}); syncHerd(); stickers = d.sk || {}; stickSilent = !d.sk; coll = Object.assign(newColl(), d.co || {}); SECRETS = null; brain = Object.assign({ day: -1, ev: null, ev2: null, mid: false, recent: [], goals: [], gp: -1 }, d.br || {});
   weather.today = !!d.rain; weather.lv = weather.today ? 1 : 0; checkBadges(true);
   if (!stats.shed4) {   // v77: the home shed moved 4 tiles back from the highway — machines parked inside move with it
     const sx = HOME_SHED[0] + HOME_SHIFT[0], sy = HOME_SHED[1] + HOME_SHIFT[1] + 4, inOld = o => o.x > sx * TS && o.x < (sx + HOME_SHED[2]) * TS && o.y > sy * TS && o.y < (sy + HOME_SHED[3]) * TS;
@@ -5432,6 +5441,7 @@ function render(now) {
   drawSeasonPlaces(g, now, onScreen);
   drawGpsLines(g); drawFavour(g, now, onScreen); drawExplore(g, now, onScreen); drawBluff(g, now, onScreen); drawBuild(g, now, onScreen); drawHauler(g, onScreen);
   if (onScreen(...HP(4, 20), 900)) drawHomestead(g, now);
+  drawXmas(g, now, onScreen);
   drawShedFloors(g, onScreen);
   const pulse = .5 + .5 * Math.sin(now / 300);
   for (const z of ZONES) {
@@ -5561,7 +5571,7 @@ function updateHUD() {
   moneyTick();
   let h = `<div class="big">${fmt(shownMoney ?? money)}</div><div>${era !== 'today' ? `${ERAS[era].e} ${ERAS[era].yr} · ` : ''}${SEASONS[season].e} ${SEASONS[season].name} ${dayOfSeason(day - 1) + 1}/${SEASON_DAYS} · Day ${day} · ${clockStr()} ${weather.today ? (season === 3 ? '🌨' : '🌧') : dk > .3 ? '🌙' : '☀'} <span class="dim">· time ${tsNow() !== timeScale ? `${timeLabel(timeScale)} (1× while driving)` : timeLabel(timeScale)}</span></div><div class="sep"></div>`;
   if (started && !tut && !mini && stats.story) h += storyHUD();
-  if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}<div class="sep"></div>`; }
+  if (started && !tut && !mini) { if (++nextT > 10 || !nextTip) { nextT = 0; nextTip = nextStep(); } h += `<div class="next">💡 ${nextTip.t} <span class="dim">· tap for how</span></div>${favour && favour.state === 'active' && nextTip.t !== favourGoal(favour) ? `<div class="fav">🤝 Favour: ${favourGoal(favour)}</div>` : ''}${xmasHUD()}<div class="sep"></div>`; }
   const v = driving;
   if (v) {
     h += `<div><b>${v.name}</b> · ${spd(Math.abs(v.speed / KMH))} ${v.speed < -1 ? '(reverse)' : ''}</div>`;
@@ -5650,7 +5660,7 @@ function updateMinimap() {
       if (!F.owned && !F.owner) c = [c[0] * .6, c[1] * .6, c[2] * .6];
       if (F.owner) c = [c[0] * .8, c[1] * .8, c[2] * .9];
     } else { c = MMC[tiles[i]] || [0, 0, 0]; if (tiles[i] === T.ROCK && HRAW[i] > 3.1) c = [236, 240, 246]; else if (tiles[i] === T.ROCK && isBluff(i % MW, (i / MW) | 0)) c = [196, 136, 84]; }
-    if (season === 3 && tiles[i] !== T.ROAD && tiles[i] !== T.BUILD) c = [c[0] * .25 + 180, c[1] * .25 + 186, c[2] * .25 + 194];
+    if (SNOWVIS && tiles[i] !== T.ROAD && tiles[i] !== T.BUILD) c = [c[0] * .25 + 180, c[1] * .25 + 186, c[2] * .25 + 194];
     { const s = 1 + SHADE[i] * .28; c = [c[0] * s, c[1] * s, c[2] * s]; }
     d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255;
   }
@@ -6361,7 +6371,7 @@ function drawLocate(g, now, onScreen) {   // a bright ring around the machine yo
   g.strokeStyle = 'rgba(255,182,193,.95)'; g.lineWidth = 4; g.setLineDash([10, 7]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(tg.x, tg.y, r, 0, 7); g.stroke(); g.setLineDash([]);
   g.font = '20px system-ui'; g.textAlign = 'center'; g.fillText('👇', tg.x, tg.y - r - 6 + Math.sin(t * 6) * 3);
 }
-document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.story')) { e.preventDefault(); audio(); openStory(); } else if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
+document.getElementById('hud').addEventListener('pointerdown', e => { if (modalOpen) return; if (e.target.closest('.story')) { e.preventDefault(); audio(); openStory(); } else if (e.target.closest('.xmas')) { e.preventDefault(); audio(); if (xmasKey() === 'deco') openDecorate(); else openXmas(); } else if (e.target.closest('.next')) { e.preventDefault(); audio(); openNext(); } else if (e.target.closest('.helpers')) { e.preventDefault(); audio(); openHelpers(); } else if (e.target.closest('.jobs')) { e.preventDefault(); audio(); openJobs(); } });
 
 // corner map show/hide (remembered on this device)
 let mmHidden = localStorage.getItem('bb.mmHidden') === '1';
@@ -6568,7 +6578,7 @@ function drawFavour(g, now, onScreen) {
   if (carry && !driving) { g.font = '15px system-ui'; g.textAlign = 'center'; g.fillText(f.e, player.x + 10, player.y - 14); }
 }
 function drawFavourArrow(g, left, top) {   // screen-space pointer toward the current favour goal
-  const tg = locTarget() || tripTarget() || favourTarget(favour) || courtTarget(); if (!tg) return;
+  const tg = locTarget() || tripTarget() || xmasTarget() || favourTarget(favour) || courtTarget(); if (!tg) return;
   const sx = (tg.x - left) * zoom, sy = (tg.y - top) * zoom, m = 46;
   if (sx > m && sx < VW - m && sy > m + 30 && sy < VH - m) return;   // on screen already
   const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx);
@@ -6579,6 +6589,217 @@ function drawFavourArrow(g, left, top) {   // screen-space pointer toward the cu
   g.font = '18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tg.e, 0, 1); g.textBaseline = 'alphabetic';
   g.rotate(a); g.fillStyle = '#ffb6c1'; g.beginPath(); g.moveTo(34, 0); g.lineTo(23, -8); g.lineTo(23, 8); g.closePath(); g.fill();
   g.restore();
+}
+
+// =====================================================================
+//  🎄 Christmas challenges (Dec 1 – Jan 6): get the family tree, decorate it, light up the house,
+//  find Santa's lost reindeer, deliver presents. One step at a time, the arrow shows the way.
+// =====================================================================
+let xmas = null, xmasT = 0;
+const xmasOn = () => { if (/[?&]xmas\b/.test(location.search)) return true; const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); };
+const xmasYear = () => { const d = new Date(); return d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); };
+const XMAS_PAY = 250, XMAS_DEER = 'Juniper';
+function xmasSteps() {
+  const old = era === 'e1880';
+  return [
+    ['tree', '🎄', 'Get the family Christmas tree', 'Go to the Christmas tree farm, pick a tree and bring it home'],
+    ['deco', '✨', 'Decorate the tree', 'Hang ornaments and put the star on top'],
+    old ? ['lights', '🌿', 'Deck the farmhouse', 'Hang evergreen garland and red bows at the 4 sparkly corners of your house']
+        : ['lights', '💡', 'Light up the farmhouse', 'String lights at the 4 sparkly corners of your house'],
+    ['deer', '🦌', 'Find Santa’s lost reindeer', `Visit Santa at Town Hall, then find ${XMAS_DEER} the reindeer and lead it back`],
+    ['gifts', '🎁', 'Deliver presents', 'Help Santa: take 3 presents to people in town'],
+  ];
+}
+function xmasState() {   // this year's progress; a new Christmas starts fresh
+  if (!xmasOn()) return null;
+  if (!xmas || xmas.y !== xmasYear()) xmas = { y: xmasYear(), step: 0, orn: [] };
+  return xmas;
+}
+const xmasKey = () => { const X = xmasState(), S = xmasSteps(); return X && S[X.step] ? S[X.step][0] : null; };
+function xmasHouse() { const b = BUILDINGS[0]; return { x0: b.x * TS, y0: b.y * TS, x1: (b.x + b.w) * TS, y1: (b.y + b.h) * TS }; }
+function xmasCorners() { const h = xmasHouse(); return [[h.x0 - 14, h.y1 + 14], [h.x1 + 14, h.y1 + 14], [h.x1 + 14, h.y0 - 14], [h.x0 - 14, h.y0 - 14]].map(([x, y]) => ({ x, y })); }
+function xmasSanta() { const z = ZONES.find(q => q.id === 'townhall'); return z ? { x: (z.x1 + 2.5) * TS, y: (z.y0 + 1.2) * TS } : null; }
+function xmasFarmSpot() {   // a patch of open grass near home that you can walk or drive to
+  const h = xmasHouse(), sh = shedRects()[0], cx = sh.x + Math.floor(sh.w / 2), cy = sh.y + sh.h + 3;   // search out from the shed apron (the house yard is fenced in)
+  const open = (x, y) => { if (Math.hypot(x * TS - (h.x0 + h.x1) / 2, y * TS - (h.y0 + h.y1) / 2) < 9 * TS) return false; for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (getT(xx, yy) !== T.GRASS) return false; return true; };
+  let best = null; for (let k = 0; k < 60; k++) { const p = favourSpot(cx, cy, 10, 26); if (open(Math.floor(p.x / TS), Math.floor(p.y / TS))) { best = p; break; } }
+  best = best || { x: (cx + .5) * TS, y: (cy + .5) * TS };
+  return best;
+}
+function xmasPay(msg) {
+  const X = xmas; money += XMAS_PAY; stats.earned = (stats.earned || 0) + XMAS_PAY; X.step++;
+  const me = driving || player; for (let k = 0; k < 30; k++) emit(me.x, me.y - 10, ['#e74c3c', '#2ecc71', '#ffd34d', '#ffffff'][k % 4], 1, 4, 1, 170, 3, -60);
+  sfxDing(); setTimeout(() => blip(1320, .08, .05), 140);
+  if (X.step >= xmasSteps().length) {
+    money += 500; stats.earned += 500; sticker('xmas');
+    openModal(`<h1>🎅 Merry Christmas!</h1><p style="font-size:44px;margin:6px 0">🎄🎁⭐</p><p>You did every Christmas challenge! The tree is up, the house is ${era === 'e1880' ? 'decked with greenery' : 'glowing'}, ${XMAS_DEER} is back with Santa and every present got delivered.</p><p>Santa left you a gift: <span class="up">+${fmt(500 + XMAS_PAY)}</span></p><div class="row-btns"><button data-act="close">Ho ho ho!</button></div>`, { close: closeModal });
+  } else toast(`${msg} <span class="up">+${fmt(XMAS_PAY)}</span> · Next: ${xmasSteps()[X.step][2]}`, 'xmas', 'good');
+  saveGame();
+}
+function xmasTick(dt) {
+  syncSnow();
+  const X = xmasState(); if (!X || !started || mini || inside || bmode || decor || visiting) return;
+  if (!X.seen) { xmasT += dt; if (xmasT > 3 && !modalOpen && !tut) { X.seen = 1; openXmas(); } return; }
+  const me = driving || player, near = (p, r) => p && Math.hypot(me.x - p.x, me.y - p.y) < r, k = xmasKey();
+  if (k === 'tree') {
+    if (!X.farm) X.farm = xmasFarmSpot();
+    if (!near(X.farm, 6 * TS)) X.wait = 0;
+    if (!X.cut && !X.wait && near(X.farm, 3 * TS) && Math.abs(me.speed || 0) < 40) { X.wait = 1; xmasPickTree(); }
+    if (X.cut && atHome() && !near(X.farm, 6 * TS)) { xmasPay('🎄 The tree is home!'); openDecorate(); }
+  }
+  if (k === 'lights') {
+    X.lit = X.lit || [0, 0, 0, 0];
+    xmasCorners().forEach((p, i) => { if (X.lit[i] || !near(p, 46)) return; X.lit[i] = 1; const n = X.lit.filter(Boolean).length; blip(660 + n * 120, .08, .05); for (let q = 0; q < 14; q++) emit(p.x, p.y, ['#e74c3c', '#2ecc71', '#ffd34d', '#4aa3ff'][q % 4], 1, 3, .8, 120, 3, -40); if (n < 4) toast(`${xmasSteps()[2][1]} ${n} of 4 corners done!`, 'xmas'); });
+    if (X.lit.every(Boolean)) xmasPay(era === 'e1880' ? '🌿 The farmhouse is all decked out!' : '💡 The farmhouse is all lit up!');
+  }
+  if (k === 'deer') {
+    const S = xmasSanta(); if (!S) { X.step++; return; }
+    if (!X.met) { if (near(S, 3 * TS)) { X.met = 1; const p = favourSpot(Math.floor(S.x / TS), Math.floor(S.y / TS), 18, 34); X.deer = { x: p.x, y: p.y, a: 0 }; xmasSantaTalk(); } return; }
+    const D = X.deer, d = Math.hypot(me.x - D.x, me.y - D.y);
+    if (!D.follow) {
+      D.t = (D.t || 0) - dt; if (D.t <= 0) { D.t = 1.5 + Math.random() * 3; D.wa = Math.random() < .5 ? null : Math.random() * 6.283; }
+      if (D.wa != null) { const nx = D.x + Math.cos(D.wa) * 22 * dt, ny = D.y + Math.sin(D.wa) * 22 * dt; if (!solidAt(nx, ny) && !solidAt(nx, ny, false) && getT(Math.floor(nx / TS), Math.floor(ny / TS)) !== T.WATER) { D.x = nx; D.y = ny; D.a = D.wa; } else D.wa = null; }
+      if (d < 48) { D.follow = true; blip(880, .08, .05); toast(`🦌 ${XMAS_DEER} is following you! Lead it back to Santa`, 'xmas', 'good'); }
+    } else {
+      if (d > 520) { D.follow = false; toast(`🦌 ${XMAS_DEER} lost sight of you. Go back and get it!`, 'xmas', 'bad'); }
+      else if (d > 38) { const sp = Math.min(driving ? 260 : 190, (d - 30) * 3), a = Math.atan2(me.y - D.y, me.x - D.x); D.x += Math.cos(a) * sp * dt; D.y += Math.sin(a) * sp * dt; D.a = a; }
+      if (Math.hypot(S.x - D.x, S.y - D.y) < 90) { X.deer = null; xmasPay(`🦌 ${XMAS_DEER} is back with Santa! Santa has 3 presents for you to deliver.`); }
+    }
+  }
+  if (k === 'gifts') {
+    if (!X.to) { const ids = ['dot', 'walt', 'pastor', 'sam', 'teacher', 'sheriff', 'noah', 'mayor'].filter(id => npcById(id)); X.to = []; while (X.to.length < Math.min(3, ids.length)) { const id = pickOne(ids.filter(i => !X.to.includes(i))); X.to.push(id); } X.gave = []; if (!X.to.length) { X.step++; return; } }
+    for (const id of X.to) { if (X.gave.includes(id)) continue; const n = npcById(id); if (n && near(n, 56)) { X.gave.push(id); friend(id, 1, true); blip(990, .08, .05); toast(`🎁 ${firstName(id)}: “A present for me? Thank you! Merry Christmas!”`, 'xmasg', 'good'); } }
+    if (X.gave.length >= X.to.length) xmasPay('🎁 Every present delivered!');
+  }
+}
+function xmasPickTree() {
+  const X = xmas;
+  openModal(`<h1>🎄 Christmas Tree Farm</h1><p>Which tree should your family take home?</p>
+    <div class="row-btns" style="flex-wrap:wrap;gap:10px">
+      <button data-act="pick" data-arg="0" style="font-size:16px">🌲<br>Little &amp; cute</button>
+      <button data-act="pick" data-arg="1" style="font-size:20px">🌲<br>Just right</button>
+      <button data-act="pick" data-arg="2" style="font-size:24px">🌲<br>Super tall!</button>
+    </div><div class="row-btns"><button class="sec" data-act="close">Keep looking</button></div>`, {
+    pick: a => { X.cut = 1; X.size = +a; closeModal(); blip(220, .15, .08); toast(`🪓 Timber! ${['A cute little tree', 'A just-right tree', 'A giant tree'][X.size]}. Now bring it home (follow the arrow)`, 'xmas', 'good'); saveGame(); },
+    close: closeModal,
+  });
+}
+function xmasSantaTalk() {
+  openModal(`<h1>🎅 Santa</h1><p style="font-size:40px;margin:4px 0">🎅🛷</p><p>“Ho ho ho! Am I glad to see you! One of my reindeer, <b>${XMAS_DEER}</b>, wandered off while I was visiting town.”</p><p>“Could you find ${XMAS_DEER}? Walk right up and it will follow you. Then bring it back here to my sleigh.”</p><div class="row-btns"><button data-act="close">I’ll find ${XMAS_DEER}!</button></div>`, { close: closeModal });
+}
+function xmasGoal() {
+  const X = xmasState(); if (!X || !X.seen) return '';
+  const k = xmasKey(), D = X.deer;
+  if (k === 'tree') return X.cut ? 'Bring the Christmas tree home' : 'Go to the Christmas tree farm 🎄';
+  if (k === 'deco') return 'Decorate your Christmas tree (tap here)';
+  if (k === 'lights') return `${era === 'e1880' ? 'Hang garland' : 'Hang lights'} at the sparkly corners of your house (${(X.lit || []).filter(Boolean).length}/4)`;
+  if (k === 'deer') return !X.met ? 'Visit Santa at Town Hall 🎅' : D && D.follow ? `Lead ${XMAS_DEER} back to Santa` : `Find ${XMAS_DEER} the reindeer 🦌`;
+  if (k === 'gifts') return `Deliver Santa’s presents (${(X.gave || []).length}/${(X.to || []).length || 3})`;
+  return '';
+}
+const xmasHUD = () => { const s = xmasGoal(); return s ? `<div class="xmas">🎄 ${s} <span class="dim">· tap</span></div>` : ''; };
+function xmasTarget() {
+  const X = xmasState(); if (!X || !X.seen) return null;
+  const k = xmasKey(), me = driving || player, h = xmasHouse();
+  if (k === 'tree') return X.cut ? { x: (h.x0 + h.x1) / 2, y: h.y1 + 20, e: '🏡' } : X.farm ? { x: X.farm.x, y: X.farm.y, e: '🎄' } : null;
+  if (k === 'lights') { const c = xmasCorners(), i = (X.lit || [0, 0, 0, 0]).findIndex(v => !v); return i >= 0 ? { ...c[i], e: era === 'e1880' ? '🌿' : '💡' } : null; }
+  if (k === 'deer') { const S = xmasSanta(); if (!S) return null; return !X.met || (X.deer && X.deer.follow) ? { ...S, e: '🎅' } : X.deer ? { x: X.deer.x, y: X.deer.y, e: '🦌' } : null; }
+  if (k === 'gifts' && X.to) { let best = null, bd = 1e9; for (const id of X.to) { if (X.gave.includes(id)) continue; const n = npcById(id); if (!n) continue; const d = Math.hypot(n.x - me.x, n.y - me.y); if (d < bd) { bd = d; best = { x: n.x, y: n.y, e: '🎁' }; } } return best; }
+  return null;
+}
+function openXmas() {
+  const X = xmasState(); if (!X) return;
+  const S = xmasSteps(), done = X.step >= S.length;
+  openModal(`<h1>🎄 Christmas Challenges</h1><p>${done ? '🎅 You finished them all. Merry Christmas!' : 'Do them in order and follow the arrow. Each one pays ' + fmt(XMAS_PAY) + ', and Santa has a gift when you finish!'}</p>
+    <table>${S.map(([, e, t, d], i) => row(`${i < X.step ? '✅' : i === X.step ? '▶️' : '⬜'} ${e} ${t}`, i === X.step ? `<b>${xmasGoal() || d}</b>` : d, '', '')).join('')}</table>
+    <div class="row-btns"><button class="sec" data-act="snow">🎄 Christmas mode: ${X.off ? 'off' : 'on'}</button>${X.step >= 1 ? `<button class="sec" data-act="deco">✨ ${X.step === 1 ? 'Decorate the tree' : 'Redecorate the tree'}</button>` : ''}<button data-act="close">${done ? 'Close' : 'Let’s go!'}</button></div>`, {
+    close: closeModal,
+    deco: () => { closeModal(); openDecorate(); },
+    snow: () => { X.off = !X.off; syncSnow(); saveGame(); closeModal(); openXmas(); },
+  });
+}
+function openDecorate() {
+  const X = xmasState(); if (!X) return;
+  const PAL_O = era === 'e1880' ? ['🔴', '🟡', '🍎', '🕯️', '🎀', '🍬', '⭐'] : ['🔴', '🟡', '🔵', '🟣', '🍬', '🎀', '🔔', '❄️'];
+  let pick = PAL_O[0];
+  const inTree = (x, y) => y > 40 && y < 290 && Math.abs(x - 140) <= (y - 30) / 260 * 112;
+  openModal(`<h1>✨ Decorate your tree</h1><p class="dim" style="margin:2px 0 6px">Pick an ornament, then tap the tree. Put the star on top!</p>
+    <style>@keyframes xtw{0%,100%{opacity:1}50%{opacity:.25}}#xdeco .tl{position:absolute;width:7px;height:7px;border-radius:50%;animation:xtw 1.2s infinite}</style>
+    <div id="xdeco" style="position:relative;width:280px;height:330px;margin:0 auto;touch-action:none;cursor:pointer">
+      <svg width="280" height="330" viewBox="0 0 280 330" style="position:absolute;left:0;top:0">
+        <rect x="124" y="280" width="32" height="30" fill="#6b4a2a"/><rect x="100" y="304" width="80" height="20" rx="4" fill="#b03a2e"/>
+        <polygon points="140,30 196,130 84,130" fill="#2e9448"/><polygon points="140,80 222,210 58,210" fill="#25803f"/><polygon points="140,150 252,290 28,290" fill="#1f6b3a"/>
+      </svg><div id="xorn"></div></div>
+    <div class="row-btns" id="xpal" style="flex-wrap:wrap;gap:6px;margin-top:6px">${PAL_O.map(o => `<button class="sec" data-o="${o}" style="font-size:22px;padding:4px 10px">${o}</button>`).join('')}</div>
+    <div class="row-btns"><button class="sec" data-act="star">⭐ Star on top</button><button class="sec" data-act="tl">${era === 'e1880' ? '🕯️ Candles' : '💡 Lights'}</button><button class="sec" data-act="undo">↩ Undo</button><button data-act="done" id="xdone">Done</button></div>`, {
+    star: () => { X.star = 1; draw(); },
+    tl: () => { X.tl = !X.tl; draw(); },
+    undo: () => { if (X.orn.length) X.orn.pop(); else X.star = 0; draw(); },
+    done: () => {
+      if (!X.star || X.orn.length < 5) { toast(!X.star ? '⭐ Put the star on top first!' : `Add ${5 - X.orn.length} more ornament${5 - X.orn.length > 1 ? 's' : ''}!`, 'xdeco'); return; }
+      closeModal(); if (xmasKey() === 'deco') xmasPay('✨ What a beautiful tree!'); else { toast('✨ Looks beautiful!', 'xdeco', 'good'); saveGame(); }
+    },
+  });
+  const box = document.getElementById('xdeco'), layer = document.getElementById('xorn');
+  function draw() {
+    const tl = X.tl ? Array.from({ length: 22 }, (_, i) => { const y = 60 + i * 10.5, w = (y - 30) / 260 * 100, x = 140 + Math.sin(i * 1.7) * w; return `<span class="tl" style="left:${x - 3}px;top:${y - 3}px;background:${era === 'e1880' ? '#ffd34d' : ['#ff4d4d', '#ffd34d', '#4aa3ff', '#5ee36a'][i % 4]};animation-delay:${(i % 5) * .23}s"></span>`; }).join('') : '';
+    layer.innerHTML = tl + X.orn.map(([x, y, o]) => `<span style="position:absolute;left:${x - 13}px;top:${y - 14}px;font-size:22px;pointer-events:none">${o}</span>`).join('') + (X.star ? `<span style="position:absolute;left:118px;top:4px;font-size:40px;pointer-events:none;filter:drop-shadow(0 0 6px #ffd34d)">⭐</span>` : '');
+    const ok = X.star && X.orn.length >= 5, b = document.getElementById('xdone'); if (b) b.style.opacity = ok ? 1 : .55;
+  }
+  box.addEventListener('pointerdown', e => { const r = box.getBoundingClientRect(), x = (e.clientX - r.left) * 280 / r.width, y = (e.clientY - r.top) * 330 / r.height; if (y < 46 && Math.abs(x - 140) < 30) { X.star = 1; blip(1320, .06, .04); draw(); return; } if (!inTree(x, y)) return; if (X.orn.length >= 40) X.orn.shift(); X.orn.push([Math.round(x), Math.round(y), pick]); blip(700 + Math.random() * 500, .05, .04); draw(); });
+  document.getElementById('xpal').addEventListener('pointerdown', e => { const b = e.target.closest('[data-o]'); if (!b) return; pick = b.dataset.o; for (const q of document.querySelectorAll('#xpal [data-o]')) q.style.outline = q === b ? '3px solid #ffd34d' : ''; });
+  document.querySelector('#xpal [data-o]').style.outline = '3px solid #ffd34d';
+  draw();
+}
+function drawFir(g, x, y, s, orn, t) {   // a fir tree, with snow on the boughs (and ornaments when decorated)
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + 4 * s, y + 2 * s, 11 * s, 4.5 * s, 0, 0, 7); g.fill();
+  g.fillStyle = '#5b3a22'; g.fillRect(x - 2 * s, y - 5 * s, 4 * s, 7 * s);
+  for (const [ty, hw, c] of [[0, 12, '#1d5e34'], [-8, 9.5, '#23703d'], [-15, 7, '#2b8247']]) {
+    g.fillStyle = c; g.beginPath(); g.moveTo(x, y + (ty - 13) * s); g.lineTo(x + hw * s, y + (ty - 2) * s); g.lineTo(x - hw * s, y + (ty - 2) * s); g.closePath(); g.fill();
+    if (SNOWVIS && !orn) { g.fillStyle = 'rgba(250,252,255,.92)'; g.beginPath(); g.moveTo(x, y + (ty - 13) * s); g.lineTo(x + hw * .45 * s, y + (ty - 8) * s); g.lineTo(x - hw * .45 * s, y + (ty - 8) * s); g.closePath(); g.fill(); }
+  }
+  if (orn) { const C = ['#ff4d4d', '#ffd34d', '#4aa3ff', '#ff8fd0', '#5ee36a']; [[-5, -4], [4, -6], [-2, -11], [6, -2], [-7, -1], [2, -16], [-3, -19], [0, -7]].forEach(([ox, oy], i) => { g.fillStyle = C[i % 5]; g.globalAlpha = .7 + .3 * Math.sin(t * 4 + i); g.beginPath(); g.arc(x + ox * s, y + oy * s, 1.6 * s, 0, 7); g.fill(); }); g.globalAlpha = 1;
+    g.fillStyle = '#ffd34d'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = (k % 2 ? 1.6 : 3.8) * s; g.lineTo(x + Math.cos(a) * r, y - 30 * s + Math.sin(a) * r); } g.closePath(); g.fill(); }
+}
+function drawXmas(g, now, onScreen) {
+  const X = xmasState(); if (!X) return;
+  g.globalAlpha = 1;
+  const t = now / 1000, k = xmasKey(), me = driving || player, h = xmasHouse(), old = era === 'e1880';
+  const emo = (s, x, y, size, flip) => { g.font = `${size}px system-ui`; g.textAlign = 'center'; if (flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.fillText(s, 0, 0); g.restore(); } else g.fillText(s, x, y); };
+  // the tree farm: rows of firs and a sign
+  if (X.farm && onScreen(X.farm.x, X.farm.y, 200)) {
+    for (let r = -1; r <= 1; r++) for (let c = -2; c <= 2; c++) { if (r === 0 && c === 0 && X.cut) continue; const x = X.farm.x + c * 26 + (r & 1) * 13, y = X.farm.y + r * 24; drawFir(g, x, y + 8, .95); }
+    if (X.cut) emo('🪵', X.farm.x, X.farm.y, 14);
+    drawLabel(g, '🎄 Christmas Tree Farm', X.farm.x, X.farm.y + 44, '#9df09d');
+  }
+  // the house: lights (or garland) along the roof edges, and the tree by the door
+  if (onScreen((h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, 300)) {
+    const lit = k === 'lights' ? (X.lit || [0, 0, 0, 0]) : X.step > 2 ? [1, 1, 1, 1] : [0, 0, 0, 0];
+    const sides = [[h.x0, h.y1, h.x1, h.y1], [h.x1, h.y1, h.x1, h.y0], [h.x1, h.y0, h.x0, h.y0], [h.x0, h.y0, h.x0, h.y1]];
+    sides.forEach(([ax, ay, bx, by], i) => {
+      if (!lit[i]) return; const L = Math.hypot(bx - ax, by - ay), n = Math.floor(L / 11);
+      if (old) { g.strokeStyle = '#2f7a3a'; g.lineWidth = 4; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); }
+      for (let q = 0; q <= n; q++) {
+        const x = ax + (bx - ax) * q / n, y = ay + (by - ay) * q / n;
+        if (old) { if (q % 4 === 0) { g.fillStyle = '#c0392b'; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); } continue; }
+        const on = Math.sin(t * 3 + q * 1.3) > -.3; g.fillStyle = on ? ['#ff4d4d', '#ffd34d', '#4aa3ff', '#5ee36a'][q % 4] : 'rgba(60,60,60,.6)';
+        if (on) { g.globalAlpha = .35; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); g.globalAlpha = 1; }
+        g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill();
+      }
+    });
+    if (k === 'lights') xmasCorners().forEach((p, i) => { if (lit[i]) return; for (let q = 0; q < 5; q++) { const a = t * 2 + q * 1.256, r = 14 + Math.sin(t * 3 + q) * 3; g.fillStyle = `rgba(255,240,150,${.5 + .5 * Math.sin(t * 5 + q)})`; g.fillRect(p.x + Math.cos(a) * r - 1.5, p.y + Math.sin(a) * r - 1.5, 3, 3); } emo(old ? '🌿' : '💡', p.x, p.y + 6 - Math.abs(Math.sin(t * 3)) * 4, 18); });
+    if (X.step >= 1) { const x = h.x1 + 18, y = h.y1 + 4; drawFir(g, x, y + 6, [.85, 1.05, 1.3][X.size ?? 1], X.step >= 2, t); }
+  }
+  // carrying the tree home
+  if (k === 'tree' && X.cut) { if (driving) { g.save(); g.translate(me.x, me.y); g.rotate((me.angle || 0) + Math.PI / 2); drawFir(g, 0, 14, .8); g.restore(); } else drawFir(g, me.x + 14, me.y + 4, .7); }
+  // Santa's sleigh in front of Town Hall
+  const S = xmasSanta();
+  if (S && onScreen(S.x, S.y, 120)) { emo('🛷', S.x + 28, S.y + 14, 42); emo('🎅', S.x, S.y + 8 + Math.sin(t * 2) * 1.5, 38); if (k === 'deer' && !X.met) { g.fillStyle = '#ffd34d'; g.font = 'bold 18px system-ui'; g.fillText('❗', S.x, S.y - 22 + Math.sin(t * 4) * 2); } drawLabel(g, '🎅 Santa', S.x + 10, S.y + 32, '#ff8c8c'); }
+  if (X.step > 3 && S && onScreen(S.x, S.y, 120)) emo('🦌', S.x + 70, S.y + 10, 32);
+  // the lost reindeer
+  const D = X.deer; if (k === 'deer' && D && onScreen(D.x, D.y, 60)) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(D.x, D.y + 8, 12, 4, 0, 0, 7); g.fill(); emo('🦌', D.x, D.y + 8 - (D.follow ? Math.abs(Math.sin(t * 8)) * 3 : 0), 32, Math.cos(D.a || 0) > 0); if (!D.follow) drawLabel(g, XMAS_DEER, D.x, D.y + 22, '#ff8c8c'); }
+  // presents to hand out
+  if (k === 'gifts' && !driving) emo('🎁', player.x + 11, player.y - 12, 15);
 }
 
 // =====================================================================
@@ -7660,6 +7881,13 @@ function openPause(idle) {
 //  of WHATS_NEW (bump v) whenever something worth telling players ships.
 // =====================================================================
 const WHATS_NEW = [
+  { v: 78, sum: ['🎄', 'Christmas mode and Christmas challenges!'], items: [
+    ['❄️', 'Christmas mode', 'Until January 6 the whole valley is snowed in: snow on the fields, falling snowflakes, a frozen lake and the sledding hill open. Crops rest under the snow (none are lost). Turn it off in Christmas Challenges if you like.'],
+    ['🎄', 'Get the family tree', 'Drive to the Christmas Tree Farm, pick your tree and bring it home.'],
+    ['✨', 'Decorate it', 'Hang ornaments, add lights and put the star on top.'],
+    ['💡', 'Light up the house', 'String lights at the 4 sparkly corners of your farmhouse.'],
+    ['🦌', 'Help Santa', 'Santa is at Town Hall! Find his lost reindeer, then deliver his presents for a special gift and a new sticker.'],
+  ] },
   { v: 77, sum: ['🏚️', 'Your machine shed sits back from the road'], items: [
     ['🏚️', 'More room at the shed', 'The machine shed moved back from the highway, with a big concrete pad in front so you can pull out and turn around. Machines parked inside moved with it.'],
     ['🎥', 'Faster back to 2D', 'Driving out of the 3D shed switches back to the map as soon as you’re out the door.'],
@@ -8130,7 +8358,7 @@ function drawCow(g, x, y, a, t, pet, k) {
 }
 function drawRanch(g, now) {
   if (!ranch || (!ranch.coop && !ranch.barn)) return;
-  const P = TS, t = now / 1000, winter = season === 3;
+  const P = TS, t = now / 1000, winter = SNOWVIS;
   const fence = (x0, y0, x1, y1, gap) => {
     g.strokeStyle = '#8a6a43'; g.lineWidth = 3;
     g.beginPath(); g.moveTo(x0 * P, y0 * P); g.lineTo(x1 * P, y0 * P); g.lineTo(x1 * P, y1 * P); g.lineTo(gap[1] * P, y1 * P); g.moveTo(gap[0] * P, y1 * P); g.lineTo(x0 * P, y1 * P); g.lineTo(x0 * P, y0 * P); g.stroke();
@@ -8310,7 +8538,7 @@ function drawParty(g, now) {
     for (let k = 0; k < 4; k++) { const bx = x - 54 + k * 36, by = y - 36 + Math.sin(t * 2 + k) * 4; g.strokeStyle = '#999'; g.lineWidth = 1; g.beginPath(); g.moveTo(bx, by + 9); g.lineTo(bx + 2, y - 12); g.stroke(); g.fillStyle = ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6'][k]; g.beginPath(); g.ellipse(bx, by, 7, 9, 0, 0, 7); g.fill(); }
   } else {
     g.font = '16px system-ui'; g.textAlign = 'center'; g.fillText(ev.what.slice(0, 2), x - 18, y + 6); g.fillText('🥗', x + 2, y + 6); g.fillText('🥤', x + 22, y + 6);
-    if (season === 3) for (let k = 0; k < 9; k++) { g.fillStyle = ['#e74c3c', '#2ecc71', '#f1c40f'][k % 3]; g.globalAlpha = .6 + .4 * Math.sin(t * 4 + k); g.beginPath(); g.arc(x - 48 + k * 12, y - 22 + Math.sin(k) * 3, 2.5, 0, 7); g.fill(); g.globalAlpha = 1; }
+    if (SNOWVIS) for (let k = 0; k < 9; k++) { g.fillStyle = ['#e74c3c', '#2ecc71', '#f1c40f'][k % 3]; g.globalAlpha = .6 + .4 * Math.sin(t * 4 + k); g.beginPath(); g.arc(x - 48 + k * 12, y - 22 + Math.sin(k) * 3, 2.5, 0, 7); g.fill(); g.globalAlpha = 1; }
   }
 }
 // ---------------- decorating ----------------
@@ -8383,7 +8611,7 @@ function decorClick(cx, cy) {
 }
 function drawYardItem(g, d, now, ghost) {
   const I = YARD[d.i]; if (!I) return;
-  const P = TS, x = d.x * P, y = d.y * P, cx = x + (I.big ? P : P / 2), cy = y + (I.big ? P : P / 2), t = now / 1000, s = d.s || 0, w = season === 3, fall = season === 2;
+  const P = TS, x = d.x * P, y = d.y * P, cx = x + (I.big ? P : P / 2), cy = y + (I.big ? P : P / 2), t = now / 1000, s = d.s || 0, w = SNOWVIS, fall = season === 2;
   const C = (col, r, ox, oy) => { g.fillStyle = col; g.beginPath(); g.arc(cx + (ox || 0), cy + (oy || 0), r, 0, 7); g.fill(); };
   const sh = (rx, ry) => { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(cx + 3, cy + 4, rx, ry, 0, 0, 7); g.fill(); };
   switch (d.i) {
@@ -8533,6 +8761,7 @@ const STICKERS = [
   ['inside', '🏠', 'Home sweet home', 'Walk inside your house'],
   ['rooms', '🗝️', 'Explorer', 'Go inside 6 different buildings'],
   ['shopkeep', '🧑‍🍳', 'Shopkeeper', 'Help out in a shop you built'],
+  ['xmas', '🎄', 'Merry Christmas!', 'Finish the Christmas challenges'],
   ['all', '👑', 'Sticker star', 'Collect 40 stickers', () => Object.keys(stickers).length >= 40],
 ];
 let stickers = {}, stickQ = [], stickShow = false, stickT = 0;
@@ -8833,7 +9062,7 @@ function buildBluff3D() {   // 🏞️ stand on the lookout and gaze off the edg
   };
   const W = (tx, ty) => [(tx - LX) * S, (ty - LY) * S];
   const BANDS = [[232, 196, 140], [190, 118, 66], [240, 210, 156], [168, 96, 52], [214, 160, 100], [150, 84, 46], [226, 182, 124], [182, 110, 62]];
-  const GR = [[111, 160, 74], [95, 154, 59], [163, 154, 74], [232, 237, 242]][season] || [100, 160, 70], snow = season === 3;
+  const GR = [[111, 160, 74], [95, 154, 59], [163, 154, 74], [232, 237, 242]][SNOWVIS ? 3 : season] || [100, 160, 70], snow = SNOWVIS;
   const colAt = (fx, fy, h) => {
     const tx = clamp(Math.floor(fx), 0, MW - 1), ty = clamp(Math.floor(fy), 0, MH - 1), t = getT(tx, ty), i = ty * MW + tx, n = (hash(Math.floor(fx * 2), Math.floor(fy * 2)) - .5) * .12;
     let c;
@@ -8943,7 +9172,7 @@ function drawBluff(g, now, onScreen) {   // the lookout at the top of the bluff 
     if (era !== 'e2080') { g.fillStyle = '#556'; g.beginPath(); g.arc(x0 + w - 14, y0 + 18, 5, 0, 7); g.fill(); g.fillStyle = '#7a8a99'; g.fillRect(x0 + w - 13, y0 + 15, 11, 6); }   // coin telescope looking out over the river
   }
   for (const [bx, by] of [[x0 - 26, y0 + h - 8], [x0 - 14, y0 + h + 4], [x0 - 30, y0 + h + 8]]) {   // bushel baskets full of wheat
-    g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(bx, by, 8, 0, 7); g.fill(); g.fillStyle = season === 3 ? '#eef1f6' : '#e9c45a'; g.beginPath(); g.arc(bx, by, 5.5, 0, 7); g.fill(); g.strokeStyle = 'rgba(70,40,10,.6)'; g.lineWidth = 1; g.beginPath(); g.arc(bx, by, 7, 0, 7); g.stroke();
+    g.fillStyle = '#8a5a2b'; g.beginPath(); g.arc(bx, by, 8, 0, 7); g.fill(); g.fillStyle = SNOWVIS ? '#eef1f6' : '#e9c45a'; g.beginPath(); g.arc(bx, by, 5.5, 0, 7); g.fill(); g.strokeStyle = 'rgba(70,40,10,.6)'; g.lineWidth = 1; g.beginPath(); g.arc(bx, by, 7, 0, 7); g.stroke();
   }
   const sx = x0 - P + 4, sy = y0 + h + 24;   // the sign at the top of the trail
   g.fillStyle = '#4e3620'; g.fillRect(sx + 6, sy + 10, 3, 12); g.fillRect(sx + 63, sy + 10, 3, 12);
@@ -8996,8 +9225,8 @@ function drawExplore(g, now, onScreen) {
   if (S.willow && onScreen((S.willow.x + 1) * P, S.willow.y * P, 120)) {
     const x = (S.willow.x + 1) * P, y = S.willow.y * P;
     g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + 5, y + 8, 34, 22, 0, 0, 7); g.fill();
-    g.fillStyle = season === 3 ? '#c8d0b8' : season === 2 ? '#c9a640' : '#7fae4a'; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill();
-    g.strokeStyle = season === 3 ? '#a8b098' : season === 2 ? '#a88a2a' : '#5e8f34'; g.lineWidth = 1.5; for (let k = 0; k < 22; k++) { const a = k * .285, sw = Math.sin(t * 1.5 + k) * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); g.quadraticCurveTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22, x + Math.cos(a) * 32 + sw, y + Math.sin(a) * 32 + 6); g.stroke(); }
+    g.fillStyle = SNOWVIS ? '#c8d0b8' : season === 2 ? '#c9a640' : '#7fae4a'; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill();
+    g.strokeStyle = SNOWVIS ? '#a8b098' : season === 2 ? '#a88a2a' : '#5e8f34'; g.lineWidth = 1.5; for (let k = 0; k < 22; k++) { const a = k * .285, sw = Math.sin(t * 1.5 + k) * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8); g.quadraticCurveTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22, x + Math.cos(a) * 32 + sw, y + Math.sin(a) * 32 + 6); g.stroke(); }
     g.fillStyle = '#6b4a2a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
   }
   const paper = (s, k, oy) => { if (!s || coll.notes[k]) return; const x = (s.x + .5) * P, y = (s.y + oy) * P + Math.sin(t * 3) * 2; if (!onScreen(x, y, 30)) return; g.fillStyle = `rgba(255,240,150,${.3 + .2 * Math.sin(t * 4)})`; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.fillStyle = '#f6edd0'; g.save(); g.translate(x, y); g.rotate(-.2); g.fillRect(-6, -7, 12, 14); g.fillStyle = '#9a8a6a'; for (let q = 0; q < 4; q++) g.fillRect(-4, -4 + q * 3, 8, 1); g.restore(); };
@@ -9230,7 +9459,7 @@ function drawWeddingTrees(g) {   // one tree per family wedding, growing a littl
     const [x, y] = [(5 + i * 2.8) * TS, 17.2 * TS], age = Math.max(0, today() - t.day), r = Math.min(30, 7 + age * 1.1);
     g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x + 4, y + 5, r, r * .7, 0, 0, 7); g.fill();
     g.fillStyle = '#6b4a2a'; g.fillRect(x - 2, y - 2, 4, 8);
-    g.fillStyle = season === 2 ? ['#d35400', '#e67e22', '#c0392b'][i % 3] : season === 3 ? '#9fb0a0' : ['#3f8f3a', '#4c9a2a', '#2f7d4a'][i % 3];
+    g.fillStyle = season === 2 ? ['#d35400', '#e67e22', '#c0392b'][i % 3] : SNOWVIS ? '#9fb0a0' : ['#3f8f3a', '#4c9a2a', '#2f7d4a'][i % 3];
     g.beginPath(); g.arc(x, y - r * .3, r, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * .3, y - r * .6, r * .45, 0, 7); g.fill();
     if (season === 0 && r > 12) { g.fillStyle = '#ffc0d8'; for (let q = 0; q < 6; q++) { g.beginPath(); g.arc(x + Math.cos(q * 1.1) * r * .6, y - r * .3 + Math.sin(q * 1.1) * r * .6, 2.2, 0, 7); g.fill(); } }
@@ -9746,7 +9975,7 @@ function buildRoom3D(kind, arg) {
   const win = (x, z, face, w) => { w = w || 1.2; const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(w, 1, .06), M('#f3ead2')); g.add(f); const gl = new THREE.Mesh(new THREE.PlaneGeometry(w - .16, .84), new THREE.MeshBasicMaterial({ color: skyC })); gl.position.z = .04; g.add(gl); const bar = new THREE.Mesh(new THREE.BoxGeometry(.05, .84, .07), M('#f3ead2')); bar.position.z = .05; g.add(bar); const bar2 = new THREE.Mesh(new THREE.BoxGeometry(w - .16, .05, .07), M('#f3ead2')); bar2.position.z = .05; g.add(bar2);
     if (R.curtains) for (const sx of [-1, 1]) { const cu = new THREE.Mesh(new THREE.BoxGeometry(.22, 1.15, .05), M(R.curtains)); cu.position.set(sx * (w / 2 + .05), -.02, .08); g.add(cu); }
     g.position.set(x, 1.55, z); g.rotation.y = { 'z+': 0, 'z-': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }[face]; scene.add(g); };
-  const skyC = dk > .6 ? '#1d2a4a' : dk > .2 ? '#e8945a' : season === 3 ? '#cfe3f2' : '#9fd3f5';
+  const skyC = dk > .6 ? '#1d2a4a' : dk > .2 ? '#e8945a' : SNOWVIS ? '#cfe3f2' : '#9fd3f5';
   // lights
   scene.add(new THREE.HemisphereLight('#fff4e0', '#5a4632', night ? .75 : 1.1));
   const sun = new THREE.DirectionalLight('#ffffff', night ? .15 : .65); sun.position.set(-4, 9, 6); scene.add(sun);
@@ -11447,14 +11676,14 @@ function buildShed3D(s) {
   document.body.appendChild(root); document.body.classList.add('inside');
   const cvs = root.querySelector('canvas'), useBtn = root.querySelector('.i3use'), hitchBtn = root.querySelector('[data-i="hitch"]'), hcHud = root.querySelector('.hc-hud'), hcBar = root.querySelector('.hc-gap i'), hcTxt = root.querySelector('.hc-txt'), hcGo = root.querySelector('.hc-go'), hcAsk = root.querySelector('.hc-ask');
   const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: !isTouch }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2));
-  const dk = darkness(), night = dk > .5, sky = night ? '#18203a' : dk > .2 ? '#e8a77a' : season === 3 ? '#cfe3f2' : '#9fd3f5';
+  const dk = darkness(), night = dk > .5, sky = night ? '#18203a' : dk > .2 ? '#e8a77a' : SNOWVIS ? '#cfe3f2' : '#9fd3f5';
   const scene = new THREE.Scene(); scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 40, 110);
   const cam = new THREE.PerspectiveCamera(58, 1, .1, 200);
   scene.add(new THREE.HemisphereLight('#fff6e8', '#6a6a60', night ? .7 : 1.05)); const sun = new THREE.DirectionalLight('#ffffff', night ? .2 : .6); sun.position.set(-8, 14, 10); scene.add(sun);
   if (night) for (const lx of [-W / 4, W / 4]) { const l = new THREE.PointLight('#ffe2a8', 2.2, 22, 1.4); l.position.set(lx, HW - .6, 0); scene.add(l); }
   const mats = {}, M = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
   // yard, concrete, bay lines
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), M(season === 3 ? '#e9eef2' : '#6f9a45')); grass.rotation.x = -Math.PI / 2; grass.position.y = -.02; scene.add(grass);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), M(SNOWVIS ? '#e9eef2' : '#6f9a45')); grass.rotation.x = -Math.PI / 2; grass.position.y = -.02; scene.add(grass);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, SHED_APRON * 2 + 4), M(OLD_ROADS ? '#94744b' : '#b9b6ad')); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -.01, D / 2 + SHED_APRON + 2); scene.add(apron);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), M(OLD_TOWN ? '#8a6a45' : era === 'dino' ? '#7a6a4a' : FUTURE ? '#d6dee8' : '#a3a39b')); /* a dirt floor before concrete */ floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const nb = Math.max(1, Math.floor((s.w - 2) / 2.6)), bw = (W - 4) / nb;
@@ -11495,7 +11724,7 @@ function buildShed3D(s) {
     for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.6, .2), M('#dfe7ef')); r.position.set(W / 2 - 2.4 - i * .7, .8, -D / 2 + 2.15); scene.add(r); strip(.4, .04, W / 2 - 2.4 - i * .7, 1.2, -D / 2 + 2.27, i % 2 ? '#b06bff' : '#50ff8c'); }
   } else
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.45, .2, 8, 16), M('#222')); t.rotation.x = Math.PI / 2; t.position.set(W / 2 - 2.4, .2 + i * .4, -D / 2 + 2.5); scene.add(t); }
-  for (let i = 0; i < 8; i++) { const tr = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 8), M(season === 3 ? '#3d6b52' : '#2f6b45')); c.position.y = 3; tr.add(c); const t = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 1.2, 6), M('#6b4a2a')); t.position.y = .6; tr.add(t); tr.position.set((i % 2 ? 1 : -1) * (W / 2 + 6 + (i * 7) % 9), 0, -D / 2 - 4 + i * 4.5); scene.add(tr); }
+  for (let i = 0; i < 8; i++) { const tr = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4, 8), M(SNOWVIS ? '#3d6b52' : '#2f6b45')); c.position.y = 3; tr.add(c); const t = new THREE.Mesh(new THREE.CylinderGeometry(.25, .3, 1.2, 6), M('#6b4a2a')); t.position.y = .6; tr.add(t); tr.position.set((i % 2 ? 1 : -1) * (W / 2 + 6 + (i * 7) % 9), 0, -D / 2 - 4 + i * 4.5); scene.add(tr); }
   // the machines: models follow the real 2D ones
   const near = o => Math.abs(o.x - ox) < (s.w / 2 + 14) * TS && Math.abs(o.y - oy) < (s.h / 2 + 14) * TS;
   const models = new Map();
@@ -12168,7 +12397,7 @@ function frame(now) {
   if (bmode && !modalOpen) buildLoop(dt);
   if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (mini) { mini.update(dt); updateParticles(dt); } else update(dt); }
   if (!inside) render(now);
-  endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateTrip(); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
+  endFreePlay(); if (!modalOpen && !bigMap && !decor && !bmode && !inside) { if (started && fam) { homeTick(dt); stickerTick(dt); } updateFavour(dt); updateTrip(); xmasTick(dt); updateHauler(dt * clamp(tsNow(), .25, 4)); if (started && !mini) { updateChores(); updateBrain(dt); } }
   exploreCamTick(); shedEnterTick(); if (document.body.classList.contains('bigmap') !== bigMap) document.body.classList.toggle('bigmap', bigMap);
   soundTick(dt);
   hudT += dt; if (hudT > .1) { hudT = 0; updateHUD(); updateTutorial(); badgeT += .1; if (badgeT > 2 && started) { badgeT = 0; checkBadges(false); } }
