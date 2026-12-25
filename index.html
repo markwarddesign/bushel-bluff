@@ -10984,6 +10984,8 @@ function shedTrigger() {
   const lead = rev && im && !driving.def.front ? L / 2 + bodyOf(im).l + 8 : L / 2;   // backing a trailer/tool in: its tail leads
   return Math.min(SHED_APRON, (lead + L) / TS);
 }
+// how far out the 3D view stays on (in tiles) — entering must happen inside this, or the view opens and slams shut
+const shedOutDepth = () => driving ? Math.min(3, (driving.L || 40) / TS * .5 + .8) : .8;
 const onApron = (s, px, py, depth = SHED_APRON) => px > (s.x + 1) * TS && px < (s.x + s.w - 1) * TS && py >= (s.y + s.h) * TS && py < (s.y + s.h + depth) * TS;
 const atShed = (s, px, py) => inShed(s, px, py, 0) || onApron(s, px, py);
 function shedEnterTick() {
@@ -10991,7 +10993,7 @@ function shedEnterTick() {
   const me = driving || player; if (driving && driving.cat === 'boat') return;
   const ly = shedLastY; shedLastY = me.y;
   const toward = driving ? Math.sin(driving.angle) * Math.sign(driving.speed) < -.35 && Math.abs(driving.speed) > 1 : ly !== null && me.y < ly - .5;   // heading for the door
-  const s = shedRects().find(r => inShed(r, me.x, me.y, 1) || (toward && onApron(r, me.x, me.y, shedTrigger())));
+  const s = shedRects().find(r => inShed(r, me.x, me.y, 1) || (toward && onApron(r, me.x, me.y, Math.min(shedTrigger(), shedOutDepth() * .85))));
   if (!s) { if (!shedRects().some(r => atShed(r, me.x, me.y))) shedSkip = null; return; }
   if (shedSkip === s.key) return;
   if (driving && (driving.cat === 'semi' || driving.cat === 'horse')) return;
@@ -11841,7 +11843,7 @@ function buildShed3D(s) {
     I.t += dt;
     if (!modalOpen) { if (driving) updateVehicle(driving, dt, inp()); else updatePlayer(dt, inp()); }
     const m = driving || player;
-    if (!inShed(s, m.x, m.y, 0) && !onApron(s, m.x, m.y, driving ? Math.min(3, driving.L / TS * .5 + .8) : .8)) { exitHouse(); return; }   // out the door: back to 2D right away
+    if (!inShed(s, m.x, m.y, 0) && !onApron(s, m.x, m.y, shedOutDepth())) { exitHouse(); return; }   // out the door: back to 2D right away
     // models
     for (const o of [...vehicles.filter(v => !v.npc || near(v)), ...impls]) {
       if (!near(o) && !models.has(o)) continue; const g = modelOf(o); animEra3D(g, o, performance.now() / 1000); const [x, z] = P(o.x, o.y), fl = o.flip > 0 ? o.flip / 1.1 : 0; g.position.set(x, (fl ? Math.sin(fl * Math.PI) * .9 : 0) + hoverLift(o, performance.now() / 1000), z); g.rotation.set(fl ? (1 - fl) * Math.PI * 2 : 0, -o.angle + (fl ? fl * 2.5 : 0), 0, 'YXZ');
